@@ -1,0 +1,5 @@
+{
+  "summary":  "Résumé des correctifs de sécurité rapides appliqués (contrôle lecture seule, stockage mémoire des jetons et révocation, remplacement de xlsx, validation des mots de passe, en-têtes HTTP) et vérification par scénarios de test.",
+  "updatedAt":  "2026-12-03T13:23:38.395270483Z",
+  "userFacing":  true
+}

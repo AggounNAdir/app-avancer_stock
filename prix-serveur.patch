@@ -1,0 +1,708 @@
+diff --git a/package.json b/package.json
+index 6f56c9b..b22acf5 100644
+--- a/package.json
++++ b/package.json
+@@ -7,7 +7,8 @@
+     "dev": "tsx server.ts",
+     "build": "vite build",
+     "start": "node server.ts",
+-    "lint": "tsc --noEmit"
++    "lint": "tsc --noEmit",
++    "test": "node --import tsx --test src/server/prixLigne.test.ts"
+   },
+   "dependencies": {
+     "@types/leaflet": "^1.9.22",
+diff --git a/src/server/prixLigne.test.ts b/src/server/prixLigne.test.ts
+new file mode 100644
+index 0000000..af385cf
+--- /dev/null
++++ b/src/server/prixLigne.test.ts
+@@ -0,0 +1,227 @@
++import { after, before, describe, it } from 'node:test';
++import assert from 'node:assert/strict';
++import { store } from './store.ts';
++import {
++  determinerPrixLigne,
++  refusDePrix,
++  tracerControlesPrix,
++  tracerRefusPrix,
++} from './prixLigne.ts';
++import type { ControleLigne } from './prixLigne.ts';
++
++const PRODUIT_ID = 990001;
++const CLIENT_ID = 990001;
++
++// Produit de test : coût 60, détail 100, gros 90, super gros 80.
++let produit: any;
++let client: any;
++
++before(() => {
++  produit = {
++    ...store.produits[0],
++    id: PRODUIT_ID,
++    designation: 'Produit de test',
++    prix_achat: 60,
++    prix_moyen_pondere: 60,
++    prix_vente: 100,
++    prix_detail: 100,
++    prix_gros: 90,
++    prix_super_gros: 80,
++    prix_special: 0,
++    supprime: 0,
++  };
++  client = { ...store.clients[0], id: CLIENT_ID, nom: 'Client test', niveau_prix: 'detail' };
++  store.produits.push(produit);
++  store.clients.push(client);
++});
++
++after(() => {
++  store.produits = store.produits.filter((p) => p.id !== PRODUIT_ID);
++  store.clients = store.clients.filter((c) => c.id !== CLIENT_ID);
++  store.prix_speciaux_clients = store.prix_speciaux_clients.filter(
++    (x) => x.produit_id !== PRODUIT_ID
++  );
++  store.prix_paliers = store.prix_paliers.filter((x) => x.produit_id !== PRODUIT_ID);
++});
++
++const calcul = (prixEnvoye?: unknown, extra: Record<string, unknown> = {}) =>
++  determinerPrixLigne({
++    produitId: PRODUIT_ID,
++    clientId: CLIENT_ID,
++    quantite: 1,
++    prixEnvoye,
++    mode: 'enforce',
++    ...extra,
++  });
++
++describe('prix envoyé par le client : 3 cas demandés', () => {
++  it('prix ÉGAL au tarif : accepté, aucune divergence', () => {
++    const r = calcul(100);
++    assert.equal(r.prixTarif, 100);
++    assert.equal(r.prix, 100);
++    assert.equal(r.diverge, false);
++    assert.equal(r.ecart, 0);
++    assert.equal(r.anomalie, null);
++    assert.equal(r.bloquant, false);
++  });
++
++  it('prix PLUS HAUT que le tarif : appliqué et tracé comme divergence', () => {
++    const r = calcul(130);
++    assert.equal(r.prixTarif, 100);
++    assert.equal(r.prix, 130);
++    assert.equal(r.diverge, true);
++    assert.equal(r.ecart, 30);
++    assert.equal(r.anomalie, null);
++    assert.equal(r.bloquant, false);
++  });
++
++  it('prix PLUS BAS que le tarif (au-dessus du coût) : appliqué et tracé, non refusé', () => {
++    const r = calcul(80);
++    assert.equal(r.prixTarif, 100);
++    assert.equal(r.prix, 80);
++    assert.equal(r.diverge, true);
++    assert.equal(r.ecart, -20);
++    assert.equal(r.anomalie, null);
++    assert.equal(r.bloquant, false);
++  });
++});
++
++describe('verifierMarge appelée sur le prix final', () => {
++  it('sous le coût + enforce : ligne bloquante', () => {
++    const r = calcul(50, { mode: 'enforce' });
++    assert.equal(r.diverge, true);
++    assert.match(r.anomalie ?? '', /inférieur au coût/);
++    assert.equal(r.bloquant, true);
++  });
++
++  it('sous le coût + warn : anomalie tracée mais non bloquante', () => {
++    const r = calcul(50, { mode: 'warn' });
++    assert.ok(r.anomalie);
++    assert.equal(r.bloquant, false);
++  });
++
++  it('sous le coût + off : aucun contrôle', () => {
++    const r = calcul(50, { mode: 'off' });
++    assert.equal(r.anomalie, null);
++    assert.equal(r.bloquant, false);
++  });
++
++  it('le tarif lui-même est contrôlé quand aucun prix n\'est envoyé', () => {
++    produit.prix_detail = 55; // tarif sous le coût (60)
++    try {
++      const r = calcul(undefined);
++      assert.equal(r.prix, 55);
++      assert.equal(r.diverge, false);
++      assert.equal(r.bloquant, true);
++    } finally {
++      produit.prix_detail = 100;
++    }
++  });
++});
++
++describe('prix absent ou invalide : le tarif serveur s\'applique', () => {
++  for (const valeur of [undefined, null, 0, -5, 'abc', NaN, '']) {
++    it(`prix envoyé = ${String(valeur)}`, () => {
++      const r = calcul(valeur);
++      assert.equal(r.prix, 100);
++      assert.equal(r.prixEnvoye, false);
++      assert.equal(r.diverge, false);
++    });
++  }
++});
++
++describe('hiérarchie : prix spécial client > palier > niveau > prix standard', () => {
++  // Les cas s'enchaînent (palier puis prix spécial) : on remet le magasin à zéro ensuite.
++  after(() => {
++    store.prix_speciaux_clients = store.prix_speciaux_clients.filter(
++      (x) => x.produit_id !== PRODUIT_ID
++    );
++    store.prix_paliers = store.prix_paliers.filter((x) => x.produit_id !== PRODUIT_ID);
++  });
++
++  it('niveau détail par défaut', () => {
++    const r = calcul(undefined);
++    assert.equal(r.source, 'niveau');
++    assert.equal(r.prix, 100);
++  });
++
++  it('palier de quantité > niveau', () => {
++    store.prix_paliers.push({
++      id: 990001, produit_id: PRODUIT_ID, niveau: 'detail',
++      qte_min: 10, prix: 95, actif: 1,
++    } as any);
++    const r = calcul(undefined, { quantite: 12 });
++    assert.equal(r.source, 'palier');
++    assert.equal(r.prix, 95);
++  });
++
++  it('prix spécial client > palier', () => {
++    store.prix_speciaux_clients.push({
++      id: 990001, client_id: CLIENT_ID, produit_id: PRODUIT_ID,
++      prix_special: 85, actif: 1,
++    } as any);
++    const r = calcul(undefined, { quantite: 12 });
++    assert.equal(r.source, 'special_client');
++    assert.equal(r.prix, 85);
++  });
++
++  it('un prix envoyé est comparé au tarif résolu (ici le prix spécial)', () => {
++    const r = calcul(85, { quantite: 12 });
++    assert.equal(r.diverge, false);
++    const r2 = calcul(100, { quantite: 12 });
++    assert.equal(r2.diverge, true);
++    assert.equal(r2.ecart, 15);
++  });
++});
++
++describe('modification d\'un document existant', () => {
++  it('prix repris à l\'identique : ni divergence, ni contrôle de marge', () => {
++    const r = calcul(50, { prixPrecedent: 50 });
++    assert.equal(r.inchange, true);
++    assert.equal(r.diverge, false);
++    assert.equal(r.anomalie, null);
++    assert.equal(r.bloquant, false);
++  });
++
++  it('prix changé par rapport à l\'existant : de nouveau contrôlé', () => {
++    const r = calcul(50, { prixPrecedent: 70 });
++    assert.equal(r.inchange, false);
++    assert.equal(r.bloquant, true);
++  });
++});
++
++describe('journal d\'audit', () => {
++  const ctx = {
++    utilisateur: 'Testeur', cibleType: 'bon_vente', cibleId: 1,
++    reference: 'BV-TEST-0001', client: 'Client test',
++  };
++
++  it('PRIX_DIVERGENT est écrit pour une ligne qui diverge, pas pour une ligne égale', () => {
++    const avant = store.journal_audit.length;
++    const controles: ControleLigne[] = [
++      { designation: 'Ligne égale', r: calcul(100) },
++      { designation: 'Ligne basse', r: calcul(80) },
++    ];
++    tracerControlesPrix(controles, ctx);
++    const nouveaux = store.journal_audit.slice(avant);
++    assert.equal(nouveaux.length, 1);
++    assert.equal(nouveaux[0].action, 'PRIX_DIVERGENT');
++    assert.match(nouveaux[0].details ?? '', /tarif 100\.00 DA/);
++    assert.match(nouveaux[0].details ?? '', /appliqué 80\.00 DA/);
++    assert.match(nouveaux[0].details ?? '', /écart -20\.00 DA/);
++  });
++
++  it('une ligne bloquante produit un refus et un audit PRIX_REFUSE (échec)', () => {
++    const controles: ControleLigne[] = [{ designation: 'Ligne à perte', r: calcul(50) }];
++    assert.match(refusDePrix(controles) ?? '', /^Prix refusé/);
++    const avant = store.journal_audit.length;
++    tracerRefusPrix(controles, { ...ctx, cibleId: null });
++    const e = store.journal_audit[avant];
++    assert.equal(e.action, 'PRIX_REFUSE');
++    assert.equal(e.reussite, 0);
++  });
++
++  it('aucun refus quand aucune ligne n\'est bloquante', () => {
++    assert.equal(refusDePrix([{ designation: 'ok', r: calcul(130) }]), null);
++  });
++});
+diff --git a/src/server/prixLigne.ts b/src/server/prixLigne.ts
+new file mode 100644
+index 0000000..7a47eee
+--- /dev/null
++++ b/src/server/prixLigne.ts
+@@ -0,0 +1,186 @@
++/**
++ * Détermination du prix d'une ligne de vente côté serveur.
++ *
++ * Règle (option B) :
++ *  1. le moteur de prix calcule toujours le tarif attendu
++ *     (prix spécial client > palier > niveau > prix standard) ;
++ *  2. un prix envoyé par l'appelant est conservé (négociation au comptoir)
++ *     mais s'il diffère du tarif, la divergence est tracée dans le journal d'audit ;
++ *  3. verifierMarge est appelée sur le prix FINAL de chaque ligne
++ *     (refus 409 en mode « enforce », trace seule en mode « warn »).
++ */
++import { PRIX_CONTROLE_COMMANDES } from './config.ts';
++import { ajouterAudit, resoudrePrix, verifierMarge } from './pricing.ts';
++import type { PrixResult } from './pricing.ts';
++
++export const TOLERANCE_PRIX = 0.01;
++
++export type ModeControlePrix = 'off' | 'warn' | 'enforce';
++
++export interface LignePrixEntree {
++  produitId: number;
++  clientId?: number | null;
++  quantite: number;
++  niveau?: string | null;
++  /** Prix reçu de l'appelant (non fiable). */
++  prixEnvoye?: unknown;
++  /**
++   * Prix déjà enregistré pour cette ligne (modification d'un document).
++   * S'il est repris à l'identique, il n'est ni retracé ni recontrôlé.
++   */
++  prixPrecedent?: number | null;
++  /** Surcharge du mode (tests) ; par défaut PRIX_CONTROLE_COMMANDES. */
++  mode?: ModeControlePrix;
++}
++
++export interface LignePrixResultat {
++  produitId: number;
++  /** Prix réellement appliqué à la ligne. */
++  prix: number;
++  /** Prix calculé par le moteur de prix. */
++  prixTarif: number;
++  source: PrixResult['source'];
++  niveau: PrixResult['niveau'];
++  libelleTarif: string;
++  /** Un prix valide (> 0) a été envoyé par l'appelant. */
++  prixEnvoye: boolean;
++  /** Le prix envoyé diffère du tarif (au-delà de la tolérance). */
++  diverge: boolean;
++  /** prix appliqué - tarif. */
++  ecart: number;
++  /** Prix identique à celui déjà enregistré (modification sans changement). */
++  inchange: boolean;
++  /** Message verifierMarge si la marge n'est pas respectée. */
++  anomalie: string | null;
++  /** L'anomalie doit refuser la ligne (mode enforce). */
++  bloquant: boolean;
++}
++
++export function determinerPrixLigne(e: LignePrixEntree): LignePrixResultat {
++  const mode: ModeControlePrix = e.mode ?? PRIX_CONTROLE_COMMANDES;
++
++  const tarif = resoudrePrix(e.produitId, {
++    clientId: e.clientId,
++    quantite: e.quantite,
++    niveau: e.niveau,
++  });
++
++  const recu = Number(e.prixEnvoye ?? 0);
++  const prixEnvoye = Number.isFinite(recu) && recu > 0;
++  const prix = prixEnvoye ? recu : tarif.prix;
++
++  const inchange =
++    e.prixPrecedent != null &&
++    Number.isFinite(e.prixPrecedent) &&
++    Math.abs(prix - e.prixPrecedent) <= TOLERANCE_PRIX;
++
++  const diverge =
++    prixEnvoye && !inchange && Math.abs(prix - tarif.prix) > TOLERANCE_PRIX;
++
++  let anomalie: string | null = null;
++  if (mode !== 'off' && !inchange && prix > 0) {
++    const m = verifierMarge(e.produitId, prix);
++    if (!m.ok) anomalie = m.message;
++  }
++
++  return {
++    produitId: e.produitId,
++    prix,
++    prixTarif: tarif.prix,
++    source: tarif.source,
++    niveau: tarif.niveau,
++    libelleTarif: tarif.libelle,
++    prixEnvoye,
++    diverge,
++    ecart: Number((prix - tarif.prix).toFixed(2)),
++    inchange,
++    anomalie,
++    bloquant: anomalie !== null && mode === 'enforce',
++  };
++}
++
++export interface ControleLigne {
++  designation: string;
++  r: LignePrixResultat;
++}
++
++export interface ContexteTracePrix {
++  utilisateur: string;
++  cibleType: string;
++  cibleId: number | null;
++  /** Numéro du document (BV-..., DEV-...). */
++  reference: string;
++  client?: string;
++}
++
++/** Message de refus si au moins une ligne est bloquante, sinon null. */
++export function refusDePrix(controles: ControleLigne[]): string | null {
++  const bloquantes = controles.filter((c) => c.r.bloquant);
++  if (bloquantes.length === 0) return null;
++  return (
++    'Prix refusé : ' +
++    bloquantes.map((c) => `${c.designation} : ${c.r.anomalie}`).join(' ; ')
++  );
++}
++
++function detailsLigne(c: ControleLigne, ctx: ContexteTracePrix): string {
++  const signe = c.r.ecart >= 0 ? '+' : '';
++  return (
++    `${ctx.reference} | ${c.designation} | tarif ${c.r.prixTarif.toFixed(2)} DA ` +
++    `(${c.r.libelleTarif}) | appliqué ${c.r.prix.toFixed(2)} DA | ` +
++    `écart ${signe}${c.r.ecart.toFixed(2)} DA` +
++    (ctx.client ? ` | client ${ctx.client}` : '')
++  );
++}
++
++/**
++ * Trace dans le journal d'audit les lignes dont le prix diverge du tarif
++ * (PRIX_DIVERGENT) et celles sous la marge tolérées en mode « warn » (PRIX_SOUS_MARGE).
++ * À appeler une fois le document enregistré.
++ */
++export function tracerControlesPrix(
++  controles: ControleLigne[],
++  ctx: ContexteTracePrix
++): void {
++  for (const c of controles) {
++    if (c.r.diverge) {
++      ajouterAudit({
++        action: 'PRIX_DIVERGENT',
++        utilisateur: ctx.utilisateur,
++        cible_type: ctx.cibleType,
++        cible_id: ctx.cibleId,
++        details: detailsLigne(c, ctx),
++      });
++    }
++    if (c.r.anomalie && !c.r.bloquant) {
++      ajouterAudit({
++        action: 'PRIX_SOUS_MARGE',
++        utilisateur: ctx.utilisateur,
++        cible_type: ctx.cibleType,
++        cible_id: ctx.cibleId,
++        details: `${detailsLigne(c, ctx)} | ${c.r.anomalie}`,
++      });
++    }
++  }
++}
++
++/** Trace les lignes refusées (document non enregistré). */
++export function tracerRefusPrix(
++  controles: ControleLigne[],
++  ctx: ContexteTracePrix
++): void {
++  for (const c of controles) {
++    if (!c.r.bloquant) continue;
++    // Document non créé : son numéro sera réutilisé, on le signale explicitement.
++    const ref =
++      ctx.cibleId === null ? `${ctx.reference} (non enregistré)` : ctx.reference;
++    ajouterAudit({
++      action: 'PRIX_REFUSE',
++      utilisateur: ctx.utilisateur,
++      cible_type: ctx.cibleType,
++      cible_id: ctx.cibleId,
++      details: `${detailsLigne(c, { ...ctx, reference: ref })} | ${c.r.anomalie}`,
++      reussite: false,
++    });
++  }
++}
+diff --git a/src/server/routes/bureauApi.ts b/src/server/routes/bureauApi.ts
+index d13fef9..9a4c666 100644
+--- a/src/server/routes/bureauApi.ts
++++ b/src/server/routes/bureauApi.ts
+@@ -9,6 +9,13 @@ import {
+   resoudrePrix,
+   verifierPlafondCredit,
+ } from '../pricing.ts';
++import {
++  determinerPrixLigne,
++  refusDePrix,
++  tracerControlesPrix,
++  tracerRefusPrix,
++} from '../prixLigne.ts';
++import type { ControleLigne } from '../prixLigne.ts';
+ import type { ProfilEntreprise, Utilisateur } from '../store.ts';
+ import { store } from '../store.ts';
+ import { requireAdminUser } from './portalApi.ts';
+@@ -932,6 +939,7 @@ bureauRouter.post(
+     let totalHT = 0;
+     let totalTVA = 0;
+     let brutTTC = 0;
++    const controles: ControleLigne[] = [];
+ 
+     for (const l of lignesIn) {
+       const prod = store.produits.find((p) => p.id === Number(l.produit_id));
+@@ -946,10 +954,16 @@ bureauRouter.post(
+         res.status(400).json({ detail: 'Quantité doit être > 0.' });
+         return;
+       }
+-      const pu =
+-        Number(l.prix_unitaire || 0) > 0
+-          ? Number(l.prix_unitaire)
+-          : resoudrePrix(prod.id, { clientId, quantite: qte }).prix;
++      // Prix : tarif calculé par le serveur ; le prix envoyé est tracé s'il diverge.
++      const ctrl = determinerPrixLigne({
++        produitId: prod.id,
++        clientId,
++        quantite: qte,
++        niveau: l.niveau_prix,
++        prixEnvoye: l.prix_unitaire,
++      });
++      controles.push({ designation: prod.designation, r: ctrl });
++      const pu = ctrl.prix;
+       const lineRemise = Math.max(0, Number(l.remise || 0));
+       const ht = Math.max(0, Number((qte * pu - lineRemise).toFixed(2)));
+       const tvaTaux = Number(prod.tva || 0);
+@@ -972,6 +986,19 @@ bureauRouter.post(
+       });
+     }
+ 
++    const refusPrix = refusDePrix(controles);
++    if (refusPrix) {
++      tracerRefusPrix(controles, {
++        utilisateur: req.adminUser!.nom_complet,
++        cibleType: 'bon_vente',
++        cibleId: null,
++        reference: numero,
++        client: client.nom,
++      });
++      res.status(409).json({ detail: refusPrix, code: 'PRIX_SOUS_MARGE' });
++      return;
++    }
++
+     const brutHT = Number(totalHT.toFixed(2));
+     const remiseType = (b.remise_type || 'aucune') as
+       | 'aucune'
+@@ -1105,6 +1132,14 @@ bureauRouter.post(
+     };
+     store.bons_vente.push(bon);
+ 
++    tracerControlesPrix(controles, {
++      utilisateur: req.adminUser!.nom_complet,
++      cibleType: 'bon_vente',
++      cibleId: bon.id,
++      reference: bon.numero,
++      client: client.nom,
++    });
++
+     if (b.pos_comptoir) {
+       ajouterAudit({
+         action: 'VENTE_COMPTOIR_POS',
+diff --git a/src/server/routes/bureauExtrasApi.ts b/src/server/routes/bureauExtrasApi.ts
+index 9a8a02d..3fcece5 100644
+--- a/src/server/routes/bureauExtrasApi.ts
++++ b/src/server/routes/bureauExtrasApi.ts
+@@ -11,6 +11,13 @@ import {
+   resoudrePrix,
+   verifierPlafondCredit,
+ } from '../pricing.ts';
++import {
++  determinerPrixLigne,
++  refusDePrix,
++  tracerControlesPrix,
++  tracerRefusPrix,
++} from '../prixLigne.ts';
++import type { ControleLigne } from '../prixLigne.ts';
+ import type {
+   BackupSnapshot,
+   BonVente,
+@@ -438,6 +445,7 @@ bureauExtrasRouter.put('/bons-vente/:id', checkPage('bons_vente'), (req: AdminRe
+   let totalHT = 0;
+   let totalTVA = 0;
+   let brutTTC = 0;
++  const controles: ControleLigne[] = [];
+   const preparedNew: {
+     prod: (typeof store.produits)[number];
+     qte: number;
+@@ -458,10 +466,17 @@ bureauExtrasRouter.put('/bons-vente/:id', checkPage('bons_vente'), (req: AdminRe
+     }
+     const qte = Number(l.quantite || 0);
+     if (qte <= 0) continue;
+-    const pu =
+-      Number(l.prix_unitaire || 0) > 0
+-        ? Number(l.prix_unitaire)
+-        : resoudrePrix(prod.id, { clientId: newClientId, quantite: qte }).prix;
++    // Prix : tarif calculé par le serveur ; le prix envoyé est tracé s'il diverge.
++    const ctrl = determinerPrixLigne({
++      produitId: prod.id,
++      clientId: newClientId,
++      quantite: qte,
++      niveau: l.niveau_prix,
++      prixEnvoye: l.prix_unitaire,
++      prixPrecedent: bon.lignes.find((x) => x.produit_id === prod.id)?.prix_unitaire,
++    });
++    controles.push({ designation: prod.designation, r: ctrl });
++    const pu = ctrl.prix;
+     const lineRemise = Math.max(0, Number(l.remise || 0));
+     const ht = Math.max(0, Number((qte * pu - lineRemise).toFixed(2)));
+     const tvaTaux = Number(prod.tva || 0);
+@@ -483,6 +498,19 @@ bureauExtrasRouter.put('/bons-vente/:id', checkPage('bons_vente'), (req: AdminRe
+     });
+   }
+ 
++  const refusPrix = refusDePrix(controles);
++  if (refusPrix) {
++    tracerRefusPrix(controles, {
++      utilisateur: req.adminUser!.nom_complet,
++      cibleType: 'bon_vente',
++      cibleId: bon.id,
++      reference: bon.numero,
++      client: newClient.nom,
++    });
++    res.status(409).json({ detail: refusPrix, code: 'PRIX_SOUS_MARGE' });
++    return;
++  }
++
+   const brutHT = Number(totalHT.toFixed(2));
+   const remiseType = (b.remise_type || 'aucune') as 'aucune' | 'montant' | 'pourcentage';
+   const remiseVal = Math.max(0, Number(b.remise_valeur || 0));
+@@ -615,6 +643,14 @@ bureauExtrasRouter.put('/bons-vente/:id', checkPage('bons_vente'), (req: AdminRe
+   bon.observations = b.observations ?? bon.observations;
+   bon.statut = 'Validé';
+ 
++  tracerControlesPrix(controles, {
++    utilisateur: req.adminUser!.nom_complet,
++    cibleType: 'bon_vente',
++    cibleId: bon.id,
++    reference: bon.numero,
++    client: newClient.nom,
++  });
++
+   ajouterAudit({
+     action: creditCheck.force_applique
+       ? 'FORCAGE_PLAFOND_CREDIT'
+@@ -3105,7 +3141,10 @@ function buildDevisLignesEtTotaux(
+   remiseTypeIn: string | undefined,
+   remiseValIn: number | undefined,
+   remiseFixeIn: number | undefined,
+-  devisId: number
++  devisId: number,
++  utilisateur: string,
++  reference: string,
++  lignesPrecedentes: { produit_id: number; prix_unitaire: number }[] = []
+ ):
+   | {
+       errorStatus: number;
+@@ -3129,6 +3168,7 @@ function buildDevisLignesEtTotaux(
+   }
+ 
+   const lignes: LigneDevis[] = [];
++  const controles: ControleLigne[] = [];
+   let sumHT = 0;
+   let sumTVA = 0;
+   let brutTTC = 0;
+@@ -3148,15 +3188,18 @@ function buildDevisLignesEtTotaux(
+         errorDetail: `Quantité invalide pour ${prod.designation}.`,
+       };
+     }
+-    const resolved = resoudrePrix(prod.id, {
++    // Prix : tarif calculé par le serveur ; le prix envoyé est tracé s'il diverge.
++    const ctrl = determinerPrixLigne({
++      produitId: prod.id,
+       clientId,
+       quantite: qte,
+       niveau: l.niveau_prix,
++      prixEnvoye: l.prix_unitaire,
++      prixPrecedent: lignesPrecedentes.find((x) => x.produit_id === prod.id)
++        ?.prix_unitaire,
+     });
+-    const pu =
+-      Number(l.prix_unitaire || 0) > 0
+-        ? Number(l.prix_unitaire)
+-        : resolved.prix;
++    controles.push({ designation: prod.designation, r: ctrl });
++    const pu = ctrl.prix;
+     const lineRemise = Math.max(0, Number(l.remise || 0));
+     const tot = Math.max(0, Number((qte * pu - lineRemise).toFixed(2)));
+     const tvaTaux =
+@@ -3178,7 +3221,7 @@ function buildDevisLignesEtTotaux(
+       quantite: qte,
+       prix_unitaire: Number(pu.toFixed(2)),
+       remise: lineRemise,
+-      niveau_prix: l.niveau_prix || resolved.niveau,
++      niveau_prix: l.niveau_prix || ctrl.niveau,
+       total: tot,
+       total_ht: ht,
+       tva_taux: tvaTaux,
+@@ -3187,6 +3230,27 @@ function buildDevisLignesEtTotaux(
+     });
+   }
+ 
++  const clientDevis = store.clients.find((c) => c.id === clientId);
++  const refusPrix = refusDePrix(controles);
++  const refDevis = reference;
++  if (refusPrix) {
++    tracerRefusPrix(controles, {
++      utilisateur,
++      cibleType: 'devis',
++      cibleId: null,
++      reference: refDevis,
++      client: clientDevis?.nom,
++    });
++    return { errorStatus: 409, errorDetail: refusPrix };
++  }
++  tracerControlesPrix(controles, {
++    utilisateur,
++    cibleType: 'devis',
++    cibleId: devisId,
++    reference: refDevis,
++    client: clientDevis?.nom,
++  });
++
+   let remiseType: 'aucune' | 'montant' | 'pourcentage' =
+     remiseTypeIn === 'pourcentage' || remiseTypeIn === 'montant'
+       ? remiseTypeIn
+@@ -3277,7 +3341,9 @@ bureauExtrasRouter.post('/devis', checkPage('devis'), (req: AdminReq, res) => {
+     b.remise_type,
+     b.remise_valeur,
+     b.remise,
+-    devisId
++    devisId,
++    req.adminUser!.nom_complet,
++    numero
+   );
+   if ('errorDetail' in built) {
+     res.status(built.errorStatus).json({ detail: built.errorDetail });
+@@ -3362,7 +3428,10 @@ bureauExtrasRouter.put('/devis/:id', checkPage('devis'), (req: AdminReq, res) =>
+     b.remise_type !== undefined ? b.remise_type : dv.remise_type,
+     b.remise_valeur !== undefined ? b.remise_valeur : dv.remise_valeur,
+     b.remise !== undefined ? b.remise : undefined,
+-    dv.id
++    dv.id,
++    req.adminUser!.nom_complet,
++    dv.numero,
++    dv.lignes
+   );
+   if ('errorDetail' in built) {
+     res.status(built.errorStatus).json({ detail: built.errorDetail });

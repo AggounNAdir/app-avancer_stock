@@ -1,0 +1,20 @@
+# Secrets et données : ne jamais entrer dans l'image
+.env*
+backups
+*.sql
+*.dump
+*.log
+
+# Générés / inutiles dans l'image
+node_modules
+dist
+dev-dist
+.git
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yml
+Lancer_Bureau.bat
+README.md
+PROMPTS_OPTIONS_APP.md
+bun.lock

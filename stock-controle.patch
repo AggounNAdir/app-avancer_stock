@@ -1,0 +1,900 @@
+diff --git a/package.json b/package.json
+index b22acf5..a467efb 100644
+--- a/package.json
++++ b/package.json
+@@ -8,7 +8,7 @@
+     "build": "vite build",
+     "start": "node server.ts",
+     "lint": "tsc --noEmit",
+-    "test": "node --import tsx --test src/server/prixLigne.test.ts"
++    "test": "node --import tsx --test src/server/prixLigne.test.ts src/server/stock.test.ts"
+   },
+   "dependencies": {
+     "@types/leaflet": "^1.9.22",
+diff --git a/server.ts b/server.ts
+index d66371c..e41339f 100644
+--- a/server.ts
++++ b/server.ts
+@@ -7,6 +7,7 @@ import { CORS_ORIGINS, PORT } from './src/server/config.ts';
+ import { initPostgresStore, syncStoreToPostgres } from './src/server/db/postgres.ts';
+ import { portalRouter } from './src/server/routes/portalApi.ts';
+ import { bureauRouter } from './src/server/routes/bureauApi.ts';
++import { StockInsuffisantError } from './src/server/stock.ts';
+ 
+ const __dirname = path.dirname(fileURLToPath(import.meta.url));
+ const isProd = process.env.NODE_ENV === 'production';
+@@ -120,6 +121,22 @@ async function startServer() {
+     });
+   }
+ 
++  // Filet de sécurité : une rupture de stock détectée tardivement devient un 409 structuré.
++  app.use(
++    (
++      err: unknown,
++      _req: express.Request,
++      res: express.Response,
++      next: express.NextFunction
++    ) => {
++      if (err instanceof StockInsuffisantError) {
++        res.status(409).json(err.toJSON());
++        return;
++      }
++      next(err);
++    }
++  );
++
+   app.listen(PORT, '0.0.0.0', () => {
+     console.log(
+       `[Gestion de Stock] Serveur démarré sur http://0.0.0.0:${PORT}`
+diff --git a/src/server/routes/bureauApi.ts b/src/server/routes/bureauApi.ts
+index 9a4c666..fe5d308 100644
+--- a/src/server/routes/bureauApi.ts
++++ b/src/server/routes/bureauApi.ts
+@@ -15,6 +15,7 @@ import {
+   tracerControlesPrix,
+   tracerRefusPrix,
+ } from '../prixLigne.ts';
++import { decrementerStock, refuserSiStockInsuffisant } from '../stock.ts';
+ import type { ControleLigne } from '../prixLigne.ts';
+ import type { ProfilEntreprise, Utilisateur } from '../store.ts';
+ import { store } from '../store.ts';
+@@ -919,7 +920,6 @@ bureauRouter.post(
+     }
+ 
+     const today = String(b.date_bon || new Date().toISOString().slice(0, 10));
+-    const bonId = store.nextId('bons_vente');
+     const numero = prochainNumero(
+       store.bons_vente.map((x) => x.numero),
+       `BV-${today.replace(/-/g, '')}-`
+@@ -999,6 +999,16 @@ bureauRouter.post(
+       return;
+     }
+ 
++    // Stock : refus 409 avant toute écriture (quantités cumulées par produit).
++    if (
++      refuserSiStockInsuffisant(
++        res,
++        prepared.map((i) => ({ produitId: i.prod.id, quantite: i.qte }))
++      )
++    )
++      return;
++    const bonId = store.nextId('bons_vente');
++
+     const brutHT = Number(totalHT.toFixed(2));
+     const remiseType = (b.remise_type || 'aucune') as
+       | 'aucune'
+@@ -1051,10 +1061,7 @@ bureauRouter.post(
+ 
+     const lignes = prepared.map((item) => {
+       const avant = item.prod.stock_actuel;
+-      item.prod.stock_actuel = Math.max(
+-        0,
+-        Number((avant - item.qte).toFixed(4))
+-      );
++      decrementerStock(item.prod, item.qte);
+       enregistrerMouvementStock({
+         produit_id: item.prod.id,
+         type_mouvement: 'VENTE',
+@@ -1490,6 +1497,17 @@ bureauRouter.post(
+       return;
+     }
+ 
++    if (
++      refuserSiStockInsuffisant(
++        res,
++        cmd.lignes.map((l) => ({
++          produitId: l.produit_id,
++          quantite: l.quantite * (l.facteur_conversion || 1),
++        }))
++      )
++    )
++      return;
++
+     const today = new Date().toISOString().slice(0, 10);
+     const bonId = store.nextId('bons_vente');
+     const numero = prochainNumero(
+@@ -1502,7 +1520,7 @@ bureauRouter.post(
+       const qteBase = l.quantite * (l.facteur_conversion || 1);
+       if (prod) {
+         const avant = prod.stock_actuel;
+-        prod.stock_actuel = Math.max(0, Number((avant - qteBase).toFixed(4)));
++        decrementerStock(prod, qteBase);
+         enregistrerMouvementStock({
+           produit_id: prod.id,
+           type_mouvement: 'VENTE',
+@@ -1729,6 +1747,24 @@ bureauRouter.post(
+       res.status(400).json({ detail: 'Ajoutez au moins un produit.' });
+       return;
+     }
++    if (
++      refuserSiStockInsuffisant(
++        res,
++        lignesIn.flatMap((l: any) => {
++          const prod = store.produits.find((p) => p.id === Number(l.produit_id));
++          const colis = Number(l.quantite_colis || 0);
++          if (!prod || colis <= 0) return [];
++          return [
++            {
++              produitId: prod.id,
++              quantite: Number((colis * prod.facteur_conversion).toFixed(2)),
++            },
++          ];
++        })
++      )
++    )
++      return;
++
+     const today = new Date().toISOString().slice(0, 10);
+     const chgId = store.nextId('bons_chargement');
+     const numero = prochainNumero(
+@@ -1750,7 +1786,7 @@ bureauRouter.post(
+       totalPieces += pieces;
+ 
+       const avant = prod.stock_actuel;
+-      prod.stock_actuel = Math.max(0, Number((avant - pieces).toFixed(4)));
++      decrementerStock(prod, pieces);
+       enregistrerMouvementStock({
+         produit_id: prod.id,
+         type_mouvement: 'CHARGEMENT_CAMION',
+diff --git a/src/server/routes/bureauExtrasApi.ts b/src/server/routes/bureauExtrasApi.ts
+index 3fcece5..9fd371e 100644
+--- a/src/server/routes/bureauExtrasApi.ts
++++ b/src/server/routes/bureauExtrasApi.ts
+@@ -17,6 +17,12 @@ import {
+   tracerControlesPrix,
+   tracerRefusPrix,
+ } from '../prixLigne.ts';
++import {
++  decrementerStock,
++  decrementerStockCamion,
++  refuserSiStockInsuffisant,
++  ruptureStockCamion,
++} from '../stock.ts';
+ import type { ControleLigne } from '../prixLigne.ts';
+ import type {
+   BackupSnapshot,
+@@ -545,6 +551,18 @@ bureauExtrasRouter.put('/bons-vente/:id', checkPage('bons_vente'), (req: AdminRe
+     return;
+   }
+ 
++  // Stock : le stock de l'ancien bon est restitué avant la nouvelle sortie.
++  if (
++    refuserSiStockInsuffisant(
++      res,
++      preparedNew.map((i) => ({ produitId: i.prod.id, quantite: i.qte })),
++      bon.statut !== 'Annulé'
++        ? bon.lignes.map((l) => ({ produitId: l.produit_id, quantite: l.quantite }))
++        : []
++    )
++  )
++    return;
++
+   // Reverser l'ancien impact si le bon n'était pas annulé
+   if (bon.statut !== 'Annulé') {
+     const oldClient = store.clients.find((c) => c.id === bon.client_id);
+@@ -577,7 +595,7 @@ bureauExtrasRouter.put('/bons-vente/:id', checkPage('bons_vente'), (req: AdminRe
+ 
+   const newLignes = preparedNew.map((item) => {
+     const avant = item.prod.stock_actuel;
+-    item.prod.stock_actuel = Math.max(0, Number((avant - item.qte).toFixed(4)));
++    decrementerStock(item.prod, item.qte);
+     enregistrerMouvementStock({
+       produit_id: item.prod.id,
+       type_mouvement: 'VENTE',
+@@ -741,6 +759,16 @@ bureauExtrasRouter.put('/bons-achat/:id', checkPage('bons_achat'), (req: AdminRe
+     return;
+   }
+ 
++  // Retirer l'ancien achat du stock n'est possible que si ces marchandises sont encore là.
++  if (
++    ba.statut !== 'Annulé' &&
++    refuserSiStockInsuffisant(
++      res,
++      ba.lignes.map((l) => ({ produitId: l.produit_id, quantite: l.quantite }))
++    )
++  )
++    return;
++
+   if (ba.statut !== 'Annulé') {
+     const oldF = store.fournisseurs.find((f) => f.id === ba.fournisseur_id);
+     if (oldF) oldF.solde = Math.max(0, Number((oldF.solde - ba.total).toFixed(2)));
+@@ -748,7 +776,7 @@ bureauExtrasRouter.put('/bons-achat/:id', checkPage('bons_achat'), (req: AdminRe
+       const prod = store.produits.find((p) => p.id === l.produit_id);
+       if (prod) {
+         const avant = prod.stock_actuel;
+-        prod.stock_actuel = Math.max(0, Number((avant - l.quantite).toFixed(4)));
++        decrementerStock(prod, l.quantite);
+         enregistrerMouvementStock({
+           produit_id: prod.id,
+           type_mouvement: 'MODIF_ACHAT_ANNUL',
+@@ -845,6 +873,13 @@ bureauExtrasRouter.post(
+       res.status(400).json({ detail: 'Déjà annulé.' });
+       return;
+     }
++    if (
++      refuserSiStockInsuffisant(
++        res,
++        ba.lignes.map((l) => ({ produitId: l.produit_id, quantite: l.quantite }))
++      )
++    )
++      return;
+     ba.statut = 'Annulé';
+     const fourn = store.fournisseurs.find((f) => f.id === ba.fournisseur_id);
+     if (fourn) fourn.solde = Math.max(0, Number((fourn.solde - ba.total).toFixed(2)));
+@@ -852,7 +887,7 @@ bureauExtrasRouter.post(
+       const prod = store.produits.find((p) => p.id === l.produit_id);
+       if (prod) {
+         const avant = prod.stock_actuel;
+-        prod.stock_actuel = Math.max(0, Number((avant - l.quantite).toFixed(4)));
++        decrementerStock(prod, l.quantite);
+         enregistrerMouvementStock({
+           produit_id: prod.id,
+           type_mouvement: 'ANNULATION_ACHAT',
+@@ -881,6 +916,14 @@ bureauExtrasRouter.delete('/bons-achat/:id', checkPage('bons_achat'), (req: Admi
+     return;
+   }
+   const ba = store.bons_achat[idx];
++  if (
++    ba.statut !== 'Annulé' &&
++    refuserSiStockInsuffisant(
++      res,
++      ba.lignes.map((l) => ({ produitId: l.produit_id, quantite: l.quantite }))
++    )
++  )
++    return;
+   if (ba.statut !== 'Annulé') {
+     const fourn = store.fournisseurs.find((f) => f.id === ba.fournisseur_id);
+     if (fourn) fourn.solde = Math.max(0, Number((fourn.solde - ba.total).toFixed(2)));
+@@ -888,7 +931,7 @@ bureauExtrasRouter.delete('/bons-achat/:id', checkPage('bons_achat'), (req: Admi
+       const prod = store.produits.find((p) => p.id === l.produit_id);
+       if (prod) {
+         const avant = prod.stock_actuel;
+-        prod.stock_actuel = Math.max(0, Number((avant - l.quantite).toFixed(4)));
++        decrementerStock(prod, l.quantite);
+         enregistrerMouvementStock({
+           produit_id: prod.id,
+           type_mouvement: 'SUPPRESSION_ACHAT',
+@@ -1027,12 +1070,18 @@ bureauExtrasRouter.post(
+       return;
+     }
+ 
++    // Une même référence sur plusieurs lignes ne doit pas dépasser le stock cumulé.
++    if (
++      refuserSiStockInsuffisant(
++        res,
++        preparedAdj.map((i) => ({ produitId: i.prod.id, quantite: i.qteReelle }))
++      )
++    )
++      return;
++
+     const lignesAjustees = preparedAdj.map((item) => {
+       const avant = item.prod.stock_actuel;
+-      item.prod.stock_actuel = Math.max(
+-        0,
+-        Number((avant - item.qteReelle).toFixed(4))
+-      );
++      decrementerStock(item.prod, item.qteReelle);
+       enregistrerMouvementStock({
+         produit_id: item.prod.id,
+         type_mouvement: 'VENTE_PORTAIL_AJUSTEE',
+@@ -1198,13 +1247,23 @@ bureauExtrasRouter.post(
+       res.status(400).json({ detail: 'Commande introuvable ou déjà traitée.' });
+       return;
+     }
++    if (
++      refuserSiStockInsuffisant(
++        res,
++        c.lignes.map((l) => ({
++          produitId: l.produit_id,
++          quantite: l.quantite * (l.facteur_conversion || 1),
++        }))
++      )
++    )
++      return;
+     const prosp = store.prospects_clients.find((p) => p.id === c.prospect_id);
+     for (const l of c.lignes) {
+       const prod = store.produits.find((p) => p.id === l.produit_id);
+       if (prod) {
+         const avant = prod.stock_actuel;
+         const qte = l.quantite * (l.facteur_conversion || 1);
+-        prod.stock_actuel = Math.max(0, Number((avant - qte).toFixed(4)));
++        decrementerStock(prod, qte);
+         enregistrerMouvementStock({
+           produit_id: prod.id,
+           type_mouvement: 'VENTE_PROSPECT',
+@@ -1895,6 +1954,17 @@ bureauExtrasRouter.post('/retours', checkPage('retours'), (req: AdminReq, res) =
+       res.status(404).json({ detail: 'Fournisseur introuvable.' });
+       return;
+     }
++    if (
++      refuserSiStockInsuffisant(
++        res,
++        lignesIn.flatMap((l: any) => {
++          const prod = store.produits.find((p) => p.id === Number(l.produit_id));
++          const qte = Number(l.quantite || 0);
++          return prod && qte > 0 ? [{ produitId: prod.id, quantite: qte }] : [];
++        })
++      )
++    )
++      return;
+     const id = store.nextId('retours_achat');
+     const numero = prochainNumero(
+       store.retours_achat.map((x) => x.numero),
+@@ -1913,7 +1983,7 @@ bureauExtrasRouter.post('/retours', checkPage('retours'), (req: AdminReq, res) =
+       const tot = Number((ht + tva).toFixed(2));
+       total += tot;
+       const avant = prod.stock_actuel;
+-      prod.stock_actuel = Math.max(0, Number((avant - qte).toFixed(4)));
++      decrementerStock(prod, qte);
+       enregistrerMouvementStock({
+         produit_id: prod.id,
+         type_mouvement: 'RETOUR_ACHAT',
+@@ -2066,11 +2136,18 @@ bureauExtrasRouter.delete(
+       return;
+     }
+     const r = store.retours_vente[idx];
++    if (
++      refuserSiStockInsuffisant(
++        res,
++        r.lignes.map((l) => ({ produitId: l.produit_id, quantite: l.quantite }))
++      )
++    )
++      return;
+     const c = store.clients.find((x) => x.id === r.client_id);
+     if (c && c.code !== 'CLT-COMPTOIR') c.solde = Number((c.solde + r.total).toFixed(2));
+     for (const l of r.lignes) {
+       const p = store.produits.find((x) => x.id === l.produit_id);
+-      if (p) p.stock_actuel = Math.max(0, Number((p.stock_actuel - l.quantite).toFixed(4)));
++      if (p) decrementerStock(p, l.quantite);
+     }
+     store.retours_vente.splice(idx, 1);
+     res.json({ ok: true });
+@@ -2195,6 +2272,19 @@ bureauExtrasRouter.post(
+       res.status(400).json({ detail: 'Déjà annulé.' });
+       return;
+     }
++    const ruptureCamion = ruptureStockCamion(
++      chg.lignes.map((l) => ({
++        sc: store.stock_camion_vendeur.find(
++          (s) => s.vendeur_id === chg.vendeur_id && s.produit_id === l.produit_id
++        ),
++        colis: l.quantite_colis,
++        pieces: l.quantite_pieces,
++      }))
++    );
++    if (ruptureCamion) {
++      res.status(409).json(ruptureCamion.toJSON());
++      return;
++    }
+     chg.statut = 'Annulé';
+     for (const l of chg.lignes) {
+       const p = store.produits.find((pr) => pr.id === l.produit_id);
+@@ -2217,8 +2307,8 @@ bureauExtrasRouter.post(
+         (s) => s.vendeur_id === chg.vendeur_id && s.produit_id === l.produit_id
+       );
+       if (sc) {
+-        sc.quantite_colis = Math.max(0, Number((sc.quantite_colis - l.quantite_colis).toFixed(2)));
+-        sc.quantite_pieces = Math.max(0, Number((sc.quantite_pieces - l.quantite_pieces).toFixed(2)));
++        decrementerStockCamion(sc, 'quantite_colis', l.quantite_colis);
++        decrementerStockCamion(sc, 'quantite_pieces', l.quantite_pieces);
+       }
+     }
+     res.json(chg);
+@@ -2459,6 +2549,19 @@ bureauExtrasRouter.post(
+     }
+     const decision = (req.body?.decision || rv.decision) as 'VENDABLE' | 'CASSE' | 'FOURNISSEUR';
+     const imputation = (req.body?.imputation || rv.imputation) as 'ENTREPRISE' | 'VENDEUR';
++    const ruptureCamion = ruptureStockCamion(
++      rv.lignes.map((l) => ({
++        sc: store.stock_camion_vendeur.find(
++          (s) => s.vendeur_id === rv.vendeur_id && s.produit_id === l.produit_id
++        ),
++        colis: l.quantite_colis,
++        pieces: l.quantite_pieces,
++      }))
++    );
++    if (ruptureCamion) {
++      res.status(409).json(ruptureCamion.toJSON());
++      return;
++    }
+     const vendeur = store.vendeurs.find((v) => v.id === rv.vendeur_id);
+     for (const l of rv.lignes) {
+       const prod = store.produits.find((p) => p.id === l.produit_id);
+@@ -2487,8 +2590,8 @@ bureauExtrasRouter.post(
+         (s) => s.vendeur_id === rv.vendeur_id && s.produit_id === l.produit_id
+       );
+       if (sc) {
+-        sc.quantite_pieces = Math.max(0, Number((sc.quantite_pieces - l.quantite_pieces).toFixed(2)));
+-        sc.quantite_colis = Math.max(0, Number((sc.quantite_colis - l.quantite_colis).toFixed(2)));
++        decrementerStockCamion(sc, 'quantite_pieces', l.quantite_pieces);
++        decrementerStockCamion(sc, 'quantite_colis', l.quantite_colis);
+       }
+     }
+     rv.decision = decision;
+@@ -3617,6 +3720,14 @@ bureauExtrasRouter.post(
+       return;
+     }
+ 
++    if (
++      refuserSiStockInsuffisant(
++        res,
++        dv.lignes.map((l) => ({ produitId: l.produit_id, quantite: l.quantite }))
++      )
++    )
++      return;
++
+     const today = String(b.date_bon || new Date().toISOString().slice(0, 10));
+     const bonId = store.nextId('bons_vente');
+     const numeroBon = prochainNumero(
+@@ -3628,7 +3739,7 @@ bureauExtrasRouter.post(
+     for (const l of dv.lignes) {
+       const prod = store.produits.find((p) => p.id === l.produit_id)!;
+       const avant = prod.stock_actuel;
+-      prod.stock_actuel = Math.max(0, Number((avant - l.quantite).toFixed(4)));
++      decrementerStock(prod, l.quantite);
+       enregistrerMouvementStock({
+         produit_id: prod.id,
+         type_mouvement: 'VENTE',
+diff --git a/src/server/stock.test.ts b/src/server/stock.test.ts
+new file mode 100644
+index 0000000..aa208c6
+--- /dev/null
++++ b/src/server/stock.test.ts
+@@ -0,0 +1,240 @@
++import { after, before, describe, it } from 'node:test';
++import assert from 'node:assert/strict';
++import type { AddressInfo } from 'node:net';
++import type { Server } from 'node:http';
++import express from 'express';
++import { store } from './store.ts';
++import { createAdminToken, empreinteMotDePasse } from './security.ts';
++import { bureauRouter } from './routes/bureauApi.ts';
++import {
++  StockInsuffisantError,
++  decrementerStock,
++  premiereRuptureStock,
++  verifierStockDisponible,
++} from './stock.ts';
++
++const PID = 991001;
++
++let server: Server;
++let base = '';
++let token = '';
++let produit: any;
++let clientId = 0;
++
++const stockActuel = () => store.produits.find((p) => p.id === PID)!.stock_actuel;
++const mouvementsDuProduit = () => store.mouvements_stock.filter((m) => m.produit_id === PID);
++
++async function api(method: string, path: string, body?: unknown) {
++  const res = await fetch(base + path, {
++    method,
++    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
++    body: body === undefined ? undefined : JSON.stringify(body),
++  });
++  const json = await res.json().catch(() => null);
++  return { status: res.status, body: json as any };
++}
++
++const vente = (lignes: { quantite: number }[]) =>
++  api('POST', '/api/bureau/bons-vente', {
++    client_id: clientId,
++    montant_verse: 1_000_000,
++    lignes: lignes.map((l) => ({ produit_id: PID, quantite: l.quantite, prix_unitaire: 100 })),
++  });
++
++before(async () => {
++  const admin = store.utilisateurs.find((u) => u.role === 'admin')!;
++  admin.doit_changer_mdp = 0;
++  token = createAdminToken(admin.id, admin.username, empreinteMotDePasse(admin.password_hash));
++
++  produit = {
++    ...store.produits[0],
++    id: PID,
++    designation: 'Produit stock test',
++    prix_achat: 60,
++    prix_moyen_pondere: 60,
++    prix_vente: 100,
++    prix_detail: 100,
++    prix_gros: 100,
++    prix_super_gros: 100,
++    stock_actuel: 3,
++    supprime: 0,
++  };
++  store.produits.push(produit);
++  clientId = store.clients.find((c) => c.code === 'CLT-COMPTOIR')!.id;
++
++  const app = express();
++  app.use(express.json());
++  app.use('/api/bureau', bureauRouter);
++  await new Promise<void>((resolve) => {
++    server = app.listen(0, '127.0.0.1', () => resolve());
++  });
++  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
++});
++
++after(() => {
++  server?.close();
++  store.produits = store.produits.filter((p) => p.id !== PID);
++  store.bons_vente = store.bons_vente.filter((b) => !b.lignes.some((l) => l.produit_id === PID));
++  store.mouvements_stock = store.mouvements_stock.filter((m) => m.produit_id !== PID);
++  store.bons_achat = store.bons_achat.filter((b) => b.id !== PID);
++});
++
++describe('vente : stock insuffisant', () => {
++  it('vendre 5 unités d\'un produit à stock 3 → 409, stock inchangé, aucun mouvement, aucun bon', async () => {
++    const bonsAvant = store.bons_vente.length;
++    const mouvementsAvant = mouvementsDuProduit().length;
++
++    const r = await vente([{ quantite: 5 }]);
++
++    assert.equal(r.status, 409);
++    assert.equal(r.body.code, 'STOCK_INSUFFISANT');
++    assert.equal(r.body.produitId, PID);
++    assert.equal(r.body.disponible, 3);
++    assert.equal(r.body.demande, 5);
++    assert.equal(stockActuel(), 3, 'le stock ne doit pas changer');
++    assert.equal(mouvementsDuProduit().length, mouvementsAvant, 'aucun mouvement ne doit être créé');
++    assert.equal(store.bons_vente.length, bonsAvant, 'aucun bon ne doit être créé');
++  });
++
++  it('la même référence sur deux lignes est cumulée (2 + 2 > 3) → 409', async () => {
++    const r = await vente([{ quantite: 2 }, { quantite: 2 }]);
++    assert.equal(r.status, 409);
++    assert.equal(r.body.code, 'STOCK_INSUFFISANT');
++    assert.equal(r.body.demande, 4);
++    assert.equal(r.body.disponible, 3);
++    assert.equal(stockActuel(), 3);
++    assert.equal(mouvementsDuProduit().length, 0);
++  });
++
++  it('vendre exactement le stock (3) est accepté ; le mouvement porte 3, pas une quantité tronquée', async () => {
++    const r = await vente([{ quantite: 3 }]);
++    assert.equal(r.status, 201);
++    assert.equal(stockActuel(), 0);
++    const mvts = mouvementsDuProduit();
++    assert.equal(mvts.length, 1);
++    assert.equal(mvts[0].quantite, -3);
++    assert.equal(mvts[0].stock_avant, 3);
++    assert.equal(mvts[0].stock_apres, 0);
++  });
++
++  it('stock à 0 : vendre 1 → 409 avec disponible = 0, rien ne change', async () => {
++    const avant = mouvementsDuProduit().length;
++    const r = await vente([{ quantite: 1 }]);
++    assert.equal(r.status, 409);
++    assert.equal(r.body.disponible, 0);
++    assert.equal(r.body.demande, 1);
++    assert.equal(stockActuel(), 0);
++    assert.equal(mouvementsDuProduit().length, avant);
++  });
++});
++
++describe('modification d\'un bon de vente', () => {
++  it('le stock de l\'ancien bon est restitué : même quantité acceptée, quantité supérieure refusée', async () => {
++    const bon = store.bons_vente.find((b) => b.lignes.some((l) => l.produit_id === PID))!;
++    assert.equal(stockActuel(), 0);
++
++    const ok = await api('PUT', `/api/bureau/bons-vente/${bon.id}`, {
++      client_id: clientId,
++      montant_verse: 1_000_000,
++      lignes: [{ produit_id: PID, quantite: 3, prix_unitaire: 100 }],
++    });
++    assert.equal(ok.status, 200);
++    assert.equal(stockActuel(), 0);
++
++    const mvtsAvant = mouvementsDuProduit().length;
++    const refuse = await api('PUT', `/api/bureau/bons-vente/${bon.id}`, {
++      client_id: clientId,
++      montant_verse: 1_000_000,
++      lignes: [{ produit_id: PID, quantite: 4, prix_unitaire: 100 }],
++    });
++    assert.equal(refuse.status, 409);
++    assert.equal(refuse.body.code, 'STOCK_INSUFFISANT');
++    assert.equal(refuse.body.disponible, 3);
++    assert.equal(refuse.body.demande, 4);
++    assert.equal(stockActuel(), 0, 'stock inchangé après refus');
++    assert.equal(mouvementsDuProduit().length, mvtsAvant, 'aucun mouvement créé par le refus');
++    assert.equal(
++      store.bons_vente.find((b) => b.id === bon.id)!.lignes[0].quantite,
++      3,
++      'le bon garde ses quantités'
++    );
++  });
++});
++
++describe('annulation d\'un achat dont le stock est déjà sorti', () => {
++  it('annuler un achat de 10 alors que le stock est 0 → 409, achat et stock inchangés', async () => {
++    store.bons_achat.push({
++      id: PID,
++      numero: 'BA-TEST-0001',
++      date_bon: '2026-01-01',
++      fournisseur_id: store.fournisseurs[0].id,
++      total: 600,
++      statut: 'Validé',
++      observations: '',
++      lignes: [
++        {
++          id: PID,
++          bon_id: PID,
++          produit_id: PID,
++          designation: 'Produit stock test',
++          quantite: 10,
++          prix_unitaire: 60,
++          total: 600,
++          tva_taux: 0,
++          total_ht: 600,
++          total_ttc: 600,
++        },
++      ],
++    } as any);
++    const mvtsAvant = mouvementsDuProduit().length;
++
++    const r = await api('POST', `/api/bureau/bons-achat/${PID}/annuler`);
++
++    assert.equal(r.status, 409);
++    assert.equal(r.body.code, 'STOCK_INSUFFISANT');
++    assert.equal(r.body.demande, 10);
++    assert.equal(stockActuel(), 0);
++    assert.equal(store.bons_achat.find((b) => b.id === PID)!.statut, 'Validé');
++    assert.equal(mouvementsDuProduit().length, mvtsAvant);
++  });
++});
++
++describe('fonctions de stock', () => {
++  it('verifierStockDisponible renvoie {ok, disponible}', () => {
++    produit.stock_actuel = 3;
++    assert.deepEqual(verifierStockDisponible(PID, 3), { ok: true, disponible: 3 });
++    assert.deepEqual(verifierStockDisponible(PID, 5), { ok: false, disponible: 3 });
++    assert.deepEqual(verifierStockDisponible(PID, 5, 2), { ok: true, disponible: 5 });
++    produit.stock_actuel = 0;
++  });
++
++  it('decrementerStock refuse de passer sous zéro et ne modifie rien', () => {
++    produit.stock_actuel = 3;
++    assert.throws(() => decrementerStock(produit, 5), (e: unknown) => {
++      assert.ok(e instanceof StockInsuffisantError);
++      assert.deepEqual(
++        { code: e.code, produitId: e.produitId, disponible: e.disponible, demande: e.demande },
++        { code: 'STOCK_INSUFFISANT', produitId: PID, disponible: 3, demande: 5 }
++      );
++      return true;
++    });
++    assert.equal(produit.stock_actuel, 3);
++    assert.deepEqual(decrementerStock(produit, 3), { avant: 3, apres: 0 });
++    assert.equal(produit.stock_actuel, 0);
++  });
++
++  it('premiereRuptureStock cumule les demandes par produit', () => {
++    produit.stock_actuel = 3;
++    const e = premiereRuptureStock([
++      { produitId: PID, quantite: 2 },
++      { produitId: PID, quantite: 2 },
++    ]);
++    assert.ok(e);
++    assert.equal(e!.demande, 4);
++    assert.equal(
++      premiereRuptureStock([{ produitId: PID, quantite: 3 }]),
++      null
++    );
++    produit.stock_actuel = 0;
++  });
++});
+diff --git a/src/server/stock.ts b/src/server/stock.ts
+new file mode 100644
+index 0000000..0fe71ba
+--- /dev/null
++++ b/src/server/stock.ts
+@@ -0,0 +1,191 @@
++/**
++ * Contrôle centralisé du stock.
++ *
++ * - verifierStockDisponible : lecture seule, indique si la quantité demandée est disponible.
++ * - refuserSiStockInsuffisant : à appeler AVANT toute écriture ; répond 409 STOCK_INSUFFISANT
++ *   et renvoie true si une ligne dépasse le stock (le handler doit alors faire `return`).
++ * - decrementerStock : retire du stock sans jamais passer sous zéro (lève StockInsuffisantError).
++ *   C'est le dernier filet de sécurité : le contrôle préalable doit déjà avoir refusé la demande.
++ *
++ * Option STOCK_NEGATIF_AUTORISE=true : désactive le blocage (désactivé par défaut).
++ */
++import type { Response } from 'express';
++import { store } from './store.ts';
++
++const EPSILON = 1e-6;
++
++export const STOCK_NEGATIF_AUTORISE =
++  String(process.env.STOCK_NEGATIF_AUTORISE || '').toLowerCase() === 'true';
++
++export interface DemandeStock {
++  produitId: number;
++  quantite: number;
++}
++
++export interface CorpsStockInsuffisant {
++  detail: string;
++  code: 'STOCK_INSUFFISANT';
++  produitId: number;
++  designation: string;
++  disponible: number;
++  demande: number;
++  /** 'camion' lorsqu'il s'agit du stock embarqué d'un vendeur. */
++  lieu?: 'camion';
++}
++
++export class StockInsuffisantError extends Error {
++  readonly code = 'STOCK_INSUFFISANT' as const;
++  constructor(
++    readonly produitId: number,
++    readonly designation: string,
++    readonly disponible: number,
++    readonly demande: number,
++    readonly lieu?: 'camion'
++  ) {
++    super(
++      `Stock insuffisant${lieu === 'camion' ? ' (stock camion)' : ''} pour « ${designation} » : ` +
++        `disponible ${disponible}, demandé ${demande}.`
++    );
++    this.name = 'StockInsuffisantError';
++  }
++
++  toJSON(): CorpsStockInsuffisant {
++    return {
++      detail: this.message,
++      code: this.code,
++      produitId: this.produitId,
++      designation: this.designation,
++      disponible: this.disponible,
++      demande: this.demande,
++      ...(this.lieu ? { lieu: this.lieu } : {}),
++    };
++  }
++}
++
++const arrondir = (n: number) => Number(n.toFixed(4));
++
++/** Stock disponible pour un produit (0 si produit inconnu). */
++export function stockDe(produitId: number): number {
++  return store.produits.find((p) => p.id === produitId)?.stock_actuel ?? 0;
++}
++
++/**
++ * Indique si `quantite` est disponible pour `produitId`.
++ * `restitue` = quantité qui va être remise en stock par la même opération
++ * (ex. ancienne ligne d'un bon qu'on modifie).
++ */
++export function verifierStockDisponible(
++  produitId: number,
++  quantite: number,
++  restitue = 0
++): { ok: boolean; disponible: number } {
++  const disponible = arrondir(stockDe(produitId) + restitue);
++  const ok = STOCK_NEGATIF_AUTORISE || disponible + EPSILON >= quantite;
++  return { ok, disponible };
++}
++
++function agreger(demandes: DemandeStock[]): Map<number, number> {
++  const m = new Map<number, number>();
++  for (const d of demandes) {
++    if (!Number.isFinite(d.quantite) || d.quantite <= 0) continue;
++    m.set(d.produitId, arrondir((m.get(d.produitId) || 0) + d.quantite));
++  }
++  return m;
++}
++
++/**
++ * Première rupture parmi les demandes (cumulées par produit), ou null.
++ * `restitutions` : quantités remises en stock par la même opération.
++ */
++export function premiereRuptureStock(
++  demandes: DemandeStock[],
++  restitutions: DemandeStock[] = []
++): StockInsuffisantError | null {
++  if (STOCK_NEGATIF_AUTORISE) return null;
++  const dem = agreger(demandes);
++  const rest = agreger(restitutions);
++  for (const [produitId, demande] of dem) {
++    const { ok, disponible } = verifierStockDisponible(
++      produitId,
++      demande,
++      rest.get(produitId) || 0
++    );
++    if (!ok) {
++      const designation =
++        store.produits.find((p) => p.id === produitId)?.designation ?? `#${produitId}`;
++      return new StockInsuffisantError(produitId, designation, disponible, demande);
++    }
++  }
++  return null;
++}
++
++/**
++ * Contrôle préalable d'un handler. À appeler avant toute écriture.
++ * Répond 409 et renvoie true si le stock est insuffisant (le handler doit `return`).
++ */
++export function refuserSiStockInsuffisant(
++  res: Response,
++  demandes: DemandeStock[],
++  restitutions: DemandeStock[] = []
++): boolean {
++  const rupture = premiereRuptureStock(demandes, restitutions);
++  if (!rupture) return false;
++  res.status(409).json(rupture.toJSON());
++  return true;
++}
++
++/**
++ * Retire `quantite` du stock d'un produit sans jamais passer sous zéro.
++ * Lève StockInsuffisantError (rien n'est modifié) si le stock ne suffit pas.
++ */
++export function decrementerStock(
++  produit: { id: number; designation: string; stock_actuel: number },
++  quantite: number
++): { avant: number; apres: number } {
++  const avant = produit.stock_actuel;
++  const apres = arrondir(avant - quantite);
++  if (!STOCK_NEGATIF_AUTORISE && apres < -EPSILON) {
++    throw new StockInsuffisantError(produit.id, produit.designation, avant, quantite);
++  }
++  // Seul un arrondi flottant infime (> -EPSILON) peut arriver ici sous zéro : on le ramène à 0.
++  produit.stock_actuel = !STOCK_NEGATIF_AUTORISE && apres < 0 ? 0 : apres;
++  return { avant, apres: produit.stock_actuel };
++}
++
++type StockCamion = {
++  produit_id: number;
++  quantite_colis: number;
++  quantite_pieces: number;
++};
++
++/** Contrôle préalable du stock embarqué : renvoie la première rupture ou null. */
++export function ruptureStockCamion(
++  lignes: { sc: StockCamion | undefined; colis: number; pieces: number }[]
++): StockInsuffisantError | null {
++  for (const { sc, colis, pieces } of lignes) {
++    if (!sc) continue; // pas de ligne camion : rien à retirer
++    const prod = store.produits.find((p) => p.id === sc.produit_id);
++    const nom = prod?.designation ?? `#${sc.produit_id}`;
++    if (sc.quantite_pieces + EPSILON < pieces) {
++      return new StockInsuffisantError(sc.produit_id, nom, sc.quantite_pieces, pieces, 'camion');
++    }
++    if (sc.quantite_colis + EPSILON < colis) {
++      return new StockInsuffisantError(sc.produit_id, nom, sc.quantite_colis, colis, 'camion');
++    }
++  }
++  return null;
++}
++
++/** Retire du stock camion sans passer sous zéro (lève StockInsuffisantError). */
++export function decrementerStockCamion(
++  sc: StockCamion,
++  champ: 'quantite_colis' | 'quantite_pieces',
++  quantite: number
++): void {
++  const apres = Number((sc[champ] - quantite).toFixed(2));
++  if (apres < -EPSILON) {
++    const nom = store.produits.find((p) => p.id === sc.produit_id)?.designation ?? `#${sc.produit_id}`;
++    throw new StockInsuffisantError(sc.produit_id, nom, sc[champ], quantite, 'camion');
++  }
++  sc[champ] = apres < 0 ? 0 : apres;
++}

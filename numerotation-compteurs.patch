@@ -1,0 +1,909 @@
+diff --git a/.gitignore b/.gitignore
+index 9af1d18..04e636c 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -10,3 +10,7 @@ backups/
+ *.sql
+ *.dump
+ dev-dist/
++
++# Les migrations SQL (sans données) restent versionnées
++!migrations/
++!migrations/*.sql
+diff --git a/migrations/2026-12-02_numerotation.sql b/migrations/2026-12-02_numerotation.sql
+new file mode 100644
+index 0000000..e215af8
+--- /dev/null
++++ b/migrations/2026-12-02_numerotation.sql
+@@ -0,0 +1,90 @@
++-- Migration : numérotation par compteurs (table compteurs) + unicité des numéros.
++--
++-- Facultative : l'application exécute les mêmes opérations au démarrage
++-- (création de la table, index uniques, alignement des compteurs sur les numéros existants).
++-- Ce script permet de les faire à la main, de contrôler les doublons avant l'index unique,
++-- ou de recalculer les compteurs. Il est idempotent : il peut être relancé sans risque.
++--
++-- Usage : psql -U postgres -d gestion_stock -f migrations/2026-12-02_numerotation.sql
++--         (arrêtez l'application avant, ou redémarrez-la après)
++
++BEGIN;
++
++-- 1. Table des compteurs (un compteur par préfixe, ex. 'BV-20261202-', 'PRD-')
++CREATE TABLE IF NOT EXISTS compteurs (
++  prefixe TEXT PRIMARY KEY,
++  derniere_valeur BIGINT NOT NULL CHECK (derniere_valeur >= 0)
++);
++
++-- 2. Initialisation : chaque compteur = plus grand numéro existant (le prochain sera +1).
++--    Seuls les suffixes de 1 à 6 chiffres précédés d'un tiret sont pris en compte
++--    (les codes libres et codes-barres sont ignorés, comme dans l'application).
++WITH numeros AS (
++            SELECT numero AS n FROM bons_vente
++  UNION ALL SELECT numero FROM bons_achat
++  UNION ALL SELECT numero FROM factures
++  UNION ALL SELECT numero FROM devis
++  UNION ALL SELECT numero FROM versements_clients
++  UNION ALL SELECT numero FROM versements_fournisseurs
++  UNION ALL SELECT numero FROM versements_prospects
++  UNION ALL SELECT numero FROM versements_vendeurs
++  UNION ALL SELECT numero FROM commandes_clients
++  UNION ALL SELECT numero FROM commandes_prospects
++  UNION ALL SELECT numero FROM bons_chargement
++  UNION ALL SELECT numero FROM dechargements_camion
++  UNION ALL SELECT numero FROM retours_vente
++  UNION ALL SELECT numero FROM retours_achat
++  UNION ALL SELECT numero FROM retours_vendeur
++  UNION ALL SELECT code FROM produits
++  UNION ALL SELECT code FROM clients
++  UNION ALL SELECT code FROM fournisseurs
++  UNION ALL SELECT code FROM vendeurs
++), decoupes AS (
++  SELECT substring(n FROM '^(.*-)')                  AS prefixe,
++         substring(n FROM '([0-9]{1,6})$')::bigint   AS valeur
++  FROM numeros
++  WHERE n ~ '-[0-9]{1,6}$'
++)
++INSERT INTO compteurs (prefixe, derniere_valeur)
++SELECT prefixe, MAX(valeur) FROM decoupes GROUP BY prefixe
++ON CONFLICT (prefixe) DO UPDATE
++  SET derniere_valeur = GREATEST(compteurs.derniere_valeur, EXCLUDED.derniere_valeur);
++
++COMMIT;
++
++-- 3. Contrôle des doublons AVANT de créer les index uniques.
++--    Cette requête doit renvoyer 0 ligne. Sinon, corrigez les numéros en double d'abord.
++SELECT t, numero, COUNT(*) AS nb FROM (
++            SELECT 'bons_vente' AS t, numero FROM bons_vente
++  UNION ALL SELECT 'bons_achat', numero FROM bons_achat
++  UNION ALL SELECT 'factures', numero FROM factures
++  UNION ALL SELECT 'devis', numero FROM devis
++  UNION ALL SELECT 'versements_clients', numero FROM versements_clients
++  UNION ALL SELECT 'versements_fournisseurs', numero FROM versements_fournisseurs
++  UNION ALL SELECT 'versements_prospects', numero FROM versements_prospects
++  UNION ALL SELECT 'versements_vendeurs', numero FROM versements_vendeurs
++  UNION ALL SELECT 'commandes_clients', numero FROM commandes_clients
++  UNION ALL SELECT 'commandes_prospects', numero FROM commandes_prospects
++  UNION ALL SELECT 'bons_chargement', numero FROM bons_chargement
++  UNION ALL SELECT 'dechargements_camion', numero FROM dechargements_camion
++  UNION ALL SELECT 'retours_vente', numero FROM retours_vente
++  UNION ALL SELECT 'retours_achat', numero FROM retours_achat
++  UNION ALL SELECT 'retours_vendeur', numero FROM retours_vendeur
++) x GROUP BY t, numero HAVING COUNT(*) > 1 ORDER BY t, numero;
++
++-- 4. Unicité garantie par la base (à lancer seulement si l'étape 3 ne renvoie aucune ligne).
++CREATE UNIQUE INDEX IF NOT EXISTS ux_bons_vente_numero              ON bons_vente (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_bons_achat_numero              ON bons_achat (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_factures_numero                ON factures (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_devis_numero                   ON devis (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_versements_clients_numero      ON versements_clients (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_versements_fournisseurs_numero ON versements_fournisseurs (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_versements_prospects_numero    ON versements_prospects (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_versements_vendeurs_numero     ON versements_vendeurs (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_commandes_clients_numero       ON commandes_clients (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_commandes_prospects_numero     ON commandes_prospects (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_bons_chargement_numero         ON bons_chargement (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_dechargements_camion_numero    ON dechargements_camion (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_retours_vente_numero           ON retours_vente (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_retours_achat_numero           ON retours_achat (numero);
++CREATE UNIQUE INDEX IF NOT EXISTS ux_retours_vendeur_numero         ON retours_vendeur (numero);
+diff --git a/package.json b/package.json
+index a467efb..616d6cf 100644
+--- a/package.json
++++ b/package.json
+@@ -8,7 +8,7 @@
+     "build": "vite build",
+     "start": "node server.ts",
+     "lint": "tsc --noEmit",
+-    "test": "node --import tsx --test src/server/prixLigne.test.ts src/server/stock.test.ts"
++    "test": "node --import tsx --test src/server/prixLigne.test.ts src/server/stock.test.ts src/server/numerotation.test.ts"
+   },
+   "dependencies": {
+     "@types/leaflet": "^1.9.22",
+diff --git a/server.ts b/server.ts
+index e41339f..7ab9422 100644
+--- a/server.ts
++++ b/server.ts
+@@ -8,6 +8,10 @@ import { initPostgresStore, syncStoreToPostgres } from './src/server/db/postgres
+ import { portalRouter } from './src/server/routes/portalApi.ts';
+ import { bureauRouter } from './src/server/routes/bureauApi.ts';
+ import { StockInsuffisantError } from './src/server/stock.ts';
++import {
++  NumerotationDepasseeError,
++  suiviNumerosMiddleware,
++} from './src/server/numerotation.ts';
+ 
+ const __dirname = path.dirname(fileURLToPath(import.meta.url));
+ const isProd = process.env.NODE_ENV === 'production';
+@@ -42,6 +46,9 @@ async function startServer() {
+     next();
+   });
+ 
++  // Numérotation sans trou : les numéros alloués par une requête en échec sont rendus.
++  app.use('/api', suiviNumerosMiddleware);
++
+   // Bureau desktop-migrated API
+   app.use('/api/bureau', bureauRouter);
+ 
+@@ -129,7 +136,7 @@ async function startServer() {
+       res: express.Response,
+       next: express.NextFunction
+     ) => {
+-      if (err instanceof StockInsuffisantError) {
++      if (err instanceof StockInsuffisantError || err instanceof NumerotationDepasseeError) {
+         res.status(409).json(err.toJSON());
+         return;
+       }
+diff --git a/src/server/db/postgres.ts b/src/server/db/postgres.ts
+index 5a829ae..ac8275f 100644
+--- a/src/server/db/postgres.ts
++++ b/src/server/db/postgres.ts
+@@ -45,12 +45,41 @@ function sha(val: unknown): string {
+   return crypto.createHash('sha1').update(JSON.stringify(val)).digest('hex');
+ }
+ 
++// Tables dont le numéro est généré par le serveur (compteurs) : unicité garantie par la base.
++const TABLES_NUMEROTEES = [
++  'bons_vente', 'bons_achat', 'factures', 'devis',
++  'versements_clients', 'versements_fournisseurs', 'versements_prospects', 'versements_vendeurs',
++  'commandes_clients', 'commandes_prospects', 'bons_chargement', 'dechargements_camion',
++  'retours_vente', 'retours_achat', 'retours_vendeur',
++] as const;
++
++async function creerIndexUniquesNumeros(): Promise<void> {
++  for (const table of TABLES_NUMEROTEES) {
++    try {
++      await pool!.query(
++        `CREATE UNIQUE INDEX IF NOT EXISTS ux_${table}_numero ON ${table} (numero)`
++      );
++    } catch (err: any) {
++      console.warn(
++        `[PostgreSQL] Index unique ${table}.numero NON créé (${
++          err?.code === '23505' ? 'doublons existants' : err?.message
++        }). Doublons : SELECT numero, COUNT(*) FROM ${table} GROUP BY numero HAVING COUNT(*) > 1;`
++      );
++    }
++  }
++}
++
+ const SCHEMA_SQL = `
+ CREATE TABLE IF NOT EXISTS app_config (
+   key TEXT PRIMARY KEY,
+   value JSONB NOT NULL
+ );
+ 
++CREATE TABLE IF NOT EXISTS compteurs (
++  prefixe TEXT PRIMARY KEY,
++  derniere_valeur BIGINT NOT NULL CHECK (derniere_valeur >= 0)
++);
++
+ CREATE TABLE IF NOT EXISTS marques (
+   id INTEGER PRIMARY KEY,
+   nom TEXT NOT NULL,
+@@ -599,6 +628,12 @@ function buildTableData(): Record<
+         Number(c.bloquer_si_depasse ? 1 : 0),
+       ]),
+     },
++    compteurs: {
++      columns: ['prefixe', 'derniere_valeur'],
++      rows: Object.entries(store.compteurs)
++        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
++        .map(([prefixe, valeur]) => [prefixe, valeur]),
++    },
+     marques: {
+       columns: ['id', 'nom', 'nom_normalise', 'date_creation'],
+       rows: store.marques.map((m) => [
+@@ -1133,6 +1168,12 @@ async function hydrateFromPostgres(): Promise<void> {
+     'SELECT * FROM profils_entreprise ORDER BY id'
+   );
+ 
++  store.compteurs = Object.fromEntries(
++    (await q<{ prefixe: string; derniere_valeur: string | number }>(
++      'SELECT prefixe, derniere_valeur FROM compteurs'
++    )).map((r) => [r.prefixe, Number(r.derniere_valeur)])
++  );
++
+   const cfgRows = await q<{ key: string; value: any }>('SELECT key, value FROM app_config');
+   for (const row of cfgRows) {
+     if (row.key === 'document_profils' && row.value) store.document_profils = row.value;
+@@ -1253,6 +1294,7 @@ export async function initPostgresStore(): Promise<void> {
+     pgActive = true;
+ 
+     await pool.query(SCHEMA_SQL);
++    await creerIndexUniquesNumeros();
+     const countRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM utilisateurs');
+     const cnt = Number(countRes.rows[0]?.cnt || 0);
+ 
+diff --git a/src/server/numerotation.test.ts b/src/server/numerotation.test.ts
+new file mode 100644
+index 0000000..3b03f31
+--- /dev/null
++++ b/src/server/numerotation.test.ts
+@@ -0,0 +1,166 @@
++import { after, before, describe, it } from 'node:test';
++import assert from 'node:assert/strict';
++import type { AddressInfo } from 'node:net';
++import type { Server } from 'node:http';
++import express from 'express';
++import { store } from './store.ts';
++import { createAdminToken, empreinteMotDePasse } from './security.ts';
++import { bureauRouter } from './routes/bureauApi.ts';
++import {
++  COMPTEUR_MAX,
++  NumerotationDepasseeError,
++  maxCompteurExistant,
++  prochainNumero,
++  suiviNumerosMiddleware,
++} from './numerotation.ts';
++
++const PID = 992001;
++const aujourdhui = () => new Date().toISOString().slice(0, 10).replace(/-/g, '');
++const PREFIXE_BV = () => `BV-${aujourdhui()}-`;
++const suffixe = (numero: string) => Number(numero.slice(-6));
++
++let server: Server;
++let base = '';
++let token = '';
++let clientId = 0;
++
++async function creerVente(quantite = 1) {
++  const res = await fetch(`${base}/api/bureau/bons-vente`, {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
++    body: JSON.stringify({
++      client_id: clientId,
++      montant_verse: 1_000_000,
++      lignes: [{ produit_id: PID, quantite, prix_unitaire: 100 }],
++    }),
++  });
++  return { status: res.status, body: (await res.json()) as any };
++}
++
++before(async () => {
++  const admin = store.utilisateurs.find((u) => u.role === 'admin')!;
++  admin.doit_changer_mdp = 0;
++  token = createAdminToken(admin.id, admin.username, empreinteMotDePasse(admin.password_hash));
++
++  store.produits.push({
++    ...store.produits[0],
++    id: PID,
++    designation: 'Produit numérotation',
++    prix_achat: 60,
++    prix_moyen_pondere: 60,
++    prix_vente: 100,
++    prix_detail: 100,
++    prix_gros: 100,
++    prix_super_gros: 100,
++    stock_actuel: 100_000,
++    supprime: 0,
++  } as any);
++  clientId = store.clients.find((c) => c.code === 'CLT-COMPTOIR')!.id;
++
++  const app = express();
++  app.use(express.json());
++  app.use('/api', suiviNumerosMiddleware);
++  app.use('/api/bureau', bureauRouter);
++  await new Promise<void>((resolve) => {
++    server = app.listen(0, '127.0.0.1', () => resolve());
++  });
++  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
++});
++
++after(() => {
++  server?.close();
++  store.produits = store.produits.filter((p) => p.id !== PID);
++  store.bons_vente = store.bons_vente.filter((b) => !b.lignes.some((l) => l.produit_id === PID));
++  store.mouvements_stock = store.mouvements_stock.filter((m) => m.produit_id !== PID);
++});
++
++describe('créations simultanées', () => {
++  it('3 documents créés en parallèle (Promise.all) : 3 numéros distincts et séquentiels', async () => {
++    const depart = maxCompteurExistant(PREFIXE_BV());
++
++    const reponses = await Promise.all([creerVente(), creerVente(), creerVente()]);
++
++    assert.deepEqual(reponses.map((r) => r.status), [201, 201, 201]);
++    const numeros = reponses.map((r) => r.body.numero as string);
++    assert.equal(new Set(numeros).size, 3, 'trois numéros distincts');
++    for (const n of numeros) assert.match(n, /^BV-\d{8}-\d{6}$/, 'compteur sur 6 chiffres');
++
++    const suites = numeros.map(suffixe).sort((a, b) => a - b);
++    assert.deepEqual(suites, [depart + 1, depart + 2, depart + 3], 'numéros consécutifs');
++  });
++
++  it('50 documents créés en parallèle : aucun doublon, suite continue', async () => {
++    const depart = maxCompteurExistant(PREFIXE_BV());
++    const reponses = await Promise.all(Array.from({ length: 50 }, () => creerVente()));
++    assert.ok(reponses.every((r) => r.status === 201));
++    const suites = reponses.map((r) => suffixe(r.body.numero)).sort((a, b) => a - b);
++    assert.equal(new Set(suites).size, 50);
++    assert.deepEqual(suites, Array.from({ length: 50 }, (_, i) => depart + 1 + i));
++  });
++
++  it('tous les numéros de bons de vente stockés sont uniques', () => {
++    const numeros = store.bons_vente.map((b) => b.numero);
++    assert.equal(new Set(numeros).size, numeros.length);
++  });
++});
++
++describe('numérotation sans trou', () => {
++  it('une requête refusée (409 stock) rend son numéro : le suivant n\'a pas de trou', async () => {
++    const a = await creerVente();
++    const refusee = await creerVente(1_000_000); // dépasse largement le stock
++    const b = await creerVente();
++
++    assert.equal(a.status, 201);
++    assert.equal(refusee.status, 409);
++    assert.equal(refusee.body.code, 'STOCK_INSUFFISANT');
++    assert.equal(b.status, 201);
++    assert.equal(suffixe(b.body.numero), suffixe(a.body.numero) + 1);
++  });
++});
++
++describe('prochainNumero', () => {
++  it('ne revient pas à 0000 après 9999 : 9999 -> 010000 (plus de doublon)', () => {
++    const ancien = { numero: 'BV-20990101-9999' } as any;
++    store.bons_vente.push(ancien);
++    try {
++      assert.equal(prochainNumero('BV-20990101-'), 'BV-20990101-010000');
++      assert.equal(prochainNumero('BV-20990101-'), 'BV-20990101-010001');
++    } finally {
++      store.bons_vente = store.bons_vente.filter((b) => b !== ancien);
++    }
++  });
++
++  it('migration : démarre au plus grand numéro existant + 1, codes libres ignorés', () => {
++    const faux = [
++      { code: 'QQ-0007' },
++      { code: 'QQ-0003' },
++      { code: 'QQ-123456789' }, // code-barres : plus de 6 chiffres, ignoré
++      { code: 'QQ-ABC' },
++    ] as any[];
++    store.fournisseurs.push(...faux);
++    try {
++      assert.equal(prochainNumero('QQ-'), 'QQ-000008');
++    } finally {
++      store.fournisseurs = store.fournisseurs.filter((f) => !faux.includes(f));
++    }
++  });
++
++  it('le compteur enregistré l\'emporte sur les documents supprimés (pas de réutilisation)', () => {
++    store.compteurs['YY-'] = 57; // dernier numéro attribué avant suppression du document
++    assert.equal(prochainNumero('YY-'), 'YY-000058');
++  });
++
++  it('dépassement : erreur explicite, jamais de retour à zéro', () => {
++    store.compteurs['ZZ-'] = COMPTEUR_MAX;
++    assert.throws(
++      () => prochainNumero('ZZ-'),
++      (e: unknown) => {
++        assert.ok(e instanceof NumerotationDepasseeError);
++        assert.equal(e.code, 'NUMEROTATION_SATUREE');
++        assert.equal(e.prefixe, 'ZZ-');
++        return true;
++      }
++    );
++    assert.equal(store.compteurs['ZZ-'], COMPTEUR_MAX, 'le compteur reste inchangé');
++  });
++});
+diff --git a/src/server/numerotation.ts b/src/server/numerotation.ts
+new file mode 100644
+index 0000000..d9351e3
+--- /dev/null
++++ b/src/server/numerotation.ts
+@@ -0,0 +1,111 @@
++/**
++ * Numérotation des documents par compteur (un compteur par préfixe).
++ *
++ * Format : <préfixe><compteur sur 6 chiffres>, ex. « BV-20261202-000001 », « PRD-000042 ».
++ * Le préfixe contient déjà la date quand elle est utilisée (ex. « BV-20261202- »).
++ *
++ * Atomicité : l'état de référence est en mémoire et les handlers sont synchrones,
++ * donc l'incrément n'est jamais interrompu par une autre requête. Les compteurs sont
++ * ensuite écrits dans la table `compteurs`, dans la MÊME transaction PostgreSQL que
++ * les documents (voir flushAllOrDiff). Une contrainte UNIQUE sur `numero` protège la base.
++ *
++ * Migration : au premier usage d'un préfixe dans le processus, le compteur est aligné sur
++ * le plus grand numéro existant (toutes collections confondues) ; il n'est jamais abaissé.
++ *
++ * Dépassement : au-delà de 999 999, une erreur explicite est levée (jamais de retour à 0).
++ */
++import type { NextFunction, Request, Response } from 'express';
++import { store } from './store.ts';
++
++export const LARGEUR_COMPTEUR = 6;
++export const COMPTEUR_MAX = 10 ** LARGEUR_COMPTEUR - 1;
++
++export class NumerotationDepasseeError extends Error {
++  readonly code = 'NUMEROTATION_SATUREE' as const;
++  constructor(readonly prefixe: string) {
++    super(
++      `Numérotation saturée pour « ${prefixe} » : le compteur maximal (${COMPTEUR_MAX}) est atteint.`
++    );
++    this.name = 'NumerotationDepasseeError';
++  }
++  toJSON() {
++    return { detail: this.message, code: this.code, prefixe: this.prefixe };
++  }
++}
++
++// Préfixes déjà alignés sur les données existantes (une entrée par objet `compteurs`,
++// donc remis à zéro automatiquement quand le magasin remplace ses compteurs).
++const alignes = new WeakMap<object, Set<string>>();
++
++/** Plus grand compteur (1 à 6 chiffres) déjà utilisé avec ce préfixe, dans tout le magasin. */
++export function maxCompteurExistant(prefixe: string): number {
++  let max = 0;
++  for (const collection of Object.values(store)) {
++    if (!Array.isArray(collection)) continue;
++    for (const item of collection) {
++      if (!item || typeof item !== 'object') continue;
++      for (const champ of ['numero', 'code'] as const) {
++        const valeur = (item as Record<string, unknown>)[champ];
++        if (typeof valeur !== 'string' || !valeur.startsWith(prefixe)) continue;
++        const reste = valeur.slice(prefixe.length);
++        if (!/^\d{1,6}$/.test(reste)) continue; // codes libres / codes-barres : ignorés
++        const n = Number(reste);
++        if (n > max) max = n;
++      }
++    }
++  }
++  return max;
++}
++
++// Suivi des numéros alloués pendant une requête (pour les libérer si elle échoue).
++let suivi: { prefixe: string; avant: number; apres: number }[] | null = null;
++
++export function prochainNumero(prefixe: string): string {
++  const compteurs = store.compteurs;
++  let verifies = alignes.get(compteurs);
++  if (!verifies) {
++    verifies = new Set();
++    alignes.set(compteurs, verifies);
++  }
++  if (!verifies.has(prefixe)) {
++    compteurs[prefixe] = Math.max(compteurs[prefixe] ?? 0, maxCompteurExistant(prefixe));
++    verifies.add(prefixe);
++  }
++
++  const avant = compteurs[prefixe] ?? 0;
++  const apres = avant + 1;
++  if (apres > COMPTEUR_MAX) throw new NumerotationDepasseeError(prefixe);
++
++  compteurs[prefixe] = apres;
++  suivi?.push({ prefixe, avant, apres });
++  return `${prefixe}${String(apres).padStart(LARGEUR_COMPTEUR, '0')}`;
++}
++
++/** À appeler avant de passer la main à un handler synchrone. */
++export function ouvrirSuiviNumeros(): void {
++  suivi = [];
++}
++
++/**
++ * À appeler juste après le handler. Si la requête a échoué (statut >= 400), les numéros
++ * alloués sont rendus : pas de trou dans la numérotation. Les handlers étant synchrones,
++ * aucune autre requête n'a pu allouer entre-temps ; la libération reste exacte.
++ */
++export function fermerSuiviNumeros(requeteEnEchec: boolean): void {
++  const allocations = suivi;
++  suivi = null;
++  if (!allocations || !requeteEnEchec) return;
++  for (const a of allocations.reverse()) {
++    if (store.compteurs[a.prefixe] === a.apres) store.compteurs[a.prefixe] = a.avant;
++  }
++}
++
++/** Middleware Express : libère les numéros d'une requête qui se termine en erreur. */
++export function suiviNumerosMiddleware(_req: Request, res: Response, next: NextFunction): void {
++  ouvrirSuiviNumeros();
++  try {
++    next();
++  } finally {
++    fermerSuiviNumeros(res.statusCode >= 400);
++  }
++}
+diff --git a/src/server/pricing.ts b/src/server/pricing.ts
+index 7255e98..a6a2bac 100644
+--- a/src/server/pricing.ts
++++ b/src/server/pricing.ts
+@@ -201,18 +201,8 @@ export function controlerLignesCommande(
+   return anomalies;
+ }
+ 
+-export function prochainNumero(
+-  existingNumeros: string[],
+-  prefixe: string
+-): string {
+-  const matches = existingNumeros.filter((n) => n && n.startsWith(prefixe));
+-  let maxSeq = 0;
+-  for (const num of matches) {
+-    const tail = Number.parseInt(num.slice(-4), 10);
+-    if (!Number.isNaN(tail) && tail > maxSeq) maxSeq = tail;
+-  }
+-  return `${prefixe}${String(maxSeq + 1).padStart(4, '0')}`;
+-}
++// Numérotation : voir numerotation.ts (réexportée pour les imports existants).
++export { prochainNumero } from './numerotation.ts';
+ 
+ export function enregistrerMouvementStock(params: {
+   produit_id: number;
+diff --git a/src/server/routes/bureauApi.ts b/src/server/routes/bureauApi.ts
+index fe5d308..0d62c5f 100644
+--- a/src/server/routes/bureauApi.ts
++++ b/src/server/routes/bureauApi.ts
+@@ -140,9 +140,7 @@ bureauRouter.post('/produits', checkPage('produits'), (req: AdminReq, res) => {
+   }
+   const code =
+     String(b.code || '').trim() ||
+-    prochainNumero(
+-      store.produits.map((p) => p.code),
+-      'PRD-'
++    prochainNumero('PRD-'
+     );
+   if (store.produits.some((p) => p.code === code && p.supprime === 0)) {
+     res.status(409).json({ detail: `Le code '${code}' existe déjà.` });
+@@ -329,9 +327,7 @@ bureauRouter.post(
+ 
+       const code =
+         rawCode ||
+-        prochainNumero(
+-          store.produits.map((p) => p.code),
+-          'PRD-'
++        prochainNumero('PRD-'
+         );
+       const prixAchat = Math.max(0, toNum(r.prix_achat, 0));
+       const prixDetailInput = Math.max(0, toNum(r.prix_detail, 0));
+@@ -609,9 +605,7 @@ bureauRouter.post('/clients', checkPage('clients'), (req: AdminReq, res) => {
+   }
+   const code =
+     String(b.code || '').trim() ||
+-    prochainNumero(
+-      store.clients.map((c) => c.code),
+-      'CLT-'
++    prochainNumero('CLT-'
+     );
+   const client = {
+     id: store.nextId('clients'),
+@@ -649,9 +643,7 @@ bureauRouter.post('/fournisseurs', checkPage('fournisseurs'), (req, res) => {
+   }
+   const code =
+     String(b.code || '').trim() ||
+-    prochainNumero(
+-      store.fournisseurs.map((f) => f.code),
+-      'FRN-'
++    prochainNumero('FRN-'
+     );
+   const f = {
+     id: store.nextId('fournisseurs'),
+@@ -920,9 +912,7 @@ bureauRouter.post(
+     }
+ 
+     const today = String(b.date_bon || new Date().toISOString().slice(0, 10));
+-    const numero = prochainNumero(
+-      store.bons_vente.map((x) => x.numero),
+-      `BV-${today.replace(/-/g, '')}-`
++    const numero = prochainNumero(`BV-${today.replace(/-/g, '')}-`
+     );
+ 
+     const prepared: {
+@@ -1101,9 +1091,7 @@ bureauRouter.post(
+     if (montantVerse > 0) {
+       store.versements_clients.push({
+         id: store.nextId('versements_clients'),
+-        numero: prochainNumero(
+-          store.versements_clients.map((v) => v.numero),
+-          `VC-${today.replace(/-/g, '')}-`
++        numero: prochainNumero(`VC-${today.replace(/-/g, '')}-`
+         ),
+         date_vers: today,
+         client_id: client.id,
+@@ -1309,9 +1297,7 @@ bureauRouter.post(
+     }
+     const today = String(b.date_bon || new Date().toISOString().slice(0, 10));
+     const bonId = store.nextId('bons_achat');
+-    const numero = prochainNumero(
+-      store.bons_achat.map((x) => x.numero),
+-      `BA-${today.replace(/-/g, '')}-`
++    const numero = prochainNumero(`BA-${today.replace(/-/g, '')}-`
+     );
+ 
+     const lignes = [];
+@@ -1427,9 +1413,7 @@ bureauRouter.post('/factures', checkPage('factures'), (req, res) => {
+   const today = String(req.body?.date_facture || new Date().toISOString().slice(0, 10));
+   const fac = {
+     id: store.nextId('factures'),
+-    numero: prochainNumero(
+-      store.factures.map((f) => f.numero),
+-      `FAC-${today.replace(/-/g, '')}-`
++    numero: prochainNumero(`FAC-${today.replace(/-/g, '')}-`
+     ),
+     date_facture: today,
+     bon_vente_id: bon.id,
+@@ -1510,9 +1494,7 @@ bureauRouter.post(
+ 
+     const today = new Date().toISOString().slice(0, 10);
+     const bonId = store.nextId('bons_vente');
+-    const numero = prochainNumero(
+-      store.bons_vente.map((x) => x.numero),
+-      `BV-${today.replace(/-/g, '')}-`
++    const numero = prochainNumero(`BV-${today.replace(/-/g, '')}-`
+     );
+ 
+     const lignes = cmd.lignes.map((l) => {
+@@ -1648,9 +1630,7 @@ bureauRouter.post('/versements', checkPage('versements'), (req, res) => {
+     }
+     const v = {
+       id: store.nextId('versements_fournisseurs'),
+-      numero: prochainNumero(
+-        store.versements_fournisseurs.map((x) => x.numero),
+-        `VF-${today.replace(/-/g, '')}-`
++      numero: prochainNumero(`VF-${today.replace(/-/g, '')}-`
+       ),
+       date_vers: today,
+       fournisseur_id: fourn.id,
+@@ -1670,9 +1650,7 @@ bureauRouter.post('/versements', checkPage('versements'), (req, res) => {
+   }
+   const v = {
+     id: store.nextId('versements_clients'),
+-    numero: prochainNumero(
+-      store.versements_clients.map((x) => x.numero),
+-      `VC-${today.replace(/-/g, '')}-`
++    numero: prochainNumero(`VC-${today.replace(/-/g, '')}-`
+     ),
+     date_vers: today,
+     client_id: client.id,
+@@ -1767,9 +1745,7 @@ bureauRouter.post(
+ 
+     const today = new Date().toISOString().slice(0, 10);
+     const chgId = store.nextId('bons_chargement');
+-    const numero = prochainNumero(
+-      store.bons_chargement.map((c) => c.numero),
+-      `CHG-${today.replace(/-/g, '')}-`
++    const numero = prochainNumero(`CHG-${today.replace(/-/g, '')}-`
+     );
+ 
+     let totalColis = 0;
+diff --git a/src/server/routes/bureauExtrasApi.ts b/src/server/routes/bureauExtrasApi.ts
+index 9fd371e..7a87b6e 100644
+--- a/src/server/routes/bureauExtrasApi.ts
++++ b/src/server/routes/bureauExtrasApi.ts
+@@ -296,9 +296,7 @@ bureauExtrasRouter.post(
+       const today = new Date().toISOString().slice(0, 10);
+       const v = {
+         id: store.nextId('versements_clients'),
+-        numero: prochainNumero(
+-          store.versements_clients.map((x) => x.numero),
+-          `VC-${today.replace(/-/g, '')}-`
++        numero: prochainNumero(`VC-${today.replace(/-/g, '')}-`
+         ),
+         date_vers: today,
+         client_id: c.id,
+@@ -387,9 +385,7 @@ bureauExtrasRouter.post(
+       const today = new Date().toISOString().slice(0, 10);
+       store.versements_fournisseurs.push({
+         id: store.nextId('versements_fournisseurs'),
+-        numero: prochainNumero(
+-          store.versements_fournisseurs.map((x) => x.numero),
+-          `VF-${today.replace(/-/g, '')}-`
++        numero: prochainNumero(`VF-${today.replace(/-/g, '')}-`
+         ),
+         date_vers: today,
+         fournisseur_id: f.id,
+@@ -1023,9 +1019,7 @@ bureauExtrasRouter.post(
+     let totalTVA = 0;
+     const bonId = store.nextId('bons_vente');
+     const today = new Date().toISOString().slice(0, 10);
+-    const numero = prochainNumero(
+-      store.bons_vente.map((x) => x.numero),
+-      `BV-${today.replace(/-/g, '')}-`
++    const numero = prochainNumero(`BV-${today.replace(/-/g, '')}-`
+     );
+ 
+     for (const l of cmd.lignes) {
+@@ -1167,9 +1161,7 @@ bureauExtrasRouter.post(
+       return;
+     }
+     const id = store.nextId('clients');
+-    const code = prochainNumero(
+-      store.clients.map((c) => c.code),
+-      'CLT-'
++    const code = prochainNumero('CLT-'
+     );
+     const client = {
+       id,
+@@ -1363,9 +1355,7 @@ bureauExtrasRouter.post(
+       }
+       const v = {
+         id: store.nextId('versements_fournisseurs'),
+-        numero: prochainNumero(
+-          store.versements_fournisseurs.map((x) => x.numero),
+-          `VF-${today.replace(/-/g, '')}-`
++        numero: prochainNumero(`VF-${today.replace(/-/g, '')}-`
+         ),
+         date_vers: today,
+         fournisseur_id: fourn.id,
+@@ -1388,9 +1378,7 @@ bureauExtrasRouter.post(
+       }
+       const v = {
+         id: store.nextId('versements_prospects'),
+-        numero: prochainNumero(
+-          store.versements_prospects.map((x) => x.numero),
+-          `VP-${today.replace(/-/g, '')}-`
++        numero: prochainNumero(`VP-${today.replace(/-/g, '')}-`
+         ),
+         date_vers: today,
+         prospect_id: prosp.id,
+@@ -1417,9 +1405,7 @@ bureauExtrasRouter.post(
+       }
+       const v = {
+         id: store.nextId('versements_vendeurs'),
+-        numero: prochainNumero(
+-          store.versements_vendeurs.map((x) => x.numero),
+-          `VV-${today.replace(/-/g, '')}-`
++        numero: prochainNumero(`VV-${today.replace(/-/g, '')}-`
+         ),
+         date_vers: today,
+         vendeur_id: vend.id,
+@@ -1443,9 +1429,7 @@ bureauExtrasRouter.post(
+     }
+     const v = {
+       id: store.nextId('versements_clients'),
+-      numero: prochainNumero(
+-        store.versements_clients.map((x) => x.numero),
+-        `VC-${today.replace(/-/g, '')}-`
++      numero: prochainNumero(`VC-${today.replace(/-/g, '')}-`
+       ),
+       date_vers: today,
+       client_id: client.id,
+@@ -1966,9 +1950,7 @@ bureauExtrasRouter.post('/retours', checkPage('retours'), (req: AdminReq, res) =
+     )
+       return;
+     const id = store.nextId('retours_achat');
+-    const numero = prochainNumero(
+-      store.retours_achat.map((x) => x.numero),
+-      `RA-${today.replace(/-/g, '')}-`
++    const numero = prochainNumero(`RA-${today.replace(/-/g, '')}-`
+     );
+     const lignes: LigneRetour[] = [];
+     let total = 0;
+@@ -2031,9 +2013,7 @@ bureauExtrasRouter.post('/retours', checkPage('retours'), (req: AdminReq, res) =
+     return;
+   }
+   const id = store.nextId('retours_vente');
+-  const numero = prochainNumero(
+-    store.retours_vente.map((x) => x.numero),
+-    `RV-${today.replace(/-/g, '')}-`
++  const numero = prochainNumero(`RV-${today.replace(/-/g, '')}-`
+   );
+   const lignes: LigneRetour[] = [];
+   let total = 0;
+@@ -2166,9 +2146,7 @@ bureauExtrasRouter.post('/vendeurs', checkPage('vendeurs'), (req: AdminReq, res)
+   const id = store.nextId('vendeurs');
+   const code =
+     String(b.code || '').trim() ||
+-    prochainNumero(
+-      store.vendeurs.map((v) => v.code),
+-      'VND-'
++    prochainNumero('VND-'
+     );
+   const v = {
+     id,
+@@ -2364,9 +2342,7 @@ bureauExtrasRouter.post('/dechargements', checkPage('chargements'), (req: AdminR
+   }
+   const today = new Date().toISOString().slice(0, 10);
+   const id = store.nextId('dechargements_camion');
+-  const numero = prochainNumero(
+-    store.dechargements_camion.map((d) => d.numero),
+-    `DEC-${today.replace(/-/g, '')}-`
++  const numero = prochainNumero(`DEC-${today.replace(/-/g, '')}-`
+   );
+   const lignes = lignesIn.map((l: any) => {
+     const prod = store.produits.find((p) => p.id === Number(l.produit_id));
+@@ -2494,9 +2470,7 @@ bureauExtrasRouter.post('/retours-vendeurs', checkPage('retours_vendeur'), (req:
+   }
+   const today = new Date().toISOString().slice(0, 10);
+   const id = store.nextId('retours_vendeur');
+-  const numero = prochainNumero(
+-    store.retours_vendeur.map((r) => r.numero),
+-    `RTV-${today.replace(/-/g, '')}-`
++  const numero = prochainNumero(`RTV-${today.replace(/-/g, '')}-`
+   );
+   let valeurTotale = 0;
+   const lignes = lignesIn.map((l: any) => {
+@@ -3433,9 +3407,7 @@ bureauExtrasRouter.post('/devis', checkPage('devis'), (req: AdminReq, res) => {
+     ? String(b.date_validite)
+     : addDaysIso(dateDevis, 15);
+   const devisId = store.nextId('devis');
+-  const numero = prochainNumero(
+-    store.devis.map((x) => x.numero),
+-    `DEV-${dateDevis.replace(/-/g, '')}-`
++  const numero = prochainNumero(`DEV-${dateDevis.replace(/-/g, '')}-`
+   );
+ 
+   const built = buildDevisLignesEtTotaux(
+@@ -3730,9 +3702,7 @@ bureauExtrasRouter.post(
+ 
+     const today = String(b.date_bon || new Date().toISOString().slice(0, 10));
+     const bonId = store.nextId('bons_vente');
+-    const numeroBon = prochainNumero(
+-      store.bons_vente.map((x) => x.numero),
+-      `BV-${today.replace(/-/g, '')}-`
++    const numeroBon = prochainNumero(`BV-${today.replace(/-/g, '')}-`
+     );
+ 
+     const lignesBon: LigneVente[] = [];
+@@ -3779,9 +3749,7 @@ bureauExtrasRouter.post(
+     if (montantVerse > 0) {
+       store.versements_clients.push({
+         id: store.nextId('versements_clients'),
+-        numero: prochainNumero(
+-          store.versements_clients.map((v) => v.numero),
+-          `VC-${today.replace(/-/g, '')}-`
++        numero: prochainNumero(`VC-${today.replace(/-/g, '')}-`
+         ),
+         date_vers: today,
+         client_id: client.id,
+diff --git a/src/server/routes/portalApi.ts b/src/server/routes/portalApi.ts
+index 4c25acb..56e08e5 100644
+--- a/src/server/routes/portalApi.ts
++++ b/src/server/routes/portalApi.ts
+@@ -599,9 +599,7 @@ portalRouter.post(
+       return;
+     }
+ 
+-    const numero = prochainNumero(
+-      store.commandes_clients.map((c) => c.numero),
+-      `CMD-${numDate}-`
++    const numero = prochainNumero(`CMD-${numDate}-`
+     );
+     const cmd = {
+       id: store.nextId('commandes_clients'),
+diff --git a/src/server/store.ts b/src/server/store.ts
+index a8b26db..18b162d 100644
+--- a/src/server/store.ts
++++ b/src/server/store.ts
+@@ -562,6 +562,8 @@ export class InMemoryStore {
+   prospects_clients: ProspectClient[] = [];
+   tournee_pointages: TourneePointage[] = [];
+   mouvements_stock: MouvementStock[] = [];
++  /** Compteurs de numérotation : préfixe -> dernière valeur attribuée (voir numerotation.ts). */
++  compteurs: Record<string, number> = {};
+   utilisateurs: Utilisateur[] = [];
+   journal_audit: JournalAudit[] = [];
+   profils_entreprise: ProfilEntreprise[] = [];
+@@ -1531,6 +1533,7 @@ export class InMemoryStore {
+   }
+ 
+   restoreBackupSnapshot(raw: unknown, utilisateur: string): void {
++    this.compteurs = {}; // recalculés à partir des documents restaurés
+     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+       throw new Error('Fichier de sauvegarde JSON invalide.');
+     }
+@@ -1702,6 +1705,7 @@ export class InMemoryStore {
+   }
+ 
+   resetOperationalData(utilisateur: string): void {
++    this.compteurs = {};
+     this.bons_vente = [];
+     this.bons_achat = [];
+     this.factures = [];
