@@ -4,7 +4,22 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { CORS_ORIGINS, PORT } from './src/server/config.ts';
-import { initPostgresStore, syncStoreToPostgres } from './src/server/db/postgres.ts';
+import {
+  getPool,
+  initPostgresStore,
+  isPostgresActive,
+  libererPostgres,
+  syncStoreToPostgres,
+} from './src/server/db/postgres.ts';
+import { activerPersistanceSecurite, viderFileSecurite } from './src/server/securityPersistence.ts';
+import {
+  limiteGlobale,
+  metriquesExtra,
+  rendreMetriques,
+  requestObservability,
+} from './src/server/observability.ts';
+import { etatSauvegardes } from './src/server/backupStatus.ts';
+import { chargerPeriodes } from './src/server/periodes.ts';
 import { portalRouter } from './src/server/routes/portalApi.ts';
 import { bureauRouter } from './src/server/routes/bureauApi.ts';
 import { StockInsuffisantError } from './src/server/stock.ts';
@@ -18,20 +33,97 @@ const isProd = process.env.NODE_ENV === 'production';
 
 async function startServer() {
   await initPostgresStore();
+  await activerPersistanceSecurite();
+  await chargerPeriodes();
 
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  app.use(requestObservability);
 
-  app.use((_req, res, next) => {
+  // CSP stricte en production uniquement (le serveur de dev Vite injecte des scripts inline / HMR).
+  const CSP = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+
+  app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader(
       'Permissions-Policy',
       'camera=(), microphone=(), geolocation=(self)'
     );
+    if (isProd) res.setHeader('Content-Security-Policy', CSP);
+    // HSTS uniquement derrière HTTPS (proxy inverse : X-Forwarded-Proto) pour ne pas verrouiller un accès HTTP local.
+    const https = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    if (isProd && https) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     next();
   });
+
+  // --- Supervision : sonde de vivacité, de disponibilité et métriques Prometheus ---
+  app.get('/health/live', (_req, res) => {
+    res.json({ status: 'ok' });
+  });
+  app.get('/health/ready', async (_req, res) => {
+    const checks: Record<string, unknown> = {};
+    let ok = true;
+    const pool = getPool();
+    if (pool) {
+      const t0 = Date.now();
+      try {
+        await pool.query('SELECT 1');
+        checks.postgres = { ok: true, ms: Date.now() - t0 };
+      } catch (err) {
+        ok = false;
+        checks.postgres = { ok: false, erreur: (err as Error).message };
+      }
+    } else {
+      checks.postgres = { ok: !isProd, mode: 'memoire' };
+      if (isProd) ok = false;
+    }
+    const sauv = etatSauvegardes();
+    checks.sauvegarde = sauv;
+    if (sauv.alerte) ok = false;
+    res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'degraded', checks });
+  });
+  app.get('/metrics', (req, res) => {
+    const token = (process.env.METRICS_TOKEN || '').trim();
+    if (isProd && !token) {
+      res.status(404).end();
+      return;
+    }
+    if (token && req.headers.authorization !== `Bearer ${token}`) {
+      res.status(401).end();
+      return;
+    }
+    res.type('text/plain; version=0.0.4').send(rendreMetriques());
+  });
+  metriquesExtra.set('app_backup_age_seconds', () => etatSauvegardes().ageSecondes ?? -1);
+  metriquesExtra.set('app_postgres_active', () => (isPostgresActive() ? 1 : 0));
+
+  // Protection globale contre les abus (par IP) ; configurable.
+  app.use(
+    '/api',
+    limiteGlobale(
+      Number(process.env.RATE_LIMIT_MAX || 600),
+      Number(process.env.RATE_LIMIT_WINDOW_MS || 60_000)
+    )
+  );
 
   app.use(
     cors((req, cb) => {
@@ -170,11 +262,55 @@ async function startServer() {
     }
   );
 
-  app.listen(PORT, '0.0.0.0', () => {
+  // Journal des erreurs inattendues avec identifiant de corrélation.
+  app.use(
+    (
+      err: any,
+      req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      console.error(
+        JSON.stringify({
+          niveau: 'error',
+          requestId: (req as any).requestId,
+          route: req.originalUrl,
+          message: err?.message || String(err),
+        })
+      );
+      if (res.headersSent) return;
+      res.status(err?.status || 500).json({
+        detail: 'Erreur interne du serveur',
+        requestId: (req as any).requestId,
+      });
+    }
+  );
+
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(
       `[Gestion de Stock] Serveur démarré sur http://0.0.0.0:${PORT}`
     );
   });
+
+  // Arrêt propre : on termine les requêtes, on vide les files d'écriture, on rend le verrou PostgreSQL.
+  let arret = false;
+  const arreter = async (signal: string) => {
+    if (arret) return;
+    arret = true;
+    console.log(`[arrêt] ${signal} reçu — arrêt propre.`);
+    const force = setTimeout(() => process.exit(1), 15_000);
+    force.unref?.();
+    server.close();
+    try {
+      await syncStoreToPostgres();
+      await viderFileSecurite();
+      await libererPostgres();
+    } finally {
+      process.exit(0);
+    }
+  };
+  process.on('SIGTERM', () => void arreter('SIGTERM'));
+  process.on('SIGINT', () => void arreter('SIGINT'));
 }
 
 startServer().catch((err) => {

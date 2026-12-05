@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Pool } from 'pg';
 import type { PoolClient } from 'pg';
+import { appliquerMigrations } from './migrate.ts';
 import { store, normaliserMarque } from '../store.ts';
 import type {
   Marque,
@@ -44,6 +45,43 @@ import type {
 } from '../store.ts';
 
 let pool: Pool | null = null;
+/** Connexion dédiée qui détient le verrou « instance unique d'écriture ». */
+let verrouEcrivain: PoolClient | null = null;
+const ID_VERROU_ECRIVAIN = 727002;
+
+/**
+ * Le magasin est chargé en mémoire puis recopié dans PostgreSQL : deux instances écrivant
+ * en parallèle s'écraseraient. Un verrou consultatif garantit une seule instance active.
+ */
+async function acquerirVerrouEcrivain(): Promise<boolean> {
+  const c = await pool!.connect();
+  const r = await c.query('SELECT pg_try_advisory_lock($1) AS ok', [ID_VERROU_ECRIVAIN]);
+  if (r.rows[0]?.ok) {
+    verrouEcrivain = c;
+    return true;
+  }
+  c.release();
+  return false;
+}
+
+export async function libererPostgres(): Promise<void> {
+  try {
+    if (verrouEcrivain) {
+      await verrouEcrivain.query('SELECT pg_advisory_unlock($1)', [ID_VERROU_ECRIVAIN]).catch(() => {});
+      verrouEcrivain.release();
+      verrouEcrivain = null;
+    }
+    await pool?.end();
+  } catch {
+    // arrêt best-effort
+  }
+}
+
+/** En production, PostgreSQL configuré mais inaccessible = arrêt (jamais de repli silencieux en mémoire). */
+const PG_OBLIGATOIRE =
+  (process.env.PG_REQUIRED ?? (process.env.NODE_ENV === 'production' ? 'true' : 'false'))
+    .trim()
+    .toLowerCase() === 'true';
 let pgActive = false;
 let syncChain: Promise<void> = Promise.resolve();
 const lastHashes: Record<string, string> = {};
@@ -1575,6 +1613,11 @@ export async function initPostgresStore(): Promise<void> {
   const password = process.env.PGPASSWORD ?? '';
 
   if (!database || password === 'votre_mot_de_passe') {
+    if (PG_OBLIGATOIRE) {
+      throw new Error(
+        '[PostgreSQL] Démarrage refusé (PG_REQUIRED) : PGDATABASE/PGPASSWORD non configurés.'
+      );
+    }
     console.log(
       '[PostgreSQL] Configuration .env absente ou exemple — mode mémoire actif.'
     );
@@ -1600,7 +1643,13 @@ export async function initPostgresStore(): Promise<void> {
     pool = candidatePool;
     pgActive = true;
 
-    await pool.query(SCHEMA_SQL);
+    if (!(await acquerirVerrouEcrivain())) {
+      throw new Error(
+        "Une autre instance détient déjà le verrou d'écriture PostgreSQL (une seule instance applicative est supportée)."
+      );
+    }
+    await pool.query(SCHEMA_SQL); // socle historique, idempotent
+    await appliquerMigrations(pool); // migrations versionnées : échec = pas de démarrage
     await creerIndexUniquesNumeros();
     const countRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM utilisateurs');
     const cnt = Number(countRes.rows[0]?.cnt || 0);
@@ -1699,8 +1748,19 @@ export async function initPostgresStore(): Promise<void> {
     }
   } catch (err: any) {
     pgActive = false;
+    // Rendre la connexion qui porte le verrou, sinon pool.end() attend indéfiniment.
+    if (verrouEcrivain) {
+      await verrouEcrivain.query('SELECT pg_advisory_unlock($1)', [ID_VERROU_ECRIVAIN]).catch(() => {});
+      verrouEcrivain.release();
+      verrouEcrivain = null;
+    }
     await candidatePool.end().catch(() => {});
     pool = null;
+    if (PG_OBLIGATOIRE) {
+      throw new Error(
+        `[PostgreSQL] Démarrage refusé (PG_REQUIRED) : ${err?.message || err}`
+      );
+    }
     console.warn(
       `[PostgreSQL] Connexion impossible à "${database}" (${host}:${port}) : ${err?.message || err}. Mode mémoire actif.`
     );
@@ -1726,6 +1786,10 @@ export function forceSyncPostgres(): Promise<void> {
       throw err;
     });
   return syncChain;
+}
+
+export function getPool(): Pool | null {
+  return pgActive ? pool : null;
 }
 
 export function isPostgresActive(): boolean {

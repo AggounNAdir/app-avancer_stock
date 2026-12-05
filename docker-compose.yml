@@ -37,6 +37,39 @@ services:
       API_CORS_ORIGINS: "${API_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
       PRIX_MARGE_MIN_PCT: "${PRIX_MARGE_MIN_PCT:-0}"
       PRIX_CONTROLE_COMMANDES: "${PRIX_CONTROLE_COMMANDES:-enforce}"
+      PG_REQUIRED: "true"
+      METRICS_TOKEN: "${METRICS_TOKEN:-}"
+      BACKUP_ENABLED: "true"
+      BACKUP_DIR: "/app/backups"
+      BACKUP_MAX_AGE_HOURS: "${BACKUP_MAX_AGE_HOURS:-30}"
+      RATE_LIMIT_MAX: "${RATE_LIMIT_MAX:-600}"
+      PGHOST: "db"
+      PGPORT: "5432"
+      PGUSER: "${PGUSER:-postgres}"
+      PGPASSWORD: "${PGPASSWORD:?PGPASSWORD manquant, definissez-le dans le fichier .env}"
+      PGDATABASE: "${PGDATABASE:-gestion_stock}"
+
+  # Sauvegarde quotidienne chiffrée + rotation + copie hors serveur + test de restauration hebdomadaire.
+  backup:
+    build: .
+    container_name: gestion_stock_backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["node", "--import", "tsx", "scripts/backup.ts", "--daemon"]
+    volumes:
+      - ./backups:/app/backups
+    environment:
+      NODE_ENV: "production"
+      BACKUP_DIR: "/app/backups"
+      BACKUP_HOUR: "${BACKUP_HOUR:-2}"
+      BACKUP_ON_START: "${BACKUP_ON_START:-true}"
+      BACKUP_ENCRYPTION_KEY: "${BACKUP_ENCRYPTION_KEY:?BACKUP_ENCRYPTION_KEY manquant (conservez-le hors du serveur !)}"
+      BACKUP_RETENTION_DAYS: "${BACKUP_RETENTION_DAYS:-14}"
+      BACKUP_RETENTION_MONTHS: "${BACKUP_RETENTION_MONTHS:-6}"
+      BACKUP_OFFSITE_CMD: "${BACKUP_OFFSITE_CMD:-}"
+      BACKUP_WEBHOOK_URL: "${BACKUP_WEBHOOK_URL:-}"
       PGHOST: "db"
       PGPORT: "5432"
       PGUSER: "${PGUSER:-postgres}"

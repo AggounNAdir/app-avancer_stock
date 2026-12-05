@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   Briefcase,
@@ -43,8 +43,20 @@ import type {
   PortalEntryMode,
   SessionState,
 } from './components/LoginView.tsx';
-import { BureauPageContent } from './components/BureauPages.tsx';
-import { PortalClientView } from './components/PortalClientView.tsx';
+const BureauPageContent = lazy(() =>
+  import('./components/BureauPages.tsx').then((m) => ({ default: m.BureauPageContent }))
+);
+const PortalClientView = lazy(() =>
+  import('./components/PortalClientView.tsx').then((m) => ({ default: m.PortalClientView }))
+);
+
+function ChargementModule() {
+  return (
+    <div role="status" aria-live="polite" style={{ padding: 24, opacity: 0.7 }}>
+      Chargement…
+    </div>
+  );
+}
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents.tsx';
 
 interface NavItem {
@@ -378,10 +390,12 @@ export default function App() {
   if (session.kind === 'client') {
     return (
       <>
-        <PortalClientView
-          token={session.token}
-          onLogout={handleLogout}
-        />
+        <Suspense fallback={<ChargementModule />}>
+          <PortalClientView
+            token={session.token}
+            onLogout={handleLogout}
+          />
+        </Suspense>
         <OfflineIndicator />
       </>
     );
@@ -529,14 +543,16 @@ export default function App() {
       </aside>
 
       <main className="main-area">
-        <BureauPageContent
-          pageKey={activePage}
-          token={session.token}
-          userRole={session.role}
-          onNavigate={handleSelectPage}
-          themeKey={themeKey}
-          onChangeTheme={setThemeKey}
-        />
+        <Suspense fallback={<ChargementModule />}>
+          <BureauPageContent
+            pageKey={activePage}
+            token={session.token}
+            userRole={session.role}
+            onNavigate={handleSelectPage}
+            themeKey={themeKey}
+            onChangeTheme={setThemeKey}
+          />
+        </Suspense>
       </main>
       <OfflineIndicator />
     </div>

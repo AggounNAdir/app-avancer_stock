@@ -70,8 +70,40 @@ export interface AdminTokenPayload {
   exp?: number;
 }
 
-// Liste noire en mémoire des jetons révoqués (déconnexion explicite)
+// Liste noire des jetons révoqués (déconnexion explicite).
+// Les lectures restent synchrones (cache mémoire) ; chaque écriture est répliquée
+// vers PostgreSQL (écriture différée) via les hooks ci-dessous, et rechargée au démarrage.
 const revokedTokens = new Map<string, number>();
+
+export interface SecurityPersistence {
+  onRevoke(digest: string, expMs: number): void;
+  onAttempt(cle: string, tsMs: number): void;
+  onClear(cle: string): void;
+}
+
+let persistence: SecurityPersistence | null = null;
+
+export function setSecurityPersistence(p: SecurityPersistence | null): void {
+  persistence = p;
+}
+
+/** Recharge l'état persistant (jetons révoqués non expirés, tentatives dans la fenêtre). */
+export function chargerEtatSecurite(
+  revoques: Array<{ digest: string; expMs: number }>,
+  tentatives: Array<{ cle: string; tsMs: number }>
+): void {
+  const now = Date.now();
+  for (const r of revoques) {
+    if (r.expMs > now) revokedTokens.set(r.digest, r.expMs);
+  }
+  const cutoff = now - FENETRE_MS;
+  for (const t of tentatives) {
+    if (t.tsMs <= cutoff) continue;
+    const list = attempts.get(t.cle) || [];
+    list.push(t.tsMs);
+    attempts.set(t.cle, list);
+  }
+}
 
 function tokenDigest(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -96,7 +128,9 @@ export function revoquerToken(token: string): void {
   } catch {
     // fallback expiry window
   }
-  revokedTokens.set(tokenDigest(token), expMs);
+  const digest = tokenDigest(token);
+  revokedTokens.set(digest, expMs);
+  persistence?.onRevoke(digest, expMs);
 }
 
 export function estTokenRevoque(token: string): boolean {
@@ -195,7 +229,7 @@ export function decodeAdminToken(token: string): AdminTokenPayload | null {
   }
 }
 
-// Rate limiter en mémoire (portage api/rate_limit.py)
+// Limiteur de tentatives : cache mémoire + réplication PostgreSQL (portage api/rate_limit.py)
 const MAX_ESSAIS = 8;
 export const MAX_ESSAIS_IP = 30;
 const FENETRE_MS = 15 * 60 * 1000;
@@ -215,10 +249,13 @@ export function verifierTentatives(cle: string, limite = MAX_ESSAIS): boolean {
 
 export function enregistrerEchec(cle: string): void {
   const recent = purge(cle);
-  recent.push(Date.now());
+  const now = Date.now();
+  recent.push(now);
   attempts.set(cle, recent);
+  persistence?.onAttempt(cle, now);
 }
 
 export function effacerEchecs(cle: string): void {
   attempts.delete(cle);
+  persistence?.onClear(cle);
 }

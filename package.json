@@ -8,7 +8,11 @@
     "build": "vite build",
     "start": "node server.ts",
     "lint": "tsc --noEmit",
-    "test": "node --import tsx --test src/server/prixLigne.test.ts src/server/stock.test.ts src/server/numerotation.test.ts src/server/depotsCaisses.test.ts src/server/security.test.ts src/server/comptabilite.test.ts"
+    "test": "node --import tsx --test src/server/prixLigne.test.ts src/server/stock.test.ts src/server/numerotation.test.ts src/server/depotsCaisses.test.ts src/server/security.test.ts src/server/comptabilite.test.ts src/server/migrate.test.ts src/server/observability.test.ts src/server/backup.test.ts src/server/periodes.test.ts",
+    "test:integration": "node --import tsx --test src/server/integration.pg.test.ts",
+    "backup": "node --import tsx scripts/backup.ts",
+    "backup:verify": "node --import tsx scripts/backup.ts --verify",
+    "restore": "node --import tsx scripts/restore.ts"
   },
   "dependencies": {
     "@types/leaflet": "^1.9.22",

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Archive,
   Building2,
@@ -26,7 +26,6 @@ import { apiFetch, fmtDA } from '../api.ts';
 import type { ThemeKey } from '../api.ts';
 import { RetoursPage, RetoursVendeursPage } from './RetoursPages.tsx';
 import { VendeursPage, ChargementsPage } from './VendeursEtChargements.tsx';
-import { StatistiquesPage } from './StatistiquesEtAnalyse.tsx';
 import {
   VersementsPage,
   SituationsPage,
@@ -40,8 +39,15 @@ import {
 import { DevisPage } from './DevisPage.tsx';
 import { EcheancierRelancesPanel } from './EcheancierRelancesPage.tsx';
 import { PosCaissePage, Ticket80mmModal } from './PosCaissePage.tsx';
-import { ComptabilitePage } from './ComptabilitePage.tsx';
-import { ImportProduitsModal } from './ImportProduitsModal.tsx';
+const StatistiquesPage = lazy(() =>
+  import('./StatistiquesEtAnalyse.tsx').then((m) => ({ default: m.StatistiquesPage }))
+);
+const ComptabilitePage = lazy(() =>
+  import('./ComptabilitePage.tsx').then((m) => ({ default: m.ComptabilitePage }))
+);
+const ImportProduitsModal = lazy(() =>
+  import('./ImportProduitsModal.tsx').then((m) => ({ default: m.ImportProduitsModal }))
+);
 import { BonPrintModal, montantEnLettresDA } from './EnterprisePrintModal.tsx';
 import { DepotsPage, CaissesPage } from './DepotsCaissesPages.tsx';
 
@@ -1272,7 +1278,11 @@ export function BureauPageContent({
       {pageKey === 'retours_vendeur' && <RetoursVendeursPage token={token} />}
       {pageKey === 'vendeurs' && <VendeursPage token={token} />}
       {pageKey === 'chargements' && <ChargementsPage token={token} />}
-      {pageKey === 'statistiques' && <StatistiquesPage token={token} />}
+      {pageKey === 'statistiques' && (
+        <Suspense fallback={null}>
+          <StatistiquesPage token={token} />
+        </Suspense>
+      )}
       {pageKey === 'versements' && <VersementsPage token={token} />}
       {pageKey === 'situations' && (
         <SituationsPage
@@ -1301,7 +1311,11 @@ export function BureauPageContent({
       {pageKey === 'echeancier' && (
         <EcheancierRelancesPanel token={token} userRole={userRole} standaloneTitle />
       )}
-      {pageKey === 'comptabilite' && <ComptabilitePage token={token} />}
+      {pageKey === 'comptabilite' && (
+        <Suspense fallback={null}>
+          <ComptabilitePage token={token} />
+        </Suspense>
+      )}
 
       {/* ── PRODUITS ── */}
       {pageKey === 'produits' && Array.isArray(data) && (
@@ -3674,14 +3688,16 @@ export function BureauPageContent({
       })()}
 
       {showImportProdModal && (
-        <ImportProduitsModal
-          token={token}
-          onClose={() => setShowImportProdModal(false)}
-          onImported={(summary) => {
-            setMessage(summary);
-            loadPage(showArchived);
-          }}
-        />
+        <Suspense fallback={null}>
+          <ImportProduitsModal
+            token={token}
+            onClose={() => setShowImportProdModal(false)}
+            onImported={(summary) => {
+              setMessage(summary);
+              loadPage(showArchived);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* ── MODAL PRODUIT (CRÉATION / ÉDITION AVEC COMBOBOX UNITÉ, FOURNISSEUR, TVA, MARGE) ── */}

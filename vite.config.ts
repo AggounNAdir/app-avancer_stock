@@ -83,5 +83,18 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Bibliothèques stables séparées du code applicatif : meilleur cache navigateur.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
+          if (id.includes('lucide-react')) return 'vendor-icons';
+          if (id.includes('leaflet')) return 'vendor-leaflet';
+          if (id.includes('read-excel-file') || id.includes('write-excel-file')) return 'vendor-excel';
+          return undefined;
+        },
+      },
+    },
   },
 });
