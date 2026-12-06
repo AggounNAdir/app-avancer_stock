@@ -20,6 +20,7 @@ import {
 } from './src/server/observability.ts';
 import { etatSauvegardes } from './src/server/backupStatus.ts';
 import { chargerPeriodes } from './src/server/periodes.ts';
+import { attendreRechargement, mutationsTransactionnelles, nbEcrituresEnAttente } from './src/server/mutations.ts';
 import { portalRouter } from './src/server/routes/portalApi.ts';
 import { bureauRouter } from './src/server/routes/bureauApi.ts';
 import { StockInsuffisantError } from './src/server/stock.ts';
@@ -114,6 +115,7 @@ async function startServer() {
     res.type('text/plain; version=0.0.4').send(rendreMetriques());
   });
   metriquesExtra.set('app_backup_age_seconds', () => etatSauvegardes().ageSecondes ?? -1);
+  metriquesExtra.set('app_ecritures_en_attente', () => nbEcrituresEnAttente());
   metriquesExtra.set('app_postgres_active', () => (isPostgresActive() ? 1 : 0));
 
   // Protection globale contre les abus (par IP) ; configurable.
@@ -151,18 +153,9 @@ async function startServer() {
   );
   app.use(express.json({ limit: '25mb' }));
 
-  app.use((req, res, next) => {
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-      res.on('finish', () => {
-        if (res.statusCode < 400) {
-          syncStoreToPostgres().catch((err) => {
-            console.error('[postgres] Échec de synchronisation asynchrone:', err);
-          });
-        }
-      });
-    }
-    next();
-  });
+  // Écritures atomiques : sérialisées, validées en base AVANT la réponse, annulées en cas d'échec.
+  app.use(attendreRechargement);
+  app.use(mutationsTransactionnelles);
 
   // Numérotation sans trou : les numéros alloués par une requête en échec sont rendus.
   app.use('/api', suiviNumerosMiddleware);

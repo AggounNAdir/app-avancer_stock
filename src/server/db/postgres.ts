@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import { Pool } from 'pg';
 import type { PoolClient } from 'pg';
 import { appliquerMigrations } from './migrate.ts';
+import { diffEstVide, diffTable } from './diff.ts';
+import type { DiffTable } from './diff.ts';
 import { store, normaliserMarque } from '../store.ts';
 import type {
   Marque,
@@ -84,7 +86,9 @@ const PG_OBLIGATOIRE =
     .toLowerCase() === 'true';
 let pgActive = false;
 let syncChain: Promise<void> = Promise.resolve();
-const lastHashes: Record<string, string> = {};
+const lastHashes: Record<string, string> = {}; // configuration (app_config)
+/** Empreintes par ligne de l'état validé en base : permet des écritures incrémentales (pas de DELETE global). */
+const lastRowHashes: Record<string, Map<string, string>> = {};
 
 function sha(val: unknown): string {
   return crypto.createHash('sha1').update(JSON.stringify(val)).digest('hex');
@@ -767,6 +771,62 @@ async function replaceTableRows(
   }
 }
 
+
+/** Écrit uniquement les lignes modifiées (INSERT … ON CONFLICT DO UPDATE) et supprime celles qui ont disparu. */
+async function appliquerDiff(
+  client: PoolClient,
+  table: string,
+  columns: string[],
+  d: DiffTable
+): Promise<void> {
+  const pk = columns[0];
+  if (d.deletes.length > 0) {
+    for (let i = 0; i < d.deletes.length; i += 1000) {
+      await client.query(`DELETE FROM ${table} WHERE ${pk} = ANY($1)`, [d.deletes.slice(i, i + 1000)]);
+    }
+  }
+  if (d.upserts.length === 0) return;
+  const colCount = columns.length;
+  const colList = columns.join(', ');
+  const maj = columns
+    .slice(1)
+    .map((c) => `${c} = EXCLUDED.${c}`)
+    .join(', ');
+  const conflit = maj ? `ON CONFLICT (${pk}) DO UPDATE SET ${maj}` : `ON CONFLICT (${pk}) DO NOTHING`;
+  const batchSize = 200;
+  for (let i = 0; i < d.upserts.length; i += batchSize) {
+    const batch = d.upserts.slice(i, i + batchSize);
+    const values: unknown[] = [];
+    const placeholders = batch
+      .map((row, rowIdx) => {
+        const base = rowIdx * colCount;
+        for (let c = 0; c < colCount; c++) values.push(row[c] === undefined ? null : row[c]);
+        return `(${columns.map((_, c) => `$${base + c + 1}`).join(', ')})`;
+      })
+      .join(', ');
+    await client.query(`INSERT INTO ${table} (${colList}) VALUES ${placeholders} ${conflit}`, values);
+  }
+}
+
+function memoriserEmpreintes(tables: Record<string, { columns: string[]; rows: unknown[][] }>): void {
+  for (const [name, data] of Object.entries(tables)) {
+    lastRowHashes[name] = diffTable(data, undefined).hashes;
+  }
+}
+
+function calculerDiffs(
+  tables: Record<string, { columns: string[]; rows: unknown[][] }>
+): Record<string, DiffTable> {
+  const out: Record<string, DiffTable> = {};
+  for (const [name, data] of Object.entries(tables)) {
+    out[name] = diffTable(data, lastRowHashes[name]);
+    if (out[name].doublons > 0) {
+      console.warn(`[PostgreSQL] ${name} : ${out[name].doublons} doublon(s) de clé primaire en mémoire (dernier conservé).`);
+    }
+  }
+  return out;
+}
+
 function buildTableData(): Record<
   string,
   { columns: string[]; rows: unknown[][] }
@@ -1268,24 +1328,24 @@ async function flushAllOrDiff(forceAll: boolean): Promise<void> {
   if (!pgActive || !pool) return;
   const tables = buildTableData();
   const configs = getConfigEntries();
+  const diffs = forceAll ? null : calculerDiffs(tables);
 
-  const dirtyTables: string[] = [];
-  for (const [name, data] of Object.entries(tables)) {
-    const h = sha(data.rows);
-    if (forceAll || lastHashes[name] !== h) {
-      dirtyTables.push(name);
-    }
-  }
+  const tablesModifiees = Object.keys(tables).filter((n) => forceAll || !diffEstVide(diffs![n]));
   const configHash = sha(configs);
   const configDirty = forceAll || lastHashes.__app_config !== configHash;
 
-  if (dirtyTables.length === 0 && !configDirty) return;
+  if (tablesModifiees.length === 0 && !configDirty) return;
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    for (const name of dirtyTables) {
-      await replaceTableRows(client, name, tables[name].columns, tables[name].rows);
+    for (const name of tablesModifiees) {
+      if (forceAll) {
+        // Remplacement complet : premier démarrage ou restauration d'une sauvegarde applicative.
+        await replaceTableRows(client, name, tables[name].columns, tables[name].rows);
+      } else {
+        await appliquerDiff(client, name, tables[name].columns, diffs![name]);
+      }
     }
     if (configDirty) {
       for (const [key, value] of Object.entries(configs)) {
@@ -1297,12 +1357,13 @@ async function flushAllOrDiff(forceAll: boolean): Promise<void> {
       }
     }
     await client.query('COMMIT');
-    for (const name of dirtyTables) {
-      lastHashes[name] = sha(tables[name].rows);
+    // Les empreintes ne sont mises à jour qu'après un COMMIT réussi.
+    for (const name of tablesModifiees) {
+      lastRowHashes[name] = forceAll
+        ? diffTable(tables[name], undefined).hashes
+        : diffs![name].hashes;
     }
-    if (configDirty) {
-      lastHashes.__app_config = configHash;
-    }
+    if (configDirty) lastHashes.__app_config = configHash;
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     throw err;
@@ -1598,10 +1659,7 @@ async function hydrateFromPostgres(): Promise<void> {
   store.ensureDefaultDepotsEtCaisses();
 
   // Snapshot initial hashes so unchanged tables are not re-written
-  const tables = buildTableData();
-  for (const [name, data] of Object.entries(tables)) {
-    lastHashes[name] = sha(data.rows);
-  }
+  memoriserEmpreintes(buildTableData());
   lastHashes.__app_config = sha(getConfigEntries());
 }
 
@@ -1775,6 +1833,35 @@ export function syncStoreToPostgres(): Promise<void> {
       console.error('[PostgreSQL] Erreur synchronisation:', err);
     });
   return syncChain;
+}
+
+let commitChain: Promise<unknown> = Promise.resolve();
+
+/**
+ * Valide l'état courant en base dans UNE transaction SQL (tout ou rien) et PROPAGE l'erreur.
+ * Les validations sont sérialisées ; une erreur n'empoisonne pas les suivantes.
+ */
+export function commitStore(): Promise<void> {
+  if (!pgActive) return Promise.resolve();
+  const run = commitChain.then(() => flushAllOrDiff(false));
+  commitChain = run.catch(() => undefined);
+  return run;
+}
+
+/** Vrai si la mémoire diffère de l'état validé en base (modifications non enregistrées). */
+export function etatModifie(): boolean {
+  if (!pgActive) return false;
+  const tables = buildTableData();
+  const diffs = calculerDiffs(tables);
+  if (Object.values(diffs).some((d) => !diffEstVide(d))) return true;
+  return lastHashes.__app_config !== sha(getConfigEntries());
+}
+
+/** Annule toute modification non validée : recharge l'état de la base. */
+export async function annulerModificationsNonValidees(): Promise<void> {
+  if (!pgActive) return;
+  await commitChain.catch(() => undefined);
+  await hydrateFromPostgres();
 }
 
 export function forceSyncPostgres(): Promise<void> {
