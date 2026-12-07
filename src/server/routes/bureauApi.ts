@@ -38,6 +38,7 @@ import { depotsCaissesRouter } from './depotsCaissesApi.ts';
 import { bureauExtrasRouter } from './bureauExtrasApi.ts';
 
 import { periodesRouter, verrouilleurPeriodes } from '../periodes.ts';
+import { auditIntegriteRouter } from '../auditApi.ts';
 
 export const bureauRouter = express.Router();
 
@@ -82,6 +83,7 @@ bureauRouter.use((req: AdminReq, res, next) => {
 // Périodes comptables verrouillées : écritures datées dans une période clôturée refusées (423).
 bureauRouter.use(verrouilleurPeriodes);
 bureauRouter.use('/periodes-verrouillees', periodesRouter);
+bureauRouter.use('/audit-integrite', auditIntegriteRouter);
 
 // ── Session Info ──
 bureauRouter.get('/me', (req: AdminReq, res) => {

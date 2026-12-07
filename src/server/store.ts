@@ -394,6 +394,8 @@ export interface JournalAudit {
   cible_id?: number | null;
   details?: string | null;
   reussite: number;
+  hash_precedent?: string | null;
+  hash?: string | null;
 }
 
 export interface ProfilEntreprise {
@@ -2033,7 +2035,7 @@ export class InMemoryStore {
     this.mouvements_caisse = structuredClone((d.mouvements_caisse as MouvementCaisse[]) || []);
     this.transferts_caisse = structuredClone((d.transferts_caisse as TransfertCaisse[]) || []);
     this.utilisateurs = structuredClone(users);
-    this.journal_audit = structuredClone((d.journal_audit as JournalAudit[]) || []);
+    // Le journal d'audit est en ajout seul : une restauration ne le remplace jamais.
     this.profils_entreprise = structuredClone((d.profils_entreprise as ProfilEntreprise[]) || []);
 
     if (d.document_profils && typeof d.document_profils === 'object' && !Array.isArray(d.document_profils)) {

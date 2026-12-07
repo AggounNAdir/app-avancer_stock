@@ -1,4 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
+import { contexteRequete } from './contexteRequete.ts';
+import { store } from './store.ts';
 import {
   annulerModificationsNonValidees,
   commitStore,
@@ -65,6 +67,7 @@ export function mutationsTransactionnelles(req: Request, res: Response, next: Ne
     return;
   }
   void verrou.acquerir().then(() => {
+    const nbAudit0 = store.journal_audit.length;
     let termine = false;
     let expire = false;
     const origEnd = res.end.bind(res) as (...a: unknown[]) => Response;
@@ -97,8 +100,21 @@ export function mutationsTransactionnelles(req: Request, res: Response, next: Ne
             return;
           }
           if (res.statusCode >= 400) {
-            // Une erreur ne doit rien laisser derrière elle (modification partielle avant l'échec).
-            if (etatModifie()) await recharger();
+            // Une erreur ne laisse aucune modification de données (annulation complète)…
+            // …mais l'audit de l'échec (refus, tentative) est conservé : il doit rester traçable.
+            const entrees = store.journal_audit.slice(nbAudit0).map((e) => ({ ...e, hash: null, hash_precedent: null }));
+            if (etatModifie(['journal_audit'])) {
+              await recharger();
+              for (const e of entrees) store.journal_audit.push({ ...e, id: store.nextId('journal_audit') });
+            }
+            if (entrees.length > 0) {
+              try {
+                await commitStore();
+              } catch (e) {
+                console.error('[mutations] Audit de refus non enregistré :', (e as Error).message);
+                await recharger();
+              }
+            }
           } else {
             await commitStore();
           }
@@ -138,6 +154,6 @@ export function mutationsTransactionnelles(req: Request, res: Response, next: Ne
       return res;
     };
 
-    next();
+    contexteRequete.run({ req }, () => next());
   });
 }

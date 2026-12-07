@@ -3,6 +3,9 @@ import { Pool } from 'pg';
 import type { PoolClient } from 'pg';
 import { appliquerMigrations } from './migrate.ts';
 import { diffEstVide, diffTable } from './diff.ts';
+import { sceller } from '../auditChain.ts';
+import { genererAuditAutomatique, SURVEILLANCE } from './auditAuto.ts';
+import { utilisateurCourant } from '../contexteRequete.ts';
 import type { DiffTable } from './diff.ts';
 import { store, normaliserMarque } from '../store.ts';
 import type {
@@ -89,6 +92,8 @@ let syncChain: Promise<void> = Promise.resolve();
 const lastHashes: Record<string, string> = {}; // configuration (app_config)
 /** Empreintes par ligne de l'état validé en base : permet des écritures incrémentales (pas de DELETE global). */
 const lastRowHashes: Record<string, Map<string, string>> = {};
+/** Dernières lignes validées des tables surveillées (audit automatique avant/après). */
+const lastRows: Record<string, Map<string, unknown[]>> = {};
 
 function sha(val: unknown): string {
   return crypto.createHash('sha1').update(JSON.stringify(val)).digest('hex');
@@ -780,6 +785,10 @@ async function appliquerDiff(
   d: DiffTable
 ): Promise<void> {
   const pk = columns[0];
+  if (table === 'journal_audit') {
+    await appliquerAuditAjoutSeul(client, columns, d);
+    return;
+  }
   if (d.deletes.length > 0) {
     for (let i = 0; i < d.deletes.length; i += 1000) {
       await client.query(`DELETE FROM ${table} WHERE ${pk} = ANY($1)`, [d.deletes.slice(i, i + 1000)]);
@@ -806,6 +815,93 @@ async function appliquerDiff(
       .join(', ');
     await client.query(`INSERT INTO ${table} (${colList}) VALUES ${placeholders} ${conflit}`, values);
   }
+}
+
+
+/**
+ * Journal d'audit : ajout seul. Nouvelles entrées insérées (jamais écrasées), anciennes entrées
+ * seulement « scellées » (hash NULL -> renseigné). Aucune suppression, jamais.
+ */
+async function appliquerAuditAjoutSeul(client: PoolClient, columns: string[], d: DiffTable): Promise<void> {
+  const colCount = columns.length;
+  const colList = columns.join(', ');
+  const batchSize = 200;
+  for (let i = 0; i < d.upserts.length; i += batchSize) {
+    const batch = d.upserts.slice(i, i + batchSize);
+    const values: unknown[] = [];
+    const placeholders = batch
+      .map((row, rowIdx) => {
+        const base = rowIdx * colCount;
+        for (let c = 0; c < colCount; c++) values.push(row[c] === undefined ? null : row[c]);
+        return `(${columns.map((_, c) => `$${base + c + 1}`).join(', ')})`;
+      })
+      .join(', ');
+    await client.query(`INSERT INTO journal_audit (${colList}) VALUES ${placeholders} ON CONFLICT (id) DO NOTHING`, values);
+  }
+  const iHash = columns.indexOf('hash');
+  const iPrec = columns.indexOf('hash_precedent');
+  const aSceller = d.upserts.filter((r) => r[iHash] != null);
+  for (let i = 0; i < aSceller.length; i += 500) {
+    const b = aSceller.slice(i, i + 500);
+    await client.query(
+      `UPDATE journal_audit j SET hash_precedent = v.hp, hash = v.h
+         FROM (SELECT unnest($1::int[]) AS id, unnest($2::text[]) AS hp, unnest($3::text[]) AS h) v
+        WHERE j.id = v.id AND j.hash IS NULL`,
+      [b.map((r) => r[0]), b.map((r) => r[iPrec]), b.map((r) => r[iHash])]
+    );
+  }
+}
+
+function memoriserLignes(tables: Record<string, { columns: string[]; rows: unknown[][] }>): void {
+  for (const name of Object.keys(SURVEILLANCE)) {
+    const t = tables[name];
+    if (!t) continue;
+    lastRows[name] = new Map(t.rows.map((r) => [String(r[0]), r]));
+  }
+}
+
+function tableJournalAudit(): { columns: string[]; rows: unknown[][] } {
+  return {
+    columns: [
+      'id', 'date_action', 'utilisateur', 'action', 'cible_type',
+      'cible_id', 'details', 'reussite', 'hash_precedent', 'hash',
+    ],
+    rows: store.journal_audit.map((j) => [
+      j.id, j.date_action, j.utilisateur, j.action, j.cible_type ?? null,
+      j.cible_id ?? null, j.details ?? null, j.reussite, j.hash_precedent ?? null, j.hash ?? null,
+    ]),
+  };
+}
+
+/** Ajoute au journal l'audit automatique avant/après des tables surveillées ; retourne le nombre d'entrées. */
+function produireAuditAutomatique(
+  tables: Record<string, { columns: string[]; rows: unknown[][] }>,
+  diffs: Record<string, DiffTable>
+): number {
+  const auteur = utilisateurCourant();
+  const maintenant = new Date().toISOString();
+  let n = 0;
+  for (const name of Object.keys(SURVEILLANCE)) {
+    const d = diffs[name];
+    if (!d || diffEstVide(d)) continue;
+    const entrees = genererAuditAutomatique(
+      name, tables[name].columns, d.upserts, d.deletes, lastRows[name] ?? new Map()
+    );
+    for (const e of entrees) {
+      store.journal_audit.push({
+        id: store.nextId('journal_audit'),
+        date_action: maintenant,
+        utilisateur: auteur,
+        action: e.action,
+        cible_type: e.cible_type,
+        cible_id: e.cible_id,
+        details: e.details,
+        reussite: 1,
+      });
+      n++;
+    }
+  }
+  return n;
 }
 
 function memoriserEmpreintes(tables: Record<string, { columns: string[]; rows: unknown[][] }>): void {
@@ -1282,16 +1378,7 @@ function buildTableData(): Record<
         u.cree_par ?? null,
       ]),
     },
-    journal_audit: {
-      columns: [
-        'id', 'date_action', 'utilisateur', 'action', 'cible_type',
-        'cible_id', 'details', 'reussite',
-      ],
-      rows: store.journal_audit.map((j) => [
-        j.id, j.date_action, j.utilisateur, j.action, j.cible_type ?? null,
-        j.cible_id ?? null, j.details ?? null, j.reussite,
-      ]),
-    },
+    journal_audit: tableJournalAudit(),
     profils_entreprise: {
       columns: [
         'id', 'code', 'nom', 'type_profil', 'forme_juridique', 'activite',
@@ -1330,6 +1417,17 @@ async function flushAllOrDiff(forceAll: boolean): Promise<void> {
   const configs = getConfigEntries();
   const diffs = forceAll ? null : calculerDiffs(tables);
 
+  // Audit automatique avant/après + scellement de la chaîne (hors remplacement complet).
+  const nbAvantAuto = store.journal_audit.length;
+  if (!forceAll) {
+    const ajoutees = produireAuditAutomatique(tables, diffs!);
+    const scelles = sceller(store.journal_audit);
+    if (ajoutees > 0 || scelles > 0) {
+      tables.journal_audit = tableJournalAudit();
+      diffs!.journal_audit = diffTable(tables.journal_audit, lastRowHashes.journal_audit);
+    }
+  }
+
   const tablesModifiees = Object.keys(tables).filter((n) => forceAll || !diffEstVide(diffs![n]));
   const configHash = sha(configs);
   const configDirty = forceAll || lastHashes.__app_config !== configHash;
@@ -1340,11 +1438,13 @@ async function flushAllOrDiff(forceAll: boolean): Promise<void> {
   try {
     await client.query('BEGIN');
     for (const name of tablesModifiees) {
-      if (forceAll) {
+      if (forceAll && name !== 'journal_audit') {
         // Remplacement complet : premier démarrage ou restauration d'une sauvegarde applicative.
         await replaceTableRows(client, name, tables[name].columns, tables[name].rows);
       } else {
-        await appliquerDiff(client, name, tables[name].columns, diffs![name]);
+        // Le journal d'audit n'est jamais remplacé : ajout seul, même en remplacement complet.
+        const d = forceAll ? diffTable(tables[name], undefined) : diffs![name];
+        await appliquerDiff(client, name, tables[name].columns, d);
       }
     }
     if (configDirty) {
@@ -1363,9 +1463,12 @@ async function flushAllOrDiff(forceAll: boolean): Promise<void> {
         ? diffTable(tables[name], undefined).hashes
         : diffs![name].hashes;
     }
+    memoriserLignes(tables);
     if (configDirty) lastHashes.__app_config = configHash;
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
+    // Les audits automatiques de cette validation ne doivent pas rester en mémoire.
+    if (!forceAll) store.journal_audit.splice(nbAvantAuto);
     throw err;
   } finally {
     client.release();
@@ -1659,7 +1762,9 @@ async function hydrateFromPostgres(): Promise<void> {
   store.ensureDefaultDepotsEtCaisses();
 
   // Snapshot initial hashes so unchanged tables are not re-written
-  memoriserEmpreintes(buildTableData());
+  const tablesInit = buildTableData();
+  memoriserEmpreintes(tablesInit);
+  memoriserLignes(tablesInit);
   lastHashes.__app_config = sha(getConfigEntries());
 }
 
@@ -1849,11 +1954,11 @@ export function commitStore(): Promise<void> {
 }
 
 /** Vrai si la mémoire diffère de l'état validé en base (modifications non enregistrées). */
-export function etatModifie(): boolean {
+export function etatModifie(ignorer: string[] = []): boolean {
   if (!pgActive) return false;
   const tables = buildTableData();
   const diffs = calculerDiffs(tables);
-  if (Object.values(diffs).some((d) => !diffEstVide(d))) return true;
+  if (Object.entries(diffs).some(([n, d]) => !ignorer.includes(n) && !diffEstVide(d))) return true;
   return lastHashes.__app_config !== sha(getConfigEntries());
 }
 
