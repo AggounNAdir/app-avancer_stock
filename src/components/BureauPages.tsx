@@ -45,6 +45,9 @@ const StatistiquesPage = lazy(() =>
 const ComptabilitePage = lazy(() =>
   import('./ComptabilitePage.tsx').then((m) => ({ default: m.ComptabilitePage }))
 );
+const PeriodesVerrouilleesPage = lazy(() =>
+  import('./PeriodesVerrouilleesPage.tsx').then((m) => ({ default: m.PeriodesVerrouilleesPage }))
+);
 const ImportProduitsModal = lazy(() =>
   import('./ImportProduitsModal.tsx').then((m) => ({ default: m.ImportProduitsModal }))
 );
@@ -381,6 +384,7 @@ export function BureauPageContent({
       'devis',
       'pos_caisse',
       'comptabilite',
+      'periodes',
     ];
     if (delegatedPages.includes(pageKey)) {
       setLoading(false);
@@ -1310,6 +1314,11 @@ export function BureauPageContent({
       )}
       {pageKey === 'echeancier' && (
         <EcheancierRelancesPanel token={token} userRole={userRole} standaloneTitle />
+      )}
+      {pageKey === 'periodes' && (
+        <Suspense fallback={null}>
+          <PeriodesVerrouilleesPage token={token} userRole={userRole} />
+        </Suspense>
       )}
       {pageKey === 'comptabilite' && (
         <Suspense fallback={null}>

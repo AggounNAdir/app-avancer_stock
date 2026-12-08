@@ -33,6 +33,7 @@ import {
   Wallet,
   Warehouse,
   X,
+  Lock,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { applyTheme, apiFetch, THEMES } from './api.ts';
@@ -130,6 +131,7 @@ const NAV_GROUPS: {
     section: 'Comptabilité & Analyse',
     items: [
       { icon: Calculator, label: 'Comptabilité & Bilan', key: 'comptabilite', roles: ['admin', 'gestionnaire', 'comptable', 'lecture_seule'] },
+      { icon: Lock, label: 'Périodes verrouillées', key: 'periodes', roles: ['admin', 'gestionnaire', 'comptable', 'lecture_seule'] },
       { icon: TrendingUp, label: 'Statistiques', key: 'statistiques', roles: ['admin', 'gestionnaire', 'comptable', 'vendeur', 'lecture_seule'] },
     ],
   },

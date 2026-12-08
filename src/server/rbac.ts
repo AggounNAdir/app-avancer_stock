@@ -56,6 +56,7 @@ export const PAGE_CATEGORIE: Record<string, string> = {
   sit_clients: 'finances',
   sit_fourn: 'finances',
   comptabilite: 'comptabilite',
+  periodes: 'comptabilite',
   statistiques: 'rapports',
   stats_achats: 'rapports',
   stats_ventes: 'rapports',
