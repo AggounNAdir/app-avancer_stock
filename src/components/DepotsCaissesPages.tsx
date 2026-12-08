@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
@@ -270,25 +271,20 @@ export function DepotsPage({
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <Warehouse size={20} strokeWidth={1.9} /> Dépôts &amp; Transferts Inter-Dépôts
-          </h2>
+            <Warehouse size={20} strokeWidth={1.9} /> {" "}{translateStatic("Dépôts & Transferts Inter-Dépôts")}</h2>
           <p className="page-subtitle">
-            Gestion multi-entrepôts, stocks ventilés par dépôt et bons de transfert
-          </p>
+            {translateStatic("Gestion multi-entrepôts, stocks ventilés par dépôt et bons de transfert")}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-muted" onClick={load}>
-            <RefreshCw size={15} strokeWidth={1.8} /> Actualiser
-          </button>
+            <RefreshCw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Actualiser")}</button>
           {canTransfer && activeDepots.length >= 2 && (
             <button className="btn btn-orange" onClick={openNewTransfert}>
-              <ArrowLeftRight size={15} strokeWidth={1.8} /> Nouveau Transfert
-            </button>
+              <ArrowLeftRight size={15} strokeWidth={1.8} /> {" "}{translateStatic("Nouveau Transfert")}</button>
           )}
           {canManage && (
             <button className="btn btn-green" onClick={openNewDepot}>
-              + Nouveau Dépôt
-            </button>
+              {translateStatic("+ Nouveau Dépôt")}</button>
           )}
         </div>
       </div>
@@ -299,8 +295,7 @@ export function DepotsPage({
       <div className="kpi-grid">
         <div className="card">
           <div className="kpi-label">
-            <Warehouse size={14} strokeWidth={1.8} /> Dépôts Actifs
-          </div>
+            <Warehouse size={14} strokeWidth={1.8} /> {" "}{translateStatic("Dépôts Actifs")}</div>
           <div className="kpi-value" style={{ color: 'var(--accent)' }}>
             {activeDepots.length}{' '}
             <span style={{ fontSize: 13, color: 'var(--muted)' }}>/ {depots.length}</span>
@@ -308,24 +303,21 @@ export function DepotsPage({
         </div>
         <div className="card">
           <div className="kpi-label">
-            <Package size={14} strokeWidth={1.8} /> Stock Global Cumulé
-          </div>
+            <Package size={14} strokeWidth={1.8} /> {" "}{translateStatic("Stock Global Cumulé")}</div>
           <div className="kpi-value" style={{ color: 'var(--green)' }}>
-            {totalUnites.toLocaleString('fr-FR')} <span style={{ fontSize: 13 }}>pcs</span>
+            {totalUnites.toLocaleString('fr-FR')} <span style={{ fontSize: 13 }}>{translateStatic("pcs")}</span>
           </div>
         </div>
         <div className="card">
           <div className="kpi-label">
-            <Gem size={14} strokeWidth={1.8} /> Valeur Totale Stock
-          </div>
+            <Gem size={14} strokeWidth={1.8} /> {" "}{translateStatic("Valeur Totale Stock")}</div>
           <div className="kpi-value" style={{ color: 'var(--orange)' }}>
             {fmtDA(totalValeur)}
           </div>
         </div>
         <div className="card">
           <div className="kpi-label">
-            <ArrowLeftRight size={14} strokeWidth={1.8} /> Transferts Validés
-          </div>
+            <ArrowLeftRight size={14} strokeWidth={1.8} /> {" "}{translateStatic("Transferts Validés")}</div>
           <div className="kpi-value" style={{ color: 'var(--accent)' }}>
             {transfertsValides}
           </div>
@@ -338,18 +330,18 @@ export function DepotsPage({
           className={`tab-btn ${tab === 'depots' ? 'active' : ''}`}
           onClick={() => setTab('depots')}
         >
-          <Warehouse size={15} strokeWidth={1.8} /> Dépôts &amp; Stocks ({depots.length})
+          <Warehouse size={15} strokeWidth={1.8} /> {" "}{translateStatic("Dépôts & Stocks (")}{depots.length})
         </button>
         <button
           type="button"
           className={`tab-btn ${tab === 'transferts' ? 'active' : ''}`}
           onClick={() => setTab('transferts')}
         >
-          <ArrowLeftRight size={15} strokeWidth={1.8} /> Transferts Inter-Dépôts ({transferts.length})
+          <ArrowLeftRight size={15} strokeWidth={1.8} /> {" "}{translateStatic("Transferts Inter-Dépôts (")}{transferts.length})
         </button>
       </div>
 
-      {loading && <div className="page-subtitle">Chargement...</div>}
+      {loading && <div className="page-subtitle">{translateStatic("Chargement...")}</div>}
 
       {tab === 'depots' && (
         <>
@@ -357,15 +349,15 @@ export function DepotsPage({
             <table>
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Dépôt</th>
-                  <th>Responsable / Tél</th>
-                  <th>Rôle</th>
-                  <th>Statut</th>
-                  <th>Articles</th>
-                  <th>Stock Total</th>
-                  <th>Valeur (PMP)</th>
-                  <th>Actions</th>
+                  <th>{translateStatic("Code")}</th>
+                  <th>{translateStatic("Dépôt")}</th>
+                  <th>{translateStatic("Responsable / Tél")}</th>
+                  <th>{translateStatic("Rôle")}</th>
+                  <th>{translateStatic("Statut")}</th>
+                  <th>{translateStatic("Articles")}</th>
+                  <th>{translateStatic("Stock Total")}</th>
+                  <th>{translateStatic("Valeur (PMP)")}</th>
+                  <th>{translateStatic("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -394,9 +386,9 @@ export function DepotsPage({
                       </td>
                       <td>
                         {d.est_principal === 1 ? (
-                          <span className="badge badge-blue">⭐ Principal</span>
+                          <span className="badge badge-blue">{translateStatic("⭐ Principal")}</span>
                         ) : (
-                          <span className="badge badge-muted">Secondaire</span>
+                          <span className="badge badge-muted">{translateStatic("Secondaire")}</span>
                         )}
                       </td>
                       <td>
@@ -404,8 +396,8 @@ export function DepotsPage({
                           {d.actif === 1 ? 'Actif' : 'Inactif'}
                         </span>
                       </td>
-                      <td>{d.nb_produits} réf.</td>
-                      <td style={{ fontWeight: 700 }}>{d.total_unites} pcs</td>
+                      <td>{d.nb_produits} {" "}{translateStatic("réf.")}</td>
+                      <td style={{ fontWeight: 700 }}>{d.total_unites} {" "}{translateStatic("pcs")}</td>
                       <td style={{ fontWeight: 700, color: 'var(--accent)' }}>
                         {fmtDA(d.valeur_stock)}
                       </td>
@@ -415,15 +407,14 @@ export function DepotsPage({
                           style={{ padding: '4px 8px', fontSize: 11 }}
                           onClick={() => setSelectedDepotId(d.id)}
                         >
-                          📦 Stocks
-                        </button>
+                          {translateStatic("📦 Stocks")}</button>
                         {canManage && (
                           <>
                             <button
                               className="btn btn-muted"
                               style={{ padding: '4px 8px', fontSize: 11 }}
                               onClick={() => openEditDepot(d)}
-                              title="Modifier"
+                              title={translateStatic("Modifier")}
                             >
                               ✏
                             </button>
@@ -432,7 +423,7 @@ export function DepotsPage({
                                 className="btn btn-muted"
                                 style={{ padding: '4px 8px', fontSize: 11 }}
                                 onClick={() => definirPrincipal(d)}
-                                title="Définir comme dépôt principal"
+                                title={translateStatic("Définir comme dépôt principal")}
                               >
                                 ⭐
                               </button>
@@ -445,22 +436,20 @@ export function DepotsPage({
                                     style={{ padding: '4px 8px', fontSize: 11 }}
                                     onClick={() => supprimerDepot(d)}
                                   >
-                                    Confirmer
-                                  </button>
+                                    {translateStatic("Confirmer")}</button>
                                   <button
                                     className="btn btn-muted"
                                     style={{ padding: '4px 8px', fontSize: 11 }}
                                     onClick={() => setConfirmKey(null)}
                                   >
-                                    Non
-                                  </button>
+                                    {translateStatic("Non")}</button>
                                 </>
                               ) : (
                                 <button
                                   className="btn btn-red"
                                   style={{ padding: '4px 8px', fontSize: 11 }}
                                   onClick={() => setConfirmKey(`dep-${d.id}`)}
-                                  title="Supprimer"
+                                  title={translateStatic("Supprimer")}
                                 >
                                   🗑
                                 </button>
@@ -489,17 +478,16 @@ export function DepotsPage({
               >
                 <div>
                   <h3 style={{ margin: 0 }}>
-                    📦 Inventaire du Dépôt — {selectedDepot.nom} ({selectedDepot.code})
+                    {translateStatic("📦 Inventaire du Dépôt —")}{" "}{selectedDepot.nom} ({selectedDepot.code})
                   </h3>
                   <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                    {selectedDepot.nb_produits} référence(s) · {selectedDepot.total_unites} pièces ·
-                    Valeur {fmtDA(selectedDepot.valeur_stock)}
+                    {selectedDepot.nb_produits} {" "}{translateStatic("référence(s) ·")}{" "}{selectedDepot.total_unites} {" "}{translateStatic("pièces · Valeur")}{" "}{fmtDA(selectedDepot.valeur_stock)}
                   </div>
                 </div>
                 <input
                   className="input"
                   style={{ width: 250 }}
-                  placeholder="Filtrer article par code ou nom..."
+                  placeholder={translateStatic("Filtrer article par code ou nom...")}
                   value={stockSearch}
                   onChange={(e) => setStockSearch(e.target.value)}
                 />
@@ -509,12 +497,12 @@ export function DepotsPage({
                 <table>
                   <thead>
                     <tr>
-                      <th>Code</th>
-                      <th>Désignation</th>
-                      <th>Unité</th>
-                      <th>Quantité en stock (pcs)</th>
-                      <th>Coût unitaire (PMP)</th>
-                      <th>Valeur</th>
+                      <th>{translateStatic("Code")}</th>
+                      <th>{translateStatic("Désignation")}</th>
+                      <th>{translateStatic("Unité")}</th>
+                      <th>{translateStatic("Quantité en stock (pcs)")}</th>
+                      <th>{translateStatic("Coût unitaire (PMP)")}</th>
+                      <th>{translateStatic("Valeur")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -524,8 +512,7 @@ export function DepotsPage({
                         <td style={{ fontWeight: 600 }}>{s.designation}</td>
                         <td>{s.unite}</td>
                         <td style={{ fontWeight: 700, color: 'var(--green)' }}>
-                          {s.quantite} pcs
-                        </td>
+                          {s.quantite} {" "}{translateStatic("pcs")}</td>
                         <td>{fmtDA(s.cout_unitaire)}</td>
                         <td style={{ fontWeight: 700 }}>{fmtDA(s.valeur)}</td>
                       </tr>
@@ -533,8 +520,7 @@ export function DepotsPage({
                     {stocksDepotFiltres.length === 0 && (
                       <tr>
                         <td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                          Aucun article en stock dans ce dépôt.
-                        </td>
+                          {translateStatic("Aucun article en stock dans ce dépôt.")}</td>
                       </tr>
                     )}
                   </tbody>
@@ -550,15 +536,15 @@ export function DepotsPage({
           <table>
             <thead>
               <tr>
-                <th>Numéro</th>
-                <th>Date</th>
-                <th>Source → Destination</th>
-                <th>Articles</th>
-                <th>Quantité Totale</th>
-                <th>Valeur</th>
-                <th>Opérateur</th>
-                <th>Statut</th>
-                <th>Actions</th>
+                <th>{translateStatic("Numéro")}</th>
+                <th>{translateStatic("Date")}</th>
+                <th>{translateStatic("Source → Destination")}</th>
+                <th>{translateStatic("Articles")}</th>
+                <th>{translateStatic("Quantité Totale")}</th>
+                <th>{translateStatic("Valeur")}</th>
+                <th>{translateStatic("Opérateur")}</th>
+                <th>{translateStatic("Statut")}</th>
+                <th>{translateStatic("Actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -571,8 +557,8 @@ export function DepotsPage({
                     <span style={{ margin: '0 6px' }}>→</span>
                     <span className="badge badge-green">{t.depot_dest_nom}</span>
                   </td>
-                  <td>{(t.lignes || []).length} réf.</td>
-                  <td style={{ fontWeight: 700 }}>{t.total_quantite} pcs</td>
+                  <td>{(t.lignes || []).length} {" "}{translateStatic("réf.")}</td>
+                  <td style={{ fontWeight: 700 }}>{t.total_quantite} {" "}{translateStatic("pcs")}</td>
                   <td>{fmtDA(t.valeur_totale)}</td>
                   <td>{t.cree_par}</td>
                   <td>
@@ -590,8 +576,7 @@ export function DepotsPage({
                       style={{ padding: '4px 8px', fontSize: 11 }}
                       onClick={() => setDetailTr(t)}
                     >
-                      👁 Détail
-                    </button>
+                      {translateStatic("👁 Détail")}</button>
                     {canTransfer &&
                       t.statut !== 'Annulé' &&
                       (confirmKey === `tr-${t.id}` ? (
@@ -601,15 +586,13 @@ export function DepotsPage({
                             style={{ padding: '4px 8px', fontSize: 11 }}
                             onClick={() => annulerTransfert(t)}
                           >
-                            Confirmer
-                          </button>
+                            {translateStatic("Confirmer")}</button>
                           <button
                             className="btn btn-muted"
                             style={{ padding: '4px 8px', fontSize: 11 }}
                             onClick={() => setConfirmKey(null)}
                           >
-                            Non
-                          </button>
+                            {translateStatic("Non")}</button>
                         </>
                       ) : (
                         <button
@@ -617,8 +600,7 @@ export function DepotsPage({
                           style={{ padding: '4px 8px', fontSize: 11 }}
                           onClick={() => setConfirmKey(`tr-${t.id}`)}
                         >
-                          ⛔ Annuler
-                        </button>
+                          {translateStatic("⛔ Annuler")}</button>
                       ))}
                   </td>
                 </tr>
@@ -626,8 +608,7 @@ export function DepotsPage({
               {transferts.length === 0 && (
                 <tr>
                   <td colSpan={9} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                    Aucun transfert inter-dépôts enregistré.
-                  </td>
+                    {translateStatic("Aucun transfert inter-dépôts enregistré.")}</td>
                 </tr>
               )}
             </tbody>
@@ -644,26 +625,26 @@ export function DepotsPage({
             </h3>
             <form onSubmit={submitDepot} className="form-grid">
               <div className="form-field">
-                <label>Code (auto si vide)</label>
+                <label>{translateStatic("Code (auto si vide)")}</label>
                 <input
                   className="input"
                   value={depotForm.code}
                   onChange={(e) => setDepotForm({ ...depotForm, code: e.target.value })}
-                  placeholder="DEP-002"
+                  placeholder={translateStatic("DEP-002")}
                 />
               </div>
               <div className="form-field">
-                <label>Nom du dépôt *</label>
+                <label>{translateStatic("Nom du dépôt *")}</label>
                 <input
                   className="input"
                   value={depotForm.nom}
                   onChange={(e) => setDepotForm({ ...depotForm, nom: e.target.value })}
-                  placeholder="Magasin Comptoir / Annexe Nord"
+                  placeholder={translateStatic("Magasin Comptoir / Annexe Nord")}
                   required
                 />
               </div>
               <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-                <label>Adresse</label>
+                <label>{translateStatic("Adresse")}</label>
                 <input
                   className="input"
                   value={depotForm.adresse}
@@ -671,7 +652,7 @@ export function DepotsPage({
                 />
               </div>
               <div className="form-field">
-                <label>Responsable</label>
+                <label>{translateStatic("Responsable")}</label>
                 <input
                   className="input"
                   value={depotForm.responsable}
@@ -679,7 +660,7 @@ export function DepotsPage({
                 />
               </div>
               <div className="form-field">
-                <label>Téléphone</label>
+                <label>{translateStatic("Téléphone")}</label>
                 <input
                   className="input"
                   value={depotForm.tel}
@@ -695,8 +676,7 @@ export function DepotsPage({
                       setDepotForm({ ...depotForm, est_principal: e.target.checked })
                     }
                   />
-                  Définir comme dépôt principal par défaut
-                </label>
+                  {translateStatic("Définir comme dépôt principal par défaut")}</label>
                 {editingDepotId && !depotForm.est_principal && (
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                     <input
@@ -704,8 +684,7 @@ export function DepotsPage({
                       checked={depotForm.actif}
                       onChange={(e) => setDepotForm({ ...depotForm, actif: e.target.checked })}
                     />
-                    Dépôt actif
-                  </label>
+                    {translateStatic("Dépôt actif")}</label>
                 )}
               </div>
               <div
@@ -721,11 +700,9 @@ export function DepotsPage({
                   className="btn btn-muted"
                   onClick={() => setShowDepotModal(false)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  💾 Enregistrer
-                </button>
+                  {translateStatic("💾 Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -736,14 +713,14 @@ export function DepotsPage({
       {showTransfertModal && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 740 }}>
-            <h3 style={{ marginTop: 0 }}>🔄 Nouveau Transfert Inter-Dépôts</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("🔄 Nouveau Transfert Inter-Dépôts")}</h3>
             <form
               onSubmit={submitTransfert}
               style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
             >
               <div className="form-grid">
                 <div className="form-field">
-                  <label>Dépôt Source *</label>
+                  <label>{translateStatic("Dépôt Source *")}</label>
                   <select
                     className="select"
                     value={trSourceId}
@@ -751,13 +728,12 @@ export function DepotsPage({
                   >
                     {activeDepots.map((d) => (
                       <option key={d.id} value={d.id}>
-                        {d.nom} ({d.code}) — {d.total_unites} pcs
-                      </option>
+                        {d.nom} ({d.code}) — {d.total_unites} {" "}{translateStatic("pcs")}</option>
                     ))}
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>Dépôt Destinataire *</label>
+                  <label>{translateStatic("Dépôt Destinataire *")}</label>
                   <select
                     className="select"
                     value={trDestId}
@@ -773,7 +749,7 @@ export function DepotsPage({
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>Date</label>
+                  <label>{translateStatic("Date")}</label>
                   <input
                     type="date"
                     className="input"
@@ -783,12 +759,12 @@ export function DepotsPage({
                   />
                 </div>
                 <div className="form-field">
-                  <label>Observations</label>
+                  <label>{translateStatic("Observations")}</label>
                   <input
                     className="input"
                     value={trObs}
                     onChange={(e) => setTrObs(e.target.value)}
-                    placeholder="Réapprovisionnement magasin..."
+                    placeholder={translateStatic("Réapprovisionnement magasin...")}
                   />
                 </div>
               </div>
@@ -801,7 +777,7 @@ export function DepotsPage({
                     alignItems: 'center',
                   }}
                 >
-                  <strong style={{ fontSize: 13 }}>Articles à transférer (en pièces)</strong>
+                  <strong style={{ fontSize: 13 }}>{translateStatic("Articles à transférer (en pièces)")}</strong>
                   <button
                     type="button"
                     className="btn btn-muted"
@@ -811,8 +787,7 @@ export function DepotsPage({
                       setTrLignes([...trLignes, { produit_id: produits[0].id, quantite: 1 }])
                     }
                   >
-                    + Ajouter ligne
-                  </button>
+                    {translateStatic("+ Ajouter ligne")}</button>
                 </div>
                 {trLignes.map((l, idx) => {
                   const pr = produits.find((p) => p.id === l.produit_id);
@@ -839,8 +814,7 @@ export function DepotsPage({
                       >
                         {produits.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.designation} (Source: {getProduitStockDansDepot(p, trSourceId)} pcs)
-                          </option>
+                            {p.designation} {" "}{translateStatic("(Source:")}{" "}{getProduitStockDansDepot(p, trSourceId)} {" "}{translateStatic("pcs)")}</option>
                         ))}
                       </select>
                       <input
@@ -863,8 +837,7 @@ export function DepotsPage({
                           fontWeight: insuffisant ? 700 : 400,
                         }}
                       >
-                        Dispo: {dispoSrc} pcs
-                      </span>
+                        {translateStatic("Dispo:")}{" "}{dispoSrc} {" "}{translateStatic("pcs")}</span>
                       {trLignes.length > 1 && (
                         <button
                           type="button"
@@ -886,11 +859,9 @@ export function DepotsPage({
                   className="btn btn-muted"
                   onClick={() => setShowTransfertModal(false)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  ✅ Valider le Transfert
-                </button>
+                  {translateStatic("✅ Valider le Transfert")}</button>
               </div>
             </form>
           </div>
@@ -901,28 +872,28 @@ export function DepotsPage({
       {detailTr && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 620 }}>
-            <h3 style={{ marginTop: 0 }}>👁 Transfert — {detailTr.numero}</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("👁 Transfert —")}{" "}{detailTr.numero}</h3>
             <p style={{ color: 'var(--muted)', fontSize: 13 }}>
-              Date : <strong>{detailTr.date_transfert}</strong> ·{' '}
+              {translateStatic("Date :")}{" "}<strong>{detailTr.date_transfert}</strong> ·{' '}
               <strong>{detailTr.depot_source_nom}</strong> →{' '}
-              <strong>{detailTr.depot_dest_nom}</strong> · Statut :{' '}
+              <strong>{detailTr.depot_dest_nom}</strong> {" "}{translateStatic("· Statut :")}{' '}
               <strong>{detailTr.statut}</strong>
             </p>
             <div className="table-wrap" style={{ marginBottom: 12 }}>
               <table>
                 <thead>
                   <tr>
-                    <th>Produit</th>
-                    <th>Quantité</th>
-                    <th>Coût unitaire</th>
-                    <th>Valeur</th>
+                    <th>{translateStatic("Produit")}</th>
+                    <th>{translateStatic("Quantité")}</th>
+                    <th>{translateStatic("Coût unitaire")}</th>
+                    <th>{translateStatic("Valeur")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(detailTr.lignes || []).map((l: any, i: number) => (
                     <tr key={i}>
                       <td>{l.designation}</td>
-                      <td style={{ fontWeight: 700 }}>{l.quantite} pcs</td>
+                      <td style={{ fontWeight: 700 }}>{l.quantite} {" "}{translateStatic("pcs")}</td>
                       <td>{fmtDA(l.cout_unitaire)}</td>
                       <td>{fmtDA(Number(l.quantite) * Number(l.cout_unitaire))}</td>
                     </tr>
@@ -932,13 +903,12 @@ export function DepotsPage({
             </div>
             {detailTr.observations && (
               <p style={{ fontSize: 12, color: 'var(--muted)' }}>
-                Observations : {detailTr.observations}
+                {translateStatic("Observations :")}{" "}{detailTr.observations}
               </p>
             )}
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => setDetailTr(null)}>
-                Fermer
-              </button>
+                {translateStatic("Fermer")}</button>
             </div>
           </div>
         </div>
@@ -1287,25 +1257,20 @@ export function CaissesPage({
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <Landmark size={20} strokeWidth={1.9} /> Multi-Caisses, Sessions &amp; Trésorerie
-          </h2>
+            <Landmark size={20} strokeWidth={1.9} /> {" "}{translateStatic("Multi-Caisses, Sessions & Trésorerie")}</h2>
           <p className="page-subtitle">
-            Caisses comptoir, coffre, banques, ouverture/clôture de caisse et journal de trésorerie
-          </p>
+            {translateStatic("Caisses comptoir, coffre, banques, ouverture/clôture de caisse et journal de trésorerie")}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-muted" onClick={load}>
-            <RefreshCw size={15} strokeWidth={1.8} /> Actualiser
-          </button>
+            <RefreshCw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Actualiser")}</button>
           {canManage && activeCaisses.length >= 2 && (
             <button className="btn btn-orange" onClick={openTransfertModal}>
-              <ArrowLeftRight size={15} strokeWidth={1.8} /> Transfert Inter-Caisses
-            </button>
+              <ArrowLeftRight size={15} strokeWidth={1.8} /> {" "}{translateStatic("Transfert Inter-Caisses")}</button>
           )}
           {canManage && (
             <button className="btn btn-green" onClick={openNewCaisse}>
-              + Nouvelle Caisse
-            </button>
+              {translateStatic("+ Nouvelle Caisse")}</button>
           )}
         </div>
       </div>
@@ -1316,16 +1281,14 @@ export function CaissesPage({
       <div className="kpi-grid">
         <div className="card">
           <div className="kpi-label">
-            <Wallet size={14} strokeWidth={1.8} /> Trésorerie Totale Active
-          </div>
+            <Wallet size={14} strokeWidth={1.8} /> {" "}{translateStatic("Trésorerie Totale Active")}</div>
           <div className="kpi-value" style={{ color: 'var(--green)' }}>
             {fmtDA(totalTresorerie)}
           </div>
         </div>
         <div className="card">
           <div className="kpi-label">
-            <Store size={14} strokeWidth={1.8} /> Caisses Actives
-          </div>
+            <Store size={14} strokeWidth={1.8} /> {" "}{translateStatic("Caisses Actives")}</div>
           <div className="kpi-value" style={{ color: 'var(--accent)' }}>
             {activeCaisses.length}{' '}
             <span style={{ fontSize: 13, color: 'var(--muted)' }}>/ {caisses.length}</span>
@@ -1333,16 +1296,14 @@ export function CaissesPage({
         </div>
         <div className="card">
           <div className="kpi-label">
-            <LockOpen size={14} strokeWidth={1.8} /> Sessions Ouvertes
-          </div>
+            <LockOpen size={14} strokeWidth={1.8} /> {" "}{translateStatic("Sessions Ouvertes")}</div>
           <div className="kpi-value" style={{ color: 'var(--orange)' }}>
             {openSessionsCount}
           </div>
         </div>
         <div className="card">
           <div className="kpi-label">
-            <ArrowLeftRight size={14} strokeWidth={1.8} /> Transferts de Fonds
-          </div>
+            <ArrowLeftRight size={14} strokeWidth={1.8} /> {" "}{translateStatic("Transferts de Fonds")}</div>
           <div className="kpi-value" style={{ color: 'var(--accent)' }}>
             {transferts.length}
           </div>
@@ -1355,32 +1316,32 @@ export function CaissesPage({
           className={`tab-btn ${tab === 'caisses' ? 'active' : ''}`}
           onClick={() => setTab('caisses')}
         >
-          <Landmark size={15} strokeWidth={1.8} /> Caisses &amp; Sessions ({caisses.length})
+          <Landmark size={15} strokeWidth={1.8} /> {" "}{translateStatic("Caisses & Sessions (")}{caisses.length})
         </button>
         <button
           type="button"
           className={`tab-btn ${tab === 'journal' ? 'active' : ''}`}
           onClick={() => setTab('journal')}
         >
-          <BookOpen size={15} strokeWidth={1.8} /> Journal de Trésorerie ({mouvements.length})
+          <BookOpen size={15} strokeWidth={1.8} /> {" "}{translateStatic("Journal de Trésorerie (")}{mouvements.length})
         </button>
         <button
           type="button"
           className={`tab-btn ${tab === 'transferts' ? 'active' : ''}`}
           onClick={() => setTab('transferts')}
         >
-          🔁 Transferts Inter-Caisses ({transferts.length})
+          {translateStatic("🔁 Transferts Inter-Caisses (")}{transferts.length})
         </button>
         <button
           type="button"
           className={`tab-btn ${tab === 'sessions' ? 'active' : ''}`}
           onClick={() => setTab('sessions')}
         >
-          🕒 Historique des Sessions ({sessions.length})
+          {translateStatic("🕒 Historique des Sessions (")}{sessions.length})
         </button>
       </div>
 
-      {loading && <div className="page-subtitle">Chargement...</div>}
+      {loading && <div className="page-subtitle">{translateStatic("Chargement...")}</div>}
 
       {tab === 'caisses' && (
         <div
@@ -1430,9 +1391,9 @@ export function CaissesPage({
                     </h3>
                   </div>
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    {c.est_defaut === 1 && <span className="badge badge-blue">⭐ Défaut</span>}
+                    {c.est_defaut === 1 && <span className="badge badge-blue">{translateStatic("⭐ Défaut")}</span>}
                     <span className={`badge ${typeMeta.badge}`}>{typeMeta.label}</span>
-                    {c.actif === 0 && <span className="badge badge-red">Inactif</span>}
+                    {c.actif === 0 && <span className="badge badge-red">{translateStatic("Inactif")}</span>}
                   </div>
                 </div>
 
@@ -1448,7 +1409,7 @@ export function CaissesPage({
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>Solde actuel</div>
+                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>{translateStatic("Solde actuel")}</div>
                     <div
                       style={{
                         fontSize: 20,
@@ -1460,8 +1421,8 @@ export function CaissesPage({
                     </div>
                   </div>
                   <div style={{ textAlign: 'right', fontSize: 11, color: 'var(--muted)' }}>
-                    <div>{c.nb_mouvements || 0} mouvement(s)</div>
-                    <div>Initial : {fmtDA(c.solde_initial)}</div>
+                    <div>{c.nb_mouvements || 0} {" "}{translateStatic("mouvement(s)")}</div>
+                    <div>{translateStatic("Initial :")}{" "}{fmtDA(c.solde_initial)}</div>
                   </div>
                 </div>
 
@@ -1471,21 +1432,20 @@ export function CaissesPage({
                     style={{ marginBottom: 0, padding: '8px 10px', fontSize: 12 }}
                   >
                     <div style={{ fontWeight: 700 }}>
-                      🔓 Session ouverte — {sess.numero}
+                      {translateStatic("🔓 Session ouverte —")}{" "}{sess.numero}
                     </div>
                     <div>
-                      Par {sess.utilisateur} · Fond : {fmtDA(sess.fond_initial)}
+                      {translateStatic("Par")}{" "}{sess.utilisateur} {" "}{translateStatic("· Fond :")}{" "}{fmtDA(sess.fond_initial)}
                     </div>
                     <div>
-                      Entrées : <strong>+{fmtDA(sess.total_entrees)}</strong> · Sorties :{' '}
-                      <strong>-{fmtDA(sess.total_sorties)}</strong> · Théorique :{' '}
+                      {translateStatic("Entrées :")}{" "}<strong>+{fmtDA(sess.total_entrees)}</strong> {" "}{translateStatic("· Sorties :")}{' '}
+                      <strong>-{fmtDA(sess.total_sorties)}</strong> {" "}{translateStatic("· Théorique :")}{' '}
                       <strong>{fmtDA(sess.solde_theorique)}</strong>
                     </div>
                   </div>
                 ) : (
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                    🔒 Aucune session active (les encaissements restent possibles sur la caisse).
-                  </div>
+                    {translateStatic("🔒 Aucune session active (les encaissements restent possibles sur la caisse).")}</div>
                 )}
 
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 'auto' }}>
@@ -1501,8 +1461,7 @@ export function CaissesPage({
                             setNotesOuv('');
                           }}
                         >
-                          🔓 Ouvrir Session
-                        </button>
+                          {translateStatic("🔓 Ouvrir Session")}</button>
                       ) : (
                         <button
                           className="btn btn-orange"
@@ -1514,8 +1473,7 @@ export function CaissesPage({
                             setNotesFerm('');
                           }}
                         >
-                          🔒 Clôturer Session
-                        </button>
+                          {translateStatic("🔒 Clôturer Session")}</button>
                       )}
                       <button
                         className="btn btn-muted"
@@ -1531,8 +1489,7 @@ export function CaissesPage({
                           });
                         }}
                       >
-                        ➕➖ Opération
-                      </button>
+                        {translateStatic("➕➖ Opération")}</button>
                     </>
                   )}
                   <button
@@ -1543,15 +1500,14 @@ export function CaissesPage({
                       setTab('journal');
                     }}
                   >
-                    📒 Journal
-                  </button>
+                    {translateStatic("📒 Journal")}</button>
                   {canManage && (
                     <>
                       <button
                         className="btn btn-muted"
                         style={{ padding: '5px 9px', fontSize: 11 }}
                         onClick={() => openEditCaisse(c)}
-                        title="Modifier"
+                        title={translateStatic("Modifier")}
                       >
                         ✏
                       </button>
@@ -1560,7 +1516,7 @@ export function CaissesPage({
                           className="btn btn-muted"
                           style={{ padding: '5px 9px', fontSize: 11 }}
                           onClick={() => definirDefaut(c)}
-                          title="Définir par défaut"
+                          title={translateStatic("Définir par défaut")}
                         >
                           ⭐
                         </button>
@@ -1574,22 +1530,20 @@ export function CaissesPage({
                               style={{ padding: '5px 9px', fontSize: 11 }}
                               onClick={() => supprimerCaisse(c)}
                             >
-                              Confirmer
-                            </button>
+                              {translateStatic("Confirmer")}</button>
                             <button
                               className="btn btn-muted"
                               style={{ padding: '5px 9px', fontSize: 11 }}
                               onClick={() => setConfirmDelId(null)}
                             >
-                              Non
-                            </button>
+                              {translateStatic("Non")}</button>
                           </>
                         ) : (
                           <button
                             className="btn btn-red"
                             style={{ padding: '5px 9px', fontSize: 11 }}
                             onClick={() => setConfirmDelId(c.id)}
-                            title="Supprimer"
+                            title={translateStatic("Supprimer")}
                           >
                             🗑
                           </button>
@@ -1611,7 +1565,7 @@ export function CaissesPage({
               value={mvtCaisseFilter}
               onChange={(e) => setMvtCaisseFilter(e.target.value)}
             >
-              <option value="0">Toutes les caisses</option>
+              <option value="0">{translateStatic("Toutes les caisses")}</option>
               {caisses.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nom} ({c.code})
@@ -1623,36 +1577,35 @@ export function CaissesPage({
               value={mvtSensFilter}
               onChange={(e) => setMvtSensFilter(e.target.value)}
             >
-              <option value="">Entrées &amp; Sorties</option>
-              <option value="ENTREE">Entrées uniquement</option>
-              <option value="SORTIE">Sorties uniquement</option>
+              <option value="">{translateStatic("Entrées & Sorties")}</option>
+              <option value="ENTREE">{translateStatic("Entrées uniquement")}</option>
+              <option value="SORTIE">{translateStatic("Sorties uniquement")}</option>
             </select>
             <input
               className="input"
               style={{ width: 250 }}
-              placeholder="Rechercher N°, tiers, motif, opération..."
+              placeholder={translateStatic("Rechercher N°, tiers, motif, opération...")}
               value={mvtSearch}
               onChange={(e) => setMvtSearch(e.target.value)}
             />
             <span style={{ color: 'var(--muted)' }}>
-              {filteredMouvements.length} mouvement(s)
-            </span>
+              {filteredMouvements.length} {" "}{translateStatic("mouvement(s)")}</span>
           </div>
 
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Horodatage</th>
-                  <th>Caisse</th>
-                  <th>Sens</th>
-                  <th>Opération</th>
-                  <th>Document</th>
-                  <th>Tiers / Motif</th>
-                  <th>Mode</th>
-                  <th>Montant</th>
-                  <th>Solde Après</th>
-                  <th>Opérateur</th>
+                  <th>{translateStatic("Horodatage")}</th>
+                  <th>{translateStatic("Caisse")}</th>
+                  <th>{translateStatic("Sens")}</th>
+                  <th>{translateStatic("Opération")}</th>
+                  <th>{translateStatic("Document")}</th>
+                  <th>{translateStatic("Tiers / Motif")}</th>
+                  <th>{translateStatic("Mode")}</th>
+                  <th>{translateStatic("Montant")}</th>
+                  <th>{translateStatic("Solde Après")}</th>
+                  <th>{translateStatic("Opérateur")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1696,8 +1649,7 @@ export function CaissesPage({
                 {filteredMouvements.length === 0 && (
                   <tr>
                     <td colSpan={10} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                      Aucun mouvement de caisse enregistré.
-                    </td>
+                      {translateStatic("Aucun mouvement de caisse enregistré.")}</td>
                   </tr>
                 )}
               </tbody>
@@ -1711,14 +1663,14 @@ export function CaissesPage({
           <table>
             <thead>
               <tr>
-                <th>Numéro</th>
-                <th>Date</th>
-                <th>Caisse Source → Destination</th>
-                <th>Mode</th>
-                <th>Référence</th>
-                <th>Montant</th>
-                <th>Observations</th>
-                <th>Opérateur</th>
+                <th>{translateStatic("Numéro")}</th>
+                <th>{translateStatic("Date")}</th>
+                <th>{translateStatic("Caisse Source → Destination")}</th>
+                <th>{translateStatic("Mode")}</th>
+                <th>{translateStatic("Référence")}</th>
+                <th>{translateStatic("Montant")}</th>
+                <th>{translateStatic("Observations")}</th>
+                <th>{translateStatic("Opérateur")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1741,8 +1693,7 @@ export function CaissesPage({
               {transferts.length === 0 && (
                 <tr>
                   <td colSpan={8} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                    Aucun transfert inter-caisses enregistré.
-                  </td>
+                    {translateStatic("Aucun transfert inter-caisses enregistré.")}</td>
                 </tr>
               )}
             </tbody>
@@ -1758,29 +1709,29 @@ export function CaissesPage({
               value={sessCaisseFilter}
               onChange={(e) => setSessCaisseFilter(e.target.value)}
             >
-              <option value="0">Toutes les caisses</option>
+              <option value="0">{translateStatic("Toutes les caisses")}</option>
               {caisses.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nom} ({c.code})
                 </option>
               ))}
             </select>
-            <span style={{ color: 'var(--muted)' }}>{filteredSessions.length} session(s)</span>
+            <span style={{ color: 'var(--muted)' }}>{filteredSessions.length} {" "}{translateStatic("session(s)")}</span>
           </div>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>N° Session</th>
-                  <th>Caisse</th>
-                  <th>Ouverture</th>
-                  <th>Fermeture</th>
-                  <th>Fond Initial</th>
-                  <th>Entrées / Sorties</th>
-                  <th>Théorique</th>
-                  <th>Compté</th>
-                  <th>Écart</th>
-                  <th>Statut</th>
+                  <th>{translateStatic("N° Session")}</th>
+                  <th>{translateStatic("Caisse")}</th>
+                  <th>{translateStatic("Ouverture")}</th>
+                  <th>{translateStatic("Fermeture")}</th>
+                  <th>{translateStatic("Fond Initial")}</th>
+                  <th>{translateStatic("Entrées / Sorties")}</th>
+                  <th>{translateStatic("Théorique")}</th>
+                  <th>{translateStatic("Compté")}</th>
+                  <th>{translateStatic("Écart")}</th>
+                  <th>{translateStatic("Statut")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1838,8 +1789,7 @@ export function CaissesPage({
                 {filteredSessions.length === 0 && (
                   <tr>
                     <td colSpan={10} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                      Aucune session enregistrée.
-                    </td>
+                      {translateStatic("Aucune session enregistrée.")}</td>
                   </tr>
                 )}
               </tbody>
@@ -1857,45 +1807,45 @@ export function CaissesPage({
             </h3>
             <form onSubmit={submitCaisse} className="form-grid">
               <div className="form-field">
-                <label>Code (auto si vide)</label>
+                <label>{translateStatic("Code (auto si vide)")}</label>
                 <input
                   className="input"
                   value={caisseForm.code}
                   onChange={(e) => setCaisseForm({ ...caisseForm, code: e.target.value })}
-                  placeholder="CAI-002 / BNQ-002"
+                  placeholder={translateStatic("CAI-002 / BNQ-002")}
                 />
               </div>
               <div className="form-field">
-                <label>Nom de la caisse *</label>
+                <label>{translateStatic("Nom de la caisse *")}</label>
                 <input
                   className="input"
                   value={caisseForm.nom}
                   onChange={(e) => setCaisseForm({ ...caisseForm, nom: e.target.value })}
-                  placeholder="Caisse Comptoir 2 / Banque BNA"
+                  placeholder={translateStatic("Caisse Comptoir 2 / Banque BNA")}
                   required
                 />
               </div>
               <div className="form-field">
-                <label>Type de caisse</label>
+                <label>{translateStatic("Type de caisse")}</label>
                 <select
                   className="select"
                   value={caisseForm.type_caisse}
                   onChange={(e) => setCaisseForm({ ...caisseForm, type_caisse: e.target.value })}
                 >
-                  <option value="comptoir">🖥️ Caisse Comptoir (POS)</option>
-                  <option value="especes">💵 Caisse Espèces</option>
-                  <option value="coffre">🔐 Coffre Fort</option>
-                  <option value="banque">🏦 Compte Bancaire</option>
+                  <option value="comptoir">{translateStatic("🖥️ Caisse Comptoir (POS)")}</option>
+                  <option value="especes">{translateStatic("💵 Caisse Espèces")}</option>
+                  <option value="coffre">{translateStatic("🔐 Coffre Fort")}</option>
+                  <option value="banque">{translateStatic("🏦 Compte Bancaire")}</option>
                 </select>
               </div>
               <div className="form-field">
-                <label>Dépôt associé (optionnel)</label>
+                <label>{translateStatic("Dépôt associé (optionnel)")}</label>
                 <select
                   className="select"
                   value={caisseForm.depot_id}
                   onChange={(e) => setCaisseForm({ ...caisseForm, depot_id: e.target.value })}
                 >
-                  <option value="">— Aucun (Transverse) —</option>
+                  <option value="">{translateStatic("— Aucun (Transverse) —")}</option>
                   {depots.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.nom} ({d.code})
@@ -1905,7 +1855,7 @@ export function CaissesPage({
               </div>
               {!editingCaisseId && (
                 <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-                  <label>Solde initial d&apos;ouverture (DA)</label>
+                  <label>{translateStatic("Solde initial d'ouverture (DA)")}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -1927,8 +1877,7 @@ export function CaissesPage({
                       setCaisseForm({ ...caisseForm, est_defaut: e.target.checked })
                     }
                   />
-                  Définir comme caisse par défaut
-                </label>
+                  {translateStatic("Définir comme caisse par défaut")}</label>
                 {editingCaisseId && !caisseForm.est_defaut && (
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                     <input
@@ -1936,8 +1885,7 @@ export function CaissesPage({
                       checked={caisseForm.actif}
                       onChange={(e) => setCaisseForm({ ...caisseForm, actif: e.target.checked })}
                     />
-                    Caisse active
-                  </label>
+                    {translateStatic("Caisse active")}</label>
                 )}
               </div>
               <div
@@ -1953,11 +1901,9 @@ export function CaissesPage({
                   className="btn btn-muted"
                   onClick={() => setShowCaisseModal(false)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  💾 Enregistrer
-                </button>
+                  {translateStatic("💾 Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -1968,16 +1914,16 @@ export function CaissesPage({
       {ouvrirTarget && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 440 }}>
-            <h3 style={{ marginTop: 0 }}>🔓 Ouvrir Session — {ouvrirTarget.nom}</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("🔓 Ouvrir Session —")}{" "}{ouvrirTarget.nom}</h3>
             <p style={{ fontSize: 12, color: 'var(--muted)' }}>
-              Solde actuel enregistré : <strong>{fmtDA(ouvrirTarget.solde_actuel)}</strong>
+              {translateStatic("Solde actuel enregistré :")}{" "}<strong>{fmtDA(ouvrirTarget.solde_actuel)}</strong>
             </p>
             <form
               onSubmit={submitOuvrirSession}
               style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
             >
               <div className="form-field">
-                <label>Fond de caisse initial compté (DA)</label>
+                <label>{translateStatic("Fond de caisse initial compté (DA)")}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -1989,12 +1935,12 @@ export function CaissesPage({
                 />
               </div>
               <div className="form-field">
-                <label>Notes d&apos;ouverture (optionnel)</label>
+                <label>{translateStatic("Notes d'ouverture (optionnel)")}</label>
                 <input
                   className="input"
                   value={notesOuv}
                   onChange={(e) => setNotesOuv(e.target.value)}
-                  placeholder="Prise de poste matin..."
+                  placeholder={translateStatic("Prise de poste matin...")}
                 />
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
@@ -2003,11 +1949,9 @@ export function CaissesPage({
                   className="btn btn-muted"
                   onClick={() => setOuvrirTarget(null)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  🔓 Ouvrir la Session
-                </button>
+                  {translateStatic("🔓 Ouvrir la Session")}</button>
               </div>
             </form>
           </div>
@@ -2024,7 +1968,7 @@ export function CaissesPage({
           <div className="modal-backdrop">
             <div className="modal-panel" style={{ maxWidth: 480 }}>
               <h3 style={{ marginTop: 0 }}>
-                🔒 Clôturer Session {s.numero} — {cloturerTarget.nom}
+                {translateStatic("🔒 Clôturer Session")}{" "}{s.numero} — {cloturerTarget.nom}
               </h3>
               <div
                 className="card"
@@ -2036,15 +1980,15 @@ export function CaissesPage({
                   gap: 6,
                 }}
               >
-                <div>Fond initial : <strong>{fmtDA(s.fond_initial)}</strong></div>
+                <div>{translateStatic("Fond initial :")}{" "}<strong>{fmtDA(s.fond_initial)}</strong></div>
                 <div style={{ color: 'var(--green)' }}>
-                  Total Entrées : <strong>+{fmtDA(s.total_entrees)}</strong>
+                  {translateStatic("Total Entrées :")}{" "}<strong>+{fmtDA(s.total_entrees)}</strong>
                 </div>
                 <div style={{ color: 'var(--red)' }}>
-                  Total Sorties : <strong>-{fmtDA(s.total_sorties)}</strong>
+                  {translateStatic("Total Sorties :")}{" "}<strong>-{fmtDA(s.total_sorties)}</strong>
                 </div>
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: 6, fontSize: 15 }}>
-                  Solde Théorique Attendu :{' '}
+                  {translateStatic("Solde Théorique Attendu :")}{' '}
                   <strong style={{ color: 'var(--accent)' }}>{fmtDA(theorique)}</strong>
                 </div>
               </div>
@@ -2053,7 +1997,7 @@ export function CaissesPage({
                 style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
               >
                 <div className="form-field">
-                  <label>Montant réel compté en caisse (DA) *</label>
+                  <label>{translateStatic("Montant réel compté en caisse (DA) *")}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -2074,7 +2018,7 @@ export function CaissesPage({
                   }`}
                   style={{ marginBottom: 0, fontSize: 13 }}
                 >
-                  Écart calculé :{' '}
+                  {translateStatic("Écart calculé :")}{' '}
                   <strong>
                     {ecart > 0 ? '+' : ''}
                     {fmtDA(ecart)}
@@ -2091,15 +2035,14 @@ export function CaissesPage({
                     checked={ajusterSolde}
                     onChange={(e) => setAjusterSolde(e.target.checked)}
                   />
-                  Régulariser le solde de la caisse sur le montant compté
-                </label>
+                  {translateStatic("Régulariser le solde de la caisse sur le montant compté")}</label>
                 <div className="form-field">
-                  <label>Notes de clôture</label>
+                  <label>{translateStatic("Notes de clôture")}</label>
                   <input
                     className="input"
                     value={notesFerm}
                     onChange={(e) => setNotesFerm(e.target.value)}
-                    placeholder="Billets contrôlés, fin de service..."
+                    placeholder={translateStatic("Billets contrôlés, fin de service...")}
                   />
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
@@ -2108,11 +2051,9 @@ export function CaissesPage({
                     className="btn btn-muted"
                     onClick={() => setCloturerTarget(null)}
                   >
-                    Annuler
-                  </button>
+                    {translateStatic("Annuler")}</button>
                   <button type="submit" className="btn btn-orange">
-                    🔒 Clôturer définitivement
-                  </button>
+                    {translateStatic("🔒 Clôturer définitivement")}</button>
                 </div>
               </form>
             </div>
@@ -2125,10 +2066,10 @@ export function CaissesPage({
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 460 }}>
             <h3 style={{ marginTop: 0 }}>
-              ➕➖ Opération de Caisse — {opTarget.nom}
+              {translateStatic("➕➖ Opération de Caisse —")}{" "}{opTarget.nom}
             </h3>
             <p style={{ fontSize: 12, color: 'var(--muted)' }}>
-              Solde disponible : <strong>{fmtDA(opTarget.solde_actuel)}</strong>
+              {translateStatic("Solde disponible :")}{" "}<strong>{fmtDA(opTarget.solde_actuel)}</strong>
             </p>
             <form
               onSubmit={submitOperation}
@@ -2136,7 +2077,7 @@ export function CaissesPage({
             >
               <div className="form-grid">
                 <div className="form-field">
-                  <label>Type d&apos;opération</label>
+                  <label>{translateStatic("Type d'opération")}</label>
                   <select
                     className="select"
                     value={opForm.sens}
@@ -2144,12 +2085,12 @@ export function CaissesPage({
                       setOpForm({ ...opForm, sens: e.target.value as 'ENTREE' | 'SORTIE' })
                     }
                   >
-                    <option value="ENTREE">▲ Entrée / Apport de fonds</option>
-                    <option value="SORTIE">▼ Sortie / Dépense / Retrait</option>
+                    <option value="ENTREE">{translateStatic("▲ Entrée / Apport de fonds")}</option>
+                    <option value="SORTIE">{translateStatic("▼ Sortie / Dépense / Retrait")}</option>
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>Montant (DA) *</label>
+                  <label>{translateStatic("Montant (DA) *")}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -2161,30 +2102,30 @@ export function CaissesPage({
                   />
                 </div>
                 <div className="form-field">
-                  <label>Mode</label>
+                  <label>{translateStatic("Mode")}</label>
                   <select
                     className="select"
                     value={opForm.mode}
                     onChange={(e) => setOpForm({ ...opForm, mode: e.target.value })}
                   >
-                    <option value="Espèces">Espèces</option>
-                    <option value="Chèque">Chèque</option>
-                    <option value="Virement">Virement</option>
-                    <option value="Carte">Carte / TPE</option>
+                    <option value="Espèces">{translateStatic("Espèces")}</option>
+                    <option value="Chèque">{translateStatic("Chèque")}</option>
+                    <option value="Virement">{translateStatic("Virement")}</option>
+                    <option value="Carte">{translateStatic("Carte / TPE")}</option>
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>Tiers / Bénéficiaire</label>
+                  <label>{translateStatic("Tiers / Bénéficiaire")}</label>
                   <input
                     className="input"
                     value={opForm.tiers_nom}
                     onChange={(e) => setOpForm({ ...opForm, tiers_nom: e.target.value })}
-                    placeholder="Optionnel"
+                    placeholder={translateStatic("Optionnel")}
                   />
                 </div>
               </div>
               <div className="form-field">
-                <label>Motif *</label>
+                <label>{translateStatic("Motif *")}</label>
                 <input
                   className="input"
                   value={opForm.motif}
@@ -2199,14 +2140,12 @@ export function CaissesPage({
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="btn btn-muted" onClick={() => setOpTarget(null)}>
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button
                   type="submit"
                   className={`btn ${opForm.sens === 'ENTREE' ? 'btn-green' : 'btn-orange'}`}
                 >
-                  Valider l&apos;opération
-                </button>
+                  {translateStatic("Valider l'opération")}</button>
               </div>
             </form>
           </div>
@@ -2217,10 +2156,10 @@ export function CaissesPage({
       {showTransfertModal && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 500 }}>
-            <h3 style={{ marginTop: 0 }}>🔁 Transfert Inter-Caisses (Virement de fonds)</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("🔁 Transfert Inter-Caisses (Virement de fonds)")}</h3>
             <form onSubmit={submitTransfertCaisse} className="form-grid">
               <div className="form-field">
-                <label>Caisse Source *</label>
+                <label>{translateStatic("Caisse Source *")}</label>
                 <select
                   className="select"
                   value={trForm.caisse_source_id}
@@ -2230,13 +2169,13 @@ export function CaissesPage({
                 >
                   {activeCaisses.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.nom} — Solde : {fmtDA(c.solde_actuel)}
+                      {c.nom} {" "}{translateStatic("— Solde :")}{" "}{fmtDA(c.solde_actuel)}
                     </option>
                   ))}
                 </select>
               </div>
               <div className="form-field">
-                <label>Caisse Destinataire *</label>
+                <label>{translateStatic("Caisse Destinataire *")}</label>
                 <select
                   className="select"
                   value={trForm.caisse_dest_id}
@@ -2248,13 +2187,13 @@ export function CaissesPage({
                     .filter((c) => c.id !== trForm.caisse_source_id)
                     .map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.nom} — Solde : {fmtDA(c.solde_actuel)}
+                        {c.nom} {" "}{translateStatic("— Solde :")}{" "}{fmtDA(c.solde_actuel)}
                       </option>
                     ))}
                 </select>
               </div>
               <div className="form-field">
-                <label>Date</label>
+                <label>{translateStatic("Date")}</label>
                 <input
                   type="date"
                   className="input"
@@ -2264,7 +2203,7 @@ export function CaissesPage({
                 />
               </div>
               <div className="form-field">
-                <label>Montant (DA) *</label>
+                <label>{translateStatic("Montant (DA) *")}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -2276,34 +2215,34 @@ export function CaissesPage({
                 />
               </div>
               <div className="form-field">
-                <label>Mode</label>
+                <label>{translateStatic("Mode")}</label>
                 <select
                   className="select"
                   value={trForm.mode}
                   onChange={(e) => setTrForm({ ...trForm, mode: e.target.value })}
                 >
-                  <option value="Espèces">Espèces</option>
-                  <option value="Virement">Virement</option>
-                  <option value="Chèque">Chèque</option>
-                  <option value="Remise en banque">Remise en banque</option>
+                  <option value="Espèces">{translateStatic("Espèces")}</option>
+                  <option value="Virement">{translateStatic("Virement")}</option>
+                  <option value="Chèque">{translateStatic("Chèque")}</option>
+                  <option value="Remise en banque">{translateStatic("Remise en banque")}</option>
                 </select>
               </div>
               <div className="form-field">
-                <label>Référence</label>
+                <label>{translateStatic("Référence")}</label>
                 <input
                   className="input"
                   value={trForm.reference}
                   onChange={(e) => setTrForm({ ...trForm, reference: e.target.value })}
-                  placeholder="Bordereau..."
+                  placeholder={translateStatic("Bordereau...")}
                 />
               </div>
               <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-                <label>Observations</label>
+                <label>{translateStatic("Observations")}</label>
                 <input
                   className="input"
                   value={trForm.observations}
                   onChange={(e) => setTrForm({ ...trForm, observations: e.target.value })}
-                  placeholder="Versement recette comptoir vers coffre..."
+                  placeholder={translateStatic("Versement recette comptoir vers coffre...")}
                 />
               </div>
               <div
@@ -2319,11 +2258,9 @@ export function CaissesPage({
                   className="btn btn-muted"
                   onClick={() => setShowTransfertModal(false)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  ✅ Transférer les fonds
-                </button>
+                  {translateStatic("✅ Transférer les fonds")}</button>
               </div>
             </form>
           </div>

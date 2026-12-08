@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useState } from 'react';
 import { Monitor, Smartphone, WifiOff } from 'lucide-react';
 
@@ -137,26 +138,23 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({
             </h3>
             {isIOS ? (
               <p style={{ color: 'var(--muted)', lineHeight: 1.6 }}>
-                1. Touchez le bouton <strong>Partager</strong> dans Safari.
-                <br />
-                2. Touchez <strong>Sur l’écran d’accueil</strong>.
+                {translateStatic("1. Touchez le bouton")}{" "}<strong>{translateStatic("Partager")}</strong> {" "}{translateStatic("dans Safari.")}<br />
+                {translateStatic("2. Touchez")}{" "}<strong>{translateStatic("Sur l’écran d’accueil")}</strong>.
               </p>
             ) : (
               <div style={{ color: 'var(--text)', lineHeight: 1.6, fontSize: 12 }}>
                 <p style={{ marginTop: 0 }}>
-                  <strong>Via Chrome / Edge :</strong>
+                  <strong>{translateStatic("Via Chrome / Edge :")}</strong>
                 </p>
                 <p>
-                  1. Ouvrez directement <strong>{typeof window !== 'undefined' ? window.location.origin : ''}{isBureauPath ? '/bureau' : '/client'}</strong> dans un onglet Chrome ou Edge.
-                  <br />
-                  2. Cliquez sur l’icône d’installation dans la barre d’adresse (ou menu <strong>⋮</strong> →{' '}
-                  <strong>Applications / Caster, enregistrer et partager</strong> →{' '}
-                  <strong>Installer {appLabel}</strong>).
+                  {translateStatic("1. Ouvrez directement")}{" "}<strong>{typeof window !== 'undefined' ? window.location.origin : ''}{isBureauPath ? '/bureau' : '/client'}</strong> {" "}{translateStatic("dans un onglet Chrome ou Edge.")}<br />
+                  {translateStatic("2. Cliquez sur l’icône d’installation dans la barre d’adresse (ou menu")}{" "}<strong>⋮</strong> →{' '}
+                  <strong>{translateStatic("Applications / Caster, enregistrer et partager")}</strong> →{' '}
+                  <strong>{translateStatic("Installer")}{" "}{appLabel}</strong>).
                 </p>
                 <p style={{ color: 'var(--muted)', marginBottom: 0 }}>
-                  Une icône <strong>{appLabel}</strong> apparaîtra sur votre Bureau et ouvrira directement{' '}
-                  <code>{isBureauPath ? '/bureau' : '/client'}</code> sans barre d’adresse.
-                </p>
+                  {translateStatic("Une icône")}{" "}<strong>{appLabel}</strong> {" "}{translateStatic("apparaîtra sur votre Bureau et ouvrira directement")}{' '}
+                  <code>{isBureauPath ? '/bureau' : '/client'}</code> {" "}{translateStatic("sans barre d’adresse.")}</p>
               </div>
             )}
             <div style={{ marginTop: 16, textAlign: 'right' }}>
@@ -165,8 +163,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({
                 className="btn btn-primary"
                 onClick={() => setShowGuide(false)}
               >
-                Fermer
-              </button>
+                {translateStatic("Fermer")}</button>
             </div>
           </div>
         </div>
@@ -220,7 +217,7 @@ export const OfflineIndicator: React.FC = () => {
       }}
     >
       <WifiOff size={14} />
-      <span>Hors ligne — reconnexion au serveur en attente</span>
+      <span>{translateStatic("Hors ligne — reconnexion au serveur en attente")}</span>
     </div>
   );
 };

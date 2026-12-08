@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CalendarClock,
@@ -451,19 +452,15 @@ export function EcheancierRelancesPanel({
         <div className="page-header">
           <div>
             <h2 className="page-title">
-              <CalendarClock size={20} strokeWidth={1.9} /> Échéancier &amp; Relances Clients
-            </h2>
+              <CalendarClock size={20} strokeWidth={1.9} /> {" "}{translateStatic("Échéancier & Relances Clients")}</h2>
             <p className="page-subtitle">
-              Suivi des factures et bons de vente non soldés, retards et relances WhatsApp / Email
-            </p>
+              {translateStatic("Suivi des factures et bons de vente non soldés, retards et relances WhatsApp / Email")}</p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn btn-muted" onClick={exportCsv}>
-              <FileSpreadsheet size={15} strokeWidth={1.8} /> Export CSV
-            </button>
+              <FileSpreadsheet size={15} strokeWidth={1.8} /> {" "}{translateStatic("Export CSV")}</button>
             <button className="btn btn-muted" onClick={load}>
-              <RefreshCw size={15} strokeWidth={1.8} /> Actualiser
-            </button>
+              <RefreshCw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Actualiser")}</button>
           </div>
         </div>
       )}
@@ -474,43 +471,39 @@ export function EcheancierRelancesPanel({
       {/* KPIs Échéancier */}
       <div className="kpi-grid" style={{ marginBottom: 14 }}>
         <div className="card">
-          <div className="kpi-label">Total Créances Ouvertes</div>
+          <div className="kpi-label">{translateStatic("Total Créances Ouvertes")}</div>
           <div className="kpi-value" style={{ color: 'var(--accent)' }}>
             {fmtDA(kpis.total_creances)}
           </div>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-            {filteredItems.length} document(s) non soldé(s)
-          </div>
+            {filteredItems.length} {" "}{translateStatic("document(s) non soldé(s)")}</div>
         </div>
 
         <div className="card">
-          <div className="kpi-label">Montant en Retard</div>
+          <div className="kpi-label">{translateStatic("Montant en Retard")}</div>
           <div className="kpi-value" style={{ color: 'var(--red)' }}>
             {fmtDA(kpis.montant_en_retard)}
           </div>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-            {kpis.nb_en_retard} document(s) échu(s)
-          </div>
+            {kpis.nb_en_retard} {" "}{translateStatic("document(s) échu(s)")}</div>
         </div>
 
         <div className="card">
-          <div className="kpi-label">Clients en Retard</div>
+          <div className="kpi-label">{translateStatic("Clients en Retard")}</div>
           <div className="kpi-value" style={{ color: 'var(--orange)' }}>
             {kpis.nb_clients_en_retard}
           </div>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-            Compte(s) à relancer
-          </div>
+            {translateStatic("Compte(s) à relancer")}</div>
         </div>
 
         <div className="card">
-          <div className="kpi-label">Échéance Proche (≤ 7 j)</div>
+          <div className="kpi-label">{translateStatic("Échéance Proche (≤ 7 j)")}</div>
           <div className="kpi-value" style={{ color: 'var(--orange)' }}>
             {fmtDA(kpis.montant_proche_7j)}
           </div>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-            {kpis.nb_proche_7j} document(s) sous 7 jours
-          </div>
+            {kpis.nb_proche_7j} {" "}{translateStatic("document(s) sous 7 jours")}</div>
         </div>
       </div>
 
@@ -519,7 +512,7 @@ export function EcheancierRelancesPanel({
         <input
           className="input"
           style={{ width: 220 }}
-          placeholder="Rechercher N° facture, bon, client..."
+          placeholder={translateStatic("Rechercher N° facture, bon, client...")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -529,7 +522,7 @@ export function EcheancierRelancesPanel({
           value={clientFilter}
           onChange={(e) => setClientFilter(Number(e.target.value))}
         >
-          <option value={0}>Tous les clients</option>
+          <option value={0}>{translateStatic("Tous les clients")}</option>
           {(data?.referentiels.clients || []).map((c) => (
             <option key={c.id} value={c.id}>
               {c.nom} ({c.code})
@@ -542,7 +535,7 @@ export function EcheancierRelancesPanel({
           value={vendeurFilter}
           onChange={(e) => setVendeurFilter(Number(e.target.value))}
         >
-          <option value={0}>Tous les vendeurs</option>
+          <option value={0}>{translateStatic("Tous les vendeurs")}</option>
           {(data?.referentiels.vendeurs || []).map((v) => (
             <option key={v.id} value={v.id}>
               {v.nom}
@@ -555,46 +548,44 @@ export function EcheancierRelancesPanel({
           value={niveauFilter}
           onChange={(e) => setNiveauFilter(e.target.value)}
         >
-          <option value="tous">Tous les niveaux ({data?.items.length || 0})</option>
+          <option value="tous">{translateStatic("Tous les niveaux (")}{data?.items.length || 0})</option>
           <option value="en_retard">
-            🔴 En retard ({data?.kpis_globaux.nb_en_retard || 0})
+            {translateStatic("🔴 En retard (")}{data?.kpis_globaux.nb_en_retard || 0})
           </option>
           <option value="proche">
-            🟠 Échéance proche ≤ 7 j ({data?.kpis_globaux.nb_proche_7j || 0})
+            {translateStatic("🟠 Échéance proche ≤ 7 j (")}{data?.kpis_globaux.nb_proche_7j || 0})
           </option>
           <option value="a_venir">
-            🟢 À venir ({data?.kpis_globaux.nb_a_venir || 0})
+            {translateStatic("🟢 À venir (")}{data?.kpis_globaux.nb_a_venir || 0})
           </option>
         </select>
 
         {!standaloneTitle && (
           <div style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
             <button className="btn btn-muted" onClick={exportCsv}>
-              <FileSpreadsheet size={15} strokeWidth={1.8} /> Export CSV
-            </button>
+              <FileSpreadsheet size={15} strokeWidth={1.8} /> {" "}{translateStatic("Export CSV")}</button>
             <button className="btn btn-muted" onClick={load}>
-              <RefreshCw size={15} strokeWidth={1.8} /> Actualiser
-            </button>
+              <RefreshCw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Actualiser")}</button>
           </div>
         )}
       </div>
 
-      {loading && <div className="page-subtitle">Chargement de l'échéancier...</div>}
+      {loading && <div className="page-subtitle">{translateStatic("Chargement de l'échéancier...")}</div>}
 
       <div className="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Document</th>
-              <th>Client</th>
-              <th>Vendeur</th>
-              <th>Émission</th>
-              <th>Échéance</th>
-              <th>Niveau / Retard</th>
-              <th>Total TTC</th>
-              <th>Reste à payer</th>
-              <th>Relances</th>
-              <th>Actions</th>
+              <th>{translateStatic("Document")}</th>
+              <th>{translateStatic("Client")}</th>
+              <th>{translateStatic("Vendeur")}</th>
+              <th>{translateStatic("Émission")}</th>
+              <th>{translateStatic("Échéance")}</th>
+              <th>{translateStatic("Niveau / Retard")}</th>
+              <th>{translateStatic("Total TTC")}</th>
+              <th>{translateStatic("Reste à payer")}</th>
+              <th>{translateStatic("Relances")}</th>
+              <th>{translateStatic("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -616,7 +607,7 @@ export function EcheancierRelancesPanel({
                     </div>
                     {item.doc_type === 'facture' && item.bon_numero && (
                       <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                        Sur {item.bon_numero}
+                        {translateStatic("Sur")}{" "}{item.bon_numero}
                       </div>
                     )}
                   </td>
@@ -637,7 +628,7 @@ export function EcheancierRelancesPanel({
                           type="button"
                           className="btn btn-muted"
                           style={{ padding: '2px 6px', fontSize: 11 }}
-                          title="Modifier la date d'échéance"
+                          title={translateStatic("Modifier la date d'échéance")}
                           onClick={() => {
                             setEditEchItem(item);
                             setEditEchDate(item.date_echeance);
@@ -649,15 +640,13 @@ export function EcheancierRelancesPanel({
                     </div>
                     {item.echeance_source === 'defaut_30j' && (
                       <div style={{ fontSize: 10, color: 'var(--muted)' }}>
-                        Défaut +30j
-                      </div>
+                        {translateStatic("Défaut +30j")}</div>
                     )}
                   </td>
                   <td>
                     {isOverdue ? (
                       <span className="badge badge-red">
-                        En retard ({item.jours_retard} j)
-                      </span>
+                        {translateStatic("En retard (")}{item.jours_retard} {" "}{translateStatic("j)")}</span>
                     ) : isSoon ? (
                       <span className="badge badge-orange">
                         {item.jours_restants === 0
@@ -666,15 +655,14 @@ export function EcheancierRelancesPanel({
                       </span>
                     ) : (
                       <span className="badge badge-green">
-                        À venir ({item.jours_restants} j)
-                      </span>
+                        {translateStatic("À venir (")}{item.jours_restants} {" "}{translateStatic("j)")}</span>
                     )}
                   </td>
                   <td>
                     <div>{fmtDA(item.total_ttc)}</div>
                     {item.montant_verse > 0 && (
                       <div style={{ fontSize: 11, color: 'var(--green)' }}>
-                        Versé : {fmtDA(item.montant_verse)}
+                        {translateStatic("Versé :")}{" "}{fmtDA(item.montant_verse)}
                       </div>
                     )}
                   </td>
@@ -690,8 +678,7 @@ export function EcheancierRelancesPanel({
                     {item.nb_relances > 0 ? (
                       <div>
                         <span className="badge badge-blue">
-                          {item.nb_relances} relance(s)
-                        </span>
+                          {item.nb_relances} {" "}{translateStatic("relance(s)")}</span>
                         {item.derniere_relance && (
                           <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>
                             {item.derniere_relance.date_action.slice(0, 10)}
@@ -699,7 +686,7 @@ export function EcheancierRelancesPanel({
                         )}
                       </div>
                     ) : (
-                      <span style={{ fontSize: 11, color: 'var(--muted)' }}>Aucune</span>
+                      <span style={{ fontSize: 11, color: 'var(--muted)' }}>{translateStatic("Aucune")}</span>
                     )}
                   </td>
                   <td>
@@ -710,8 +697,7 @@ export function EcheancierRelancesPanel({
                         style={{ padding: '5px 9px', fontSize: 11 }}
                         onClick={() => openRelanceModal(item, 'whatsapp')}
                       >
-                        📩 Préparer relance
-                      </button>
+                        {translateStatic("📩 Préparer relance")}</button>
                     ) : (
                       <button
                         type="button"
@@ -719,8 +705,7 @@ export function EcheancierRelancesPanel({
                         style={{ padding: '4px 8px', fontSize: 11 }}
                         onClick={() => openRelanceModal(item, 'whatsapp')}
                       >
-                        💬 Relance
-                      </button>
+                        {translateStatic("💬 Relance")}</button>
                     )}
                   </td>
                 </tr>
@@ -729,8 +714,7 @@ export function EcheancierRelancesPanel({
             {filteredItems.length === 0 && (
               <tr>
                 <td colSpan={10} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                  Aucune créance non soldée correspondant aux filtres sélectionnés.
-                </td>
+                  {translateStatic("Aucune créance non soldée correspondant aux filtres sélectionnés.")}</td>
               </tr>
             )}
           </tbody>
@@ -742,7 +726,7 @@ export function EcheancierRelancesPanel({
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 620 }}>
             <h3 style={{ marginTop: 0 }}>
-              📩 Préparer relance — {relanceTarget.numero}
+              {translateStatic("📩 Préparer relance —")}{" "}{relanceTarget.numero}
             </h3>
             <div
               className={`alert-box ${
@@ -752,10 +736,10 @@ export function EcheancierRelancesPanel({
             >
               <div>
                 <strong>{relanceTarget.client_nom}</strong> ({relanceTarget.client_code}) —{' '}
-                Reste à payer : <strong>{fmtDA(relanceTarget.reste_payer)}</strong>
+                {translateStatic("Reste à payer :")}{" "}<strong>{fmtDA(relanceTarget.reste_payer)}</strong>
               </div>
               <div style={{ fontSize: 12, marginTop: 2 }}>
-                Échéance : <strong>{relanceTarget.date_echeance}</strong>
+                {translateStatic("Échéance :")}{" "}<strong>{relanceTarget.date_echeance}</strong>
                 {relanceTarget.jours_retard > 0
                   ? ` · Retard de ${relanceTarget.jours_retard} jour(s)`
                   : ` · Échéance dans ${relanceTarget.jours_restants} jour(s)`}
@@ -768,15 +752,13 @@ export function EcheancierRelancesPanel({
                 className={`tab-btn ${relanceCanal === 'whatsapp' ? 'active' : ''}`}
                 onClick={() => switchCanal('whatsapp')}
               >
-                💬 WhatsApp
-              </button>
+                {translateStatic("💬 WhatsApp")}</button>
               <button
                 type="button"
                 className={`tab-btn ${relanceCanal === 'email' ? 'active' : ''}`}
                 onClick={() => switchCanal('email')}
               >
-                ✉️ Email
-              </button>
+                {translateStatic("✉️ Email")}</button>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -800,7 +782,7 @@ export function EcheancierRelancesPanel({
 
               {relanceCanal === 'email' && (
                 <div className="form-field">
-                  <label>Objet de l&apos;email</label>
+                  <label>{translateStatic("Objet de l'email")}</label>
                   <input
                     className="input"
                     value={relanceObjet}
@@ -817,15 +799,14 @@ export function EcheancierRelancesPanel({
                     alignItems: 'center',
                   }}
                 >
-                  <label>Message prêt à copier / envoyer</label>
+                  <label>{translateStatic("Message prêt à copier / envoyer")}</label>
                   <button
                     type="button"
                     className="btn btn-muted"
                     style={{ padding: '2px 8px', fontSize: 11 }}
                     onClick={() => switchCanal(relanceCanal)}
                   >
-                    ↺ Régénérer modèle
-                  </button>
+                    {translateStatic("↺ Régénérer modèle")}</button>
                 </div>
                 <textarea
                   className="input"
@@ -857,8 +838,7 @@ export function EcheancierRelancesPanel({
                   className="btn btn-muted"
                   onClick={() => setRelanceTarget(null)}
                 >
-                  Fermer
-                </button>
+                  {translateStatic("Fermer")}</button>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {relanceCanal === 'whatsapp' && (
                     <button
@@ -867,8 +847,7 @@ export function EcheancierRelancesPanel({
                       disabled={relanceBusy || !relanceMsg.trim()}
                       onClick={handleCopyWaLink}
                     >
-                      <Link2 size={14} strokeWidth={1.8} /> Copier lien WhatsApp
-                    </button>
+                      <Link2 size={14} strokeWidth={1.8} /> {" "}{translateStatic("Copier lien WhatsApp")}</button>
                   )}
                   {!isReadOnly && (
                     <button
@@ -877,8 +856,7 @@ export function EcheancierRelancesPanel({
                       disabled={relanceBusy || !relanceMsg.trim()}
                       onClick={handleAuditOnly}
                     >
-                      <FileText size={14} strokeWidth={1.8} /> Journaliser seule
-                    </button>
+                      <FileText size={14} strokeWidth={1.8} /> {" "}{translateStatic("Journaliser seule")}</button>
                   )}
                   <button
                     type="button"
@@ -886,8 +864,7 @@ export function EcheancierRelancesPanel({
                     disabled={relanceBusy || !relanceMsg.trim()}
                     onClick={handleCopyAndAudit}
                   >
-                    <ClipboardCheck size={14} strokeWidth={1.8} /> Copier &amp; Enregistrer relance
-                  </button>
+                    <ClipboardCheck size={14} strokeWidth={1.8} /> {" "}{translateStatic("Copier & Enregistrer relance")}</button>
                 </div>
               </div>
             </div>
@@ -900,15 +877,15 @@ export function EcheancierRelancesPanel({
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 400 }}>
             <h3 className="icon-inline" style={{ marginTop: 0 }}>
-              <CalendarClock size={17} strokeWidth={1.9} /> Modifier l&apos;échéance — {editEchItem.numero}
+              <CalendarClock size={17} strokeWidth={1.9} /> {" "}{translateStatic("Modifier l'échéance —")}{" "}{editEchItem.numero}
             </h3>
             <p style={{ fontSize: 12, color: 'var(--muted)' }}>
-              Client : <strong>{editEchItem.client_nom}</strong> · Reste :{' '}
+              {translateStatic("Client :")}{" "}<strong>{editEchItem.client_nom}</strong> {" "}{translateStatic("· Reste :")}{' '}
               <strong>{fmtDA(editEchItem.reste_payer)}</strong>
             </p>
             <form onSubmit={saveEcheance} style={{ display: 'grid', gap: 10 }}>
               <div className="form-field">
-                <label>Date d&apos;échéance</label>
+                <label>{translateStatic("Date d'échéance")}</label>
                 <input
                   type="date"
                   className="input"
@@ -923,11 +900,9 @@ export function EcheancierRelancesPanel({
                   className="btn btn-muted"
                   onClick={() => setEditEchItem(null)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  Enregistrer
-                </button>
+                  {translateStatic("Enregistrer")}</button>
               </div>
             </form>
           </div>

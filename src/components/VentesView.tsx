@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useState } from 'react';
 import { ShoppingCart, Plus, ShieldAlert, CheckCircle2 } from 'lucide-react';
 import { StoreData, Vente, LigneVente } from '../types';
@@ -93,15 +94,15 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
     <div className="space-y-6 animate-in fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
         <div>
-          <h2 className="text-2xl font-black text-slate-900">Bons de Vente & Facturation</h2>
-          <p className="text-sm text-slate-500 mt-1">Validation des ventes avec contrôle rigoureux du plafond de crédit client.</p>
+          <h2 className="text-2xl font-black text-slate-900">{translateStatic("Bons de Vente & Facturation")}</h2>
+          <p className="text-sm text-slate-500 mt-1">{translateStatic("Validation des ventes avec contrôle rigoureux du plafond de crédit client.")}</p>
         </div>
         <button
           onClick={() => setShowModal(true)}
           className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-md shadow-indigo-600/20 transition-all"
         >
           <Plus className="w-4 h-4" />
-          <span>Saisir un Bon de Vente</span>
+          <span>{translateStatic("Saisir un Bon de Vente")}</span>
         </button>
       </div>
 
@@ -110,14 +111,14 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
-                <th className="p-4">N° Vente</th>
-                <th className="p-4">Date</th>
-                <th className="p-4">Client</th>
-                <th className="p-4">Vendeur</th>
-                <th className="p-4">Total TTC</th>
-                <th className="p-4">Versé</th>
-                <th className="p-4">Reste Crédit</th>
-                <th className="p-4">Paiement</th>
+                <th className="p-4">{translateStatic("N° Vente")}</th>
+                <th className="p-4">{translateStatic("Date")}</th>
+                <th className="p-4">{translateStatic("Client")}</th>
+                <th className="p-4">{translateStatic("Vendeur")}</th>
+                <th className="p-4">{translateStatic("Total TTC")}</th>
+                <th className="p-4">{translateStatic("Versé")}</th>
+                <th className="p-4">{translateStatic("Reste Crédit")}</th>
+                <th className="p-4">{translateStatic("Paiement")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -127,9 +128,9 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
                   <td className="p-4 text-slate-600">{new Date(v.date_vente).toLocaleDateString('fr-FR')}</td>
                   <td className="p-4 font-semibold text-slate-800">{v.client_nom}</td>
                   <td className="p-4 text-slate-600">{v.vendeur_nom}</td>
-                  <td className="p-4 font-black text-indigo-600">{v.total_ttc.toLocaleString()} DA</td>
-                  <td className="p-4 font-semibold text-emerald-600">{v.montant_verse.toLocaleString()} DA</td>
-                  <td className="p-4 font-bold text-amber-600">{v.reste_payer.toLocaleString()} DA</td>
+                  <td className="p-4 font-black text-indigo-600">{v.total_ttc.toLocaleString()} {" "}{translateStatic("DA")}</td>
+                  <td className="p-4 font-semibold text-emerald-600">{v.montant_verse.toLocaleString()} {" "}{translateStatic("DA")}</td>
+                  <td className="p-4 font-bold text-amber-600">{v.reste_payer.toLocaleString()} {" "}{translateStatic("DA")}</td>
                   <td className="p-4">
                     <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
                       {v.mode_paiement}
@@ -146,12 +147,12 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
       {showModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-black text-slate-900">Saisir un Bon de Vente</h3>
+            <h3 className="text-xl font-black text-slate-900">{translateStatic("Saisir un Bon de Vente")}</h3>
             {errorMessage && (
               <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 flex items-start gap-2">
                 <ShieldAlert className="w-5 h-5 text-red-600 shrink-0" />
                 <div>
-                  <p className="font-bold">Blocage Plafond de Crédit :</p>
+                  <p className="font-bold">{translateStatic("Blocage Plafond de Crédit :")}</p>
                   <p>{errorMessage}</p>
                 </div>
               </div>
@@ -159,19 +160,19 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Client</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Client")}</label>
                   <select
                     value={clientId}
                     onChange={e => setClientId(e.target.value)}
                     className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
                   >
                     {data.clients.map(c => (
-                      <option key={c.id} value={c.id}>{c.nom} (Solde: {c.solde} DA, Plafond: {c.plafond_credit})</option>
+                      <option key={c.id} value={c.id}>{c.nom} {" "}{translateStatic("(Solde:")}{" "}{c.solde} {" "}{translateStatic("DA, Plafond:")}{" "}{c.plafond_credit})</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Commercial / Vendeur</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Commercial / Vendeur")}</label>
                   <select
                     value={vendeurId}
                     onChange={e => setVendeurId(e.target.value)}
@@ -186,7 +187,7 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
 
               {/* Add items */}
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                <h4 className="font-bold text-xs uppercase text-slate-500">Ajouter des articles</h4>
+                <h4 className="font-bold text-xs uppercase text-slate-500">{translateStatic("Ajouter des articles")}</h4>
                 <div className="grid grid-cols-3 gap-3">
                   <div className="col-span-2">
                     <select
@@ -195,7 +196,7 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
                       className="w-full p-2 border border-slate-200 rounded-xl text-sm bg-white"
                     >
                       {data.produits.map(p => (
-                        <option key={p.id} value={p.id}>{p.nom} (Stock: {p.stock_actuel} | {p.prix_vente} DA)</option>
+                        <option key={p.id} value={p.id}>{p.nom} {" "}{translateStatic("(Stock:")}{" "}{p.stock_actuel} | {p.prix_vente} {" "}{translateStatic("DA)")}</option>
                       ))}
                     </select>
                   </div>
@@ -212,8 +213,7 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
                       onClick={ajouterLigne}
                       className="flex-1 bg-indigo-600 text-white rounded-xl font-bold text-sm px-3 hover:bg-indigo-700"
                     >
-                      Ajouter
-                    </button>
+                      {translateStatic("Ajouter")}</button>
                   </div>
                 </div>
               </div>
@@ -223,10 +223,10 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-100 font-bold text-slate-600">
                     <tr>
-                      <th className="p-3">Article</th>
-                      <th className="p-3">Qte</th>
-                      <th className="p-3">P.U DA</th>
-                      <th className="p-3">Total DA</th>
+                      <th className="p-3">{translateStatic("Article")}</th>
+                      <th className="p-3">{translateStatic("Qte")}</th>
+                      <th className="p-3">{translateStatic("P.U DA")}</th>
+                      <th className="p-3">{translateStatic("Total DA")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -244,7 +244,7 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Montant Versé (DA)</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Montant Versé (DA)")}</label>
                   <input
                     type="number"
                     value={montantVerse}
@@ -253,16 +253,16 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Mode de Paiement</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Mode de Paiement")}</label>
                   <select
                     value={modePaiement}
                     onChange={e => setModePaiement(e.target.value as any)}
                     className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
                   >
-                    <option value="Crédit">Crédit (Solde client)</option>
-                    <option value="Espèces">Espèces</option>
-                    <option value="Chèque">Chèque</option>
-                    <option value="Virement">Virement</option>
+                    <option value="Crédit">{translateStatic("Crédit (Solde client)")}</option>
+                    <option value="Espèces">{translateStatic("Espèces")}</option>
+                    <option value="Chèque">{translateStatic("Chèque")}</option>
+                    <option value="Virement">{translateStatic("Virement")}</option>
                   </select>
                 </div>
               </div>
@@ -277,15 +277,14 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
                     className="w-4 h-4 text-indigo-600 rounded"
                   />
                   <label htmlFor="forcer" className="text-xs font-bold text-red-700">
-                    Forcer la validation (Autorisation Administrateur outrepassant le plafond)
-                  </label>
+                    {translateStatic("Forcer la validation (Autorisation Administrateur outrepassant le plafond)")}</label>
                 </div>
               )}
 
               <div className="flex justify-between items-center pt-2 border-t">
                 <div>
-                  <span className="block text-xs text-slate-500">Total TTC: <strong className="text-slate-900">{totalTTC.toLocaleString()} DA</strong></span>
-                  <span className="block text-xs text-amber-600 font-bold">Reste à crédit: {restePayer.toLocaleString()} DA</span>
+                  <span className="block text-xs text-slate-500">{translateStatic("Total TTC:")}{" "}<strong className="text-slate-900">{totalTTC.toLocaleString()} {" "}{translateStatic("DA")}</strong></span>
+                  <span className="block text-xs text-amber-600 font-bold">{translateStatic("Reste à crédit:")}{" "}{restePayer.toLocaleString()} {" "}{translateStatic("DA")}</span>
                 </div>
                 <div className="space-x-2">
                   <button
@@ -293,14 +292,12 @@ export const VentesView: React.FC<VentesViewProps> = ({ data, onRefresh }) => {
                     onClick={() => setShowModal(false)}
                     className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
                   >
-                    Annuler
-                  </button>
+                    {translateStatic("Annuler")}</button>
                   <button
                     type="submit"
                     className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-md"
                   >
-                    Valider la Vente
-                  </button>
+                    {translateStatic("Valider la Vente")}</button>
                 </div>
               </div>
             </form>

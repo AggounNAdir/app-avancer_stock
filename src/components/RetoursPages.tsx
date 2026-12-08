@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useState } from 'react';
 import {
   Factory,
@@ -173,19 +174,15 @@ export function RetoursPage({ token }: { token: string }) {
             {retourType === 'vente' ? 'Retours Clients' : 'Retours Fournisseurs'}
           </h2>
           <p className="page-subtitle">
-            Gestion des avoirs, réintégrations stock et déductions sur solde tiers.
-          </p>
+            {translateStatic("Gestion des avoirs, réintégrations stock et déductions sur solde tiers.")}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-green" onClick={openCreate}>
-            + Nouveau Retour
-          </button>
+            {translateStatic("+ Nouveau Retour")}</button>
           <button className="btn btn-muted" onClick={() => window.print()}>
-            <Printer size={15} strokeWidth={1.8} /> Imprimer
-          </button>
+            <Printer size={15} strokeWidth={1.8} /> {" "}{translateStatic("Imprimer")}</button>
           <button className="btn btn-muted" onClick={load}>
-            <RefreshCw size={15} strokeWidth={1.8} /> Actualiser
-          </button>
+            <RefreshCw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Actualiser")}</button>
         </div>
       </div>
 
@@ -195,15 +192,13 @@ export function RetoursPage({ token }: { token: string }) {
           className={`tab-btn ${retourType === 'vente' ? 'active' : ''}`}
           onClick={() => setRetourType('vente')}
         >
-          <User size={15} strokeWidth={1.8} /> Retour Client
-        </button>
+          <User size={15} strokeWidth={1.8} /> {" "}{translateStatic("Retour Client")}</button>
         <button
           type="button"
           className={`tab-btn ${retourType === 'achat' ? 'active' : ''}`}
           onClick={() => setRetourType('achat')}
         >
-          <Factory size={15} strokeWidth={1.8} /> Retour Fournisseur
-        </button>
+          <Factory size={15} strokeWidth={1.8} /> {" "}{translateStatic("Retour Fournisseur")}</button>
       </div>
 
       {error && <div className="alert-box alert-error">{error}</div>}
@@ -213,23 +208,23 @@ export function RetoursPage({ token }: { token: string }) {
         <input
           className="input"
           style={{ minWidth: 260 }}
-          placeholder="Rechercher numéro, tiers, motif..."
+          placeholder={translateStatic("Rechercher numéro, tiers, motif...")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        {loading && <span style={{ color: 'var(--muted)' }}>Chargement...</span>}
+        {loading && <span style={{ color: 'var(--muted)' }}>{translateStatic("Chargement...")}</span>}
       </div>
 
       <div className="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Numéro</th>
-              <th>Date</th>
+              <th>{translateStatic("Numéro")}</th>
+              <th>{translateStatic("Date")}</th>
               <th>{retourType === 'vente' ? 'Client' : 'Fournisseur'}</th>
-              <th>Motif</th>
-              <th>Total</th>
-              <th>Actions</th>
+              <th>{translateStatic("Motif")}</th>
+              <th>{translateStatic("Total")}</th>
+              <th>{translateStatic("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -244,7 +239,7 @@ export function RetoursPage({ token }: { token: string }) {
                   )}
                   {r.rembourse_caisse && (
                     <div style={{ fontSize: 10, color: 'var(--green)' }}>
-                      💵 Remb. {r.caisse_nom || 'Caisse'}
+                      {translateStatic("💵 Remb.")}{" "}{r.caisse_nom || 'Caisse'}
                     </div>
                   )}
                 </td>
@@ -255,7 +250,7 @@ export function RetoursPage({ token }: { token: string }) {
                   {fmtDA(r.total)}
                   {r.tva_total != null && Number(r.tva_total) > 0 && (
                     <div style={{ fontSize: 10, fontWeight: 400, color: 'var(--muted)' }}>
-                      HT {fmtDA(r.total_ht)} · TVA {fmtDA(r.tva_total)}
+                      {translateStatic("HT")}{" "}{fmtDA(r.total_ht)} {" "}{translateStatic("· TVA")}{" "}{fmtDA(r.tva_total)}
                     </div>
                   )}
                 </td>
@@ -265,15 +260,13 @@ export function RetoursPage({ token }: { token: string }) {
                     style={{ padding: '4px 8px' }}
                     onClick={() => setDetailItem(r)}
                   >
-                    👁 Détail
-                  </button>
+                    {translateStatic("👁 Détail")}</button>
                   <button
                     className="btn btn-muted"
                     style={{ padding: '4px 8px' }}
                     onClick={() => setEditItem({ ...r })}
                   >
-                    ✏ Modifier
-                  </button>
+                    {translateStatic("✏ Modifier")}</button>
                   {confirmDelId === r.id ? (
                     <>
                       <button
@@ -281,15 +274,13 @@ export function RetoursPage({ token }: { token: string }) {
                         style={{ padding: '4px 8px' }}
                         onClick={() => supprimerRetour(r.id)}
                       >
-                        Confirmer
-                      </button>
+                        {translateStatic("Confirmer")}</button>
                       <button
                         className="btn btn-muted"
                         style={{ padding: '4px 8px' }}
                         onClick={() => setConfirmDelId(null)}
                       >
-                        Non
-                      </button>
+                        {translateStatic("Non")}</button>
                     </>
                   ) : (
                     <button
@@ -297,8 +288,7 @@ export function RetoursPage({ token }: { token: string }) {
                       style={{ padding: '4px 8px' }}
                       onClick={() => setConfirmDelId(r.id)}
                     >
-                      🗑 Supprimer
-                    </button>
+                      {translateStatic("🗑 Supprimer")}</button>
                   )}
                 </td>
               </tr>
@@ -306,8 +296,7 @@ export function RetoursPage({ token }: { token: string }) {
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                  Aucun retour enregistré.
-                </td>
+                  {translateStatic("Aucun retour enregistré.")}</td>
               </tr>
             )}
           </tbody>
@@ -318,7 +307,7 @@ export function RetoursPage({ token }: { token: string }) {
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 680 }}>
             <h3 style={{ marginTop: 0 }}>
-              ↩️ Nouveau Retour {retourType === 'vente' ? 'Client' : 'Fournisseur'}
+              {translateStatic("↩️ Nouveau Retour")}{" "}{retourType === 'vente' ? 'Client' : 'Fournisseur'}
             </h3>
             <form
               onSubmit={submitCreate}
@@ -342,7 +331,7 @@ export function RetoursPage({ token }: { token: string }) {
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>Date du retour</label>
+                  <label>{translateStatic("Date du retour")}</label>
                   <input
                     type="date"
                     className="input"
@@ -353,7 +342,7 @@ export function RetoursPage({ token }: { token: string }) {
                   />
                 </div>
                 <div className="form-field">
-                  <label>Motif</label>
+                  <label>{translateStatic("Motif")}</label>
                   <input
                     className="input"
                     value={form.motif}
@@ -361,7 +350,7 @@ export function RetoursPage({ token }: { token: string }) {
                   />
                 </div>
                 <div className="form-field">
-                  <label>Observations</label>
+                  <label>{translateStatic("Observations")}</label>
                   <input
                     className="input"
                     value={form.observations}
@@ -372,7 +361,7 @@ export function RetoursPage({ token }: { token: string }) {
                 </div>
                 {depots.length > 0 && (
                   <div className="form-field">
-                    <label>Dépôt concerné</label>
+                    <label>{translateStatic("Dépôt concerné")}</label>
                     <select
                       className="select"
                       value={form.depot_id}
@@ -412,8 +401,7 @@ export function RetoursPage({ token }: { token: string }) {
                         setForm({ ...form, rembourser_caisse: e.target.checked })
                       }
                     />
-                    Rembourser immédiatement depuis une caisse
-                  </label>
+                    {translateStatic("Rembourser immédiatement depuis une caisse")}</label>
                   {form.rembourser_caisse && (
                     <select
                       className="select"
@@ -434,11 +422,11 @@ export function RetoursPage({ token }: { token: string }) {
               )}
 
               <div style={{ display: 'flex', gap: 8, fontSize: 11, color: 'var(--muted)', padding: '0 2px' }}>
-                <span style={{ flex: 2 }}>Produit</span>
-                <span style={{ width: 80 }}>Qté</span>
-                <span style={{ width: 95 }}>P.U. HT</span>
-                <span style={{ width: 55, textAlign: 'right' }}>TVA</span>
-                <span style={{ width: 95, textAlign: 'right' }}>Total TTC</span>
+                <span style={{ flex: 2 }}>{translateStatic("Produit")}</span>
+                <span style={{ width: 80 }}>{translateStatic("Qté")}</span>
+                <span style={{ width: 95 }}>{translateStatic("P.U. HT")}</span>
+                <span style={{ width: 55, textAlign: 'right' }}>{translateStatic("TVA")}</span>
+                <span style={{ width: 95, textAlign: 'right' }}>{translateStatic("Total TTC")}</span>
                 <span style={{ width: 30 }} />
               </div>
 
@@ -471,7 +459,7 @@ export function RetoursPage({ token }: { token: string }) {
                     >
                       {produits.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.designation} (Stock: {p.stock_actuel})
+                          {p.designation} {" "}{translateStatic("(Stock:")}{" "}{p.stock_actuel})
                         </option>
                       ))}
                     </select>
@@ -541,8 +529,7 @@ export function RetoursPage({ token }: { token: string }) {
                   ])
                 }
               >
-                + Ajouter Ligne
-              </button>
+                {translateStatic("+ Ajouter Ligne")}</button>
 
               {(() => {
                 let sumHt = 0;
@@ -566,8 +553,8 @@ export function RetoursPage({ token }: { token: string }) {
                       fontSize: 13,
                     }}
                   >
-                    <span>Total HT : <strong>{fmtDA(sumHt)}</strong> · TVA : <strong>{fmtDA(sumTva)}</strong></span>
-                    <span style={{ fontSize: 15 }}>Total Avoir TTC : <strong style={{ color: 'var(--green)' }}>{fmtDA(sumHt + sumTva)}</strong></span>
+                    <span>{translateStatic("Total HT :")}{" "}<strong>{fmtDA(sumHt)}</strong> {" "}{translateStatic("· TVA :")}{" "}<strong>{fmtDA(sumTva)}</strong></span>
+                    <span style={{ fontSize: 15 }}>{translateStatic("Total Avoir TTC :")}{" "}<strong style={{ color: 'var(--green)' }}>{fmtDA(sumHt + sumTva)}</strong></span>
                   </div>
                 );
               })()}
@@ -578,11 +565,9 @@ export function RetoursPage({ token }: { token: string }) {
                   className="btn btn-muted"
                   onClick={() => setShowCreate(false)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  Valider le Retour
-                </button>
+                  {translateStatic("Valider le Retour")}</button>
               </div>
             </form>
           </div>
@@ -592,13 +577,13 @@ export function RetoursPage({ token }: { token: string }) {
       {editItem && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 460 }}>
-            <h3 style={{ marginTop: 0 }}>✏ Modifier — {editItem.numero}</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("✏ Modifier —")}{" "}{editItem.numero}</h3>
             <form
               onSubmit={submitEdit}
               style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
             >
               <div className="form-field">
-                <label>Date</label>
+                <label>{translateStatic("Date")}</label>
                 <input
                   type="date"
                   className="input"
@@ -609,7 +594,7 @@ export function RetoursPage({ token }: { token: string }) {
                 />
               </div>
               <div className="form-field">
-                <label>Motif</label>
+                <label>{translateStatic("Motif")}</label>
                 <input
                   className="input"
                   value={editItem.motif || ''}
@@ -619,7 +604,7 @@ export function RetoursPage({ token }: { token: string }) {
                 />
               </div>
               <div className="form-field">
-                <label>Observations</label>
+                <label>{translateStatic("Observations")}</label>
                 <input
                   className="input"
                   value={editItem.observations || ''}
@@ -634,11 +619,9 @@ export function RetoursPage({ token }: { token: string }) {
                   className="btn btn-muted"
                   onClick={() => setEditItem(null)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  Enregistrer
-                </button>
+                  {translateStatic("Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -648,20 +631,19 @@ export function RetoursPage({ token }: { token: string }) {
       {detailItem && (
         <div className="modal-backdrop">
           <div className="modal-panel">
-            <h3 style={{ marginTop: 0 }}>👁 Détail Retour — {detailItem.numero}</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("👁 Détail Retour —")}{" "}{detailItem.numero}</h3>
             <p style={{ color: 'var(--muted)' }}>
-              Date : {detailItem.date_retour} | Tiers : {detailItem.tiers_nom} |
-              Motif : {detailItem.motif || '—'}
+              {translateStatic("Date :")}{" "}{detailItem.date_retour} {" "}{translateStatic("| Tiers :")}{" "}{detailItem.tiers_nom} {" "}{translateStatic("| Motif :")}{" "}{detailItem.motif || '—'}
             </p>
             <div className="table-wrap" style={{ marginBottom: 12 }}>
               <table>
                 <thead>
                   <tr>
-                    <th>Produit</th>
-                    <th>Qté</th>
-                    <th>P.U. HT</th>
-                    <th>TVA</th>
-                    <th>Total TTC</th>
+                    <th>{translateStatic("Produit")}</th>
+                    <th>{translateStatic("Qté")}</th>
+                    <th>{translateStatic("P.U. HT")}</th>
+                    <th>{translateStatic("TVA")}</th>
+                    <th>{translateStatic("Total TTC")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -679,17 +661,16 @@ export function RetoursPage({ token }: { token: string }) {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <div>
-                <strong>Total Avoir TTC : {fmtDA(detailItem.total)}</strong>
+                <strong>{translateStatic("Total Avoir TTC :")}{" "}{fmtDA(detailItem.total)}</strong>
                 {detailItem.total_ht != null && (
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                    HT : {fmtDA(detailItem.total_ht)} · TVA : {fmtDA(detailItem.tva_total ?? 0)}
+                    {translateStatic("HT :")}{" "}{fmtDA(detailItem.total_ht)} {" "}{translateStatic("· TVA :")}{" "}{fmtDA(detailItem.tva_total ?? 0)}
                     {detailItem.rembourse_caisse ? ` · Remboursé via ${detailItem.caisse_nom || 'Caisse'}` : ''}
                   </div>
                 )}
               </div>
               <button className="btn" onClick={() => setDetailItem(null)}>
-                Fermer
-              </button>
+                {translateStatic("Fermer")}</button>
             </div>
           </div>
         </div>
@@ -833,10 +814,9 @@ export function RetoursVendeursPage({ token }: { token: string }) {
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <RotateCcw size={20} strokeWidth={1.9} /> Retours Vendeurs (Camion → Dépôt)
-          </h2>
+            <RotateCcw size={20} strokeWidth={1.9} /> {" "}{translateStatic("Retours Vendeurs (Camion → Dépôt)")}</h2>
           <p className="page-subtitle">
-            Situation du dépôt (au prix d&apos;achat) :{' '}
+            {translateStatic("Situation du dépôt (au prix d'achat) :")}{' '}
             <strong>{fmtDA(data.valeur_depot_achat)}</strong>
           </p>
         </div>
@@ -856,11 +836,9 @@ export function RetoursVendeursPage({ token }: { token: string }) {
               setShowCreate(true);
             }}
           >
-            + Demande Retour Vendeur
-          </button>
+            {translateStatic("+ Demande Retour Vendeur")}</button>
           <button className="btn btn-muted" onClick={load}>
-            <RefreshCw size={15} strokeWidth={1.8} /> Actualiser
-          </button>
+            <RefreshCw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Actualiser")}</button>
         </div>
       </div>
 
@@ -873,10 +851,10 @@ export function RetoursVendeursPage({ token }: { token: string }) {
           value={statutFilter}
           onChange={(e) => setStatutFilter(e.target.value)}
         >
-          <option value="Tous">Statut : Tous</option>
-          <option value="En attente">En attente</option>
-          <option value="Confirmé">Confirmé</option>
-          <option value="Rejeté">Rejeté</option>
+          <option value="Tous">{translateStatic("Statut : Tous")}</option>
+          <option value="En attente">{translateStatic("En attente")}</option>
+          <option value="Confirmé">{translateStatic("Confirmé")}</option>
+          <option value="Rejeté">{translateStatic("Rejeté")}</option>
         </select>
       </div>
 
@@ -884,14 +862,14 @@ export function RetoursVendeursPage({ token }: { token: string }) {
         <table>
           <thead>
             <tr>
-              <th>Numéro</th>
-              <th>Date</th>
-              <th>Vendeur</th>
-              <th>Motif</th>
-              <th>Décision / Imputation</th>
-              <th>Valeur</th>
-              <th>Statut</th>
-              <th>Actions</th>
+              <th>{translateStatic("Numéro")}</th>
+              <th>{translateStatic("Date")}</th>
+              <th>{translateStatic("Vendeur")}</th>
+              <th>{translateStatic("Motif")}</th>
+              <th>{translateStatic("Décision / Imputation")}</th>
+              <th>{translateStatic("Valeur")}</th>
+              <th>{translateStatic("Statut")}</th>
+              <th>{translateStatic("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -932,8 +910,7 @@ export function RetoursVendeursPage({ token }: { token: string }) {
                       setDetailRv(r);
                     }}
                   >
-                    👁 Détail
-                  </button>
+                    {translateStatic("👁 Détail")}</button>
                   {r.statut === 'En attente' && (
                     <>
                       <button
@@ -947,15 +924,13 @@ export function RetoursVendeursPage({ token }: { token: string }) {
                           setDetailRv(r);
                         }}
                       >
-                        ✅ Traiter
-                      </button>
+                        {translateStatic("✅ Traiter")}</button>
                       <button
                         className="btn btn-red"
                         style={{ padding: '4px 8px' }}
                         onClick={() => rejeterRetour(r.id)}
                       >
-                        ❌ Rejeter
-                      </button>
+                        {translateStatic("❌ Rejeter")}</button>
                     </>
                   )}
                 </td>
@@ -964,8 +939,7 @@ export function RetoursVendeursPage({ token }: { token: string }) {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={8} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                  Aucune demande de retour vendeur.
-                </td>
+                  {translateStatic("Aucune demande de retour vendeur.")}</td>
               </tr>
             )}
           </tbody>
@@ -976,21 +950,21 @@ export function RetoursVendeursPage({ token }: { token: string }) {
         <div className="modal-backdrop">
           <div className="modal-panel">
             <h3 style={{ marginTop: 0 }}>
-              👁 Retour Vendeur — {detailRv.numero} ({detailRv.vendeur_nom})
+              {translateStatic("👁 Retour Vendeur —")}{" "}{detailRv.numero} ({detailRv.vendeur_nom})
             </h3>
             <p style={{ color: 'var(--muted)' }}>
-              Date : {detailRv.date_retour} | Motif :{' '}
-              {MOTIFS_RETOUR_VENDEUR[detailRv.motif] || detailRv.motif} | Obs :{' '}
+              {translateStatic("Date :")}{" "}{detailRv.date_retour} {" "}{translateStatic("| Motif :")}{' '}
+              {MOTIFS_RETOUR_VENDEUR[detailRv.motif] || detailRv.motif} {" "}{translateStatic("| Obs :")}{' '}
               {detailRv.observations || '—'}
             </p>
             <div className="table-wrap" style={{ marginBottom: 12 }}>
               <table>
                 <thead>
                   <tr>
-                    <th>Produit</th>
-                    <th>Colis</th>
-                    <th>Pièces</th>
-                    <th>P.U. Achat</th>
+                    <th>{translateStatic("Produit")}</th>
+                    <th>{translateStatic("Colis")}</th>
+                    <th>{translateStatic("Pièces")}</th>
+                    <th>{translateStatic("P.U. Achat")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1009,7 +983,7 @@ export function RetoursVendeursPage({ token }: { token: string }) {
             {detailRv.statut === 'En attente' && (
               <div className="form-grid" style={{ marginBottom: 12 }}>
                 <div className="form-field">
-                  <label>Décision de réception</label>
+                  <label>{translateStatic("Décision de réception")}</label>
                   <select
                     className="select"
                     value={confirmDecision}
@@ -1017,13 +991,13 @@ export function RetoursVendeursPage({ token }: { token: string }) {
                       setConfirmDecision(e.target.value as any)
                     }
                   >
-                    <option value="VENDABLE">Remis en stock vendable</option>
-                    <option value="CASSE">Casse (stock retours)</option>
-                    <option value="FOURNISSEUR">À retourner au fournisseur</option>
+                    <option value="VENDABLE">{translateStatic("Remis en stock vendable")}</option>
+                    <option value="CASSE">{translateStatic("Casse (stock retours)")}</option>
+                    <option value="FOURNISSEUR">{translateStatic("À retourner au fournisseur")}</option>
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>Imputation de la perte éventuelle</label>
+                  <label>{translateStatic("Imputation de la perte éventuelle")}</label>
                   <select
                     className="select"
                     value={confirmImputation}
@@ -1031,13 +1005,13 @@ export function RetoursVendeursPage({ token }: { token: string }) {
                       setConfirmImputation(e.target.value as any)
                     }
                   >
-                    <option value="ENTREPRISE">Perte de l&apos;entreprise</option>
-                    <option value="VENDEUR">Imputée au vendeur</option>
+                    <option value="ENTREPRISE">{translateStatic("Perte de l'entreprise")}</option>
+                    <option value="VENDEUR">{translateStatic("Imputée au vendeur")}</option>
                   </select>
                 </div>
                 {depots.length > 0 && confirmDecision === 'VENDABLE' && (
                   <div className="form-field">
-                    <label>Dépôt de réintégration</label>
+                    <label>{translateStatic("Dépôt de réintégration")}</label>
                     <select
                       className="select"
                       value={confirmDepotId}
@@ -1056,22 +1030,19 @@ export function RetoursVendeursPage({ token }: { token: string }) {
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button className="btn btn-muted" onClick={() => setDetailRv(null)}>
-                Fermer
-              </button>
+                {translateStatic("Fermer")}</button>
               {detailRv.statut === 'En attente' && (
                 <>
                   <button
                     className="btn btn-red"
                     onClick={() => rejeterRetour(detailRv.id)}
                   >
-                    ❌ Rejeter
-                  </button>
+                    {translateStatic("❌ Rejeter")}</button>
                   <button
                     className="btn btn-green"
                     onClick={() => confirmerRetour(detailRv.id)}
                   >
-                    ✅ Confirmer le retour
-                  </button>
+                    {translateStatic("✅ Confirmer le retour")}</button>
                 </>
               )}
             </div>
@@ -1082,13 +1053,13 @@ export function RetoursVendeursPage({ token }: { token: string }) {
       {showCreate && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 480 }}>
-            <h3 style={{ marginTop: 0 }}>+ Demande Retour Vendeur</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("+ Demande Retour Vendeur")}</h3>
             <form
               onSubmit={submitCreate}
               style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
             >
               <div className="form-field">
-                <label>Vendeur</label>
+                <label>{translateStatic("Vendeur")}</label>
                 <select
                   className="select"
                   value={newForm.vendeur_id}
@@ -1104,7 +1075,7 @@ export function RetoursVendeursPage({ token }: { token: string }) {
                 </select>
               </div>
               <div className="form-field">
-                <label>Produit</label>
+                <label>{translateStatic("Produit")}</label>
                 <select
                   className="select"
                   value={newForm.produit_id}
@@ -1121,7 +1092,7 @@ export function RetoursVendeursPage({ token }: { token: string }) {
               </div>
               {depots.length > 0 && (
                 <div className="form-field">
-                  <label>Dépôt de réception</label>
+                  <label>{translateStatic("Dépôt de réception")}</label>
                   <select
                     className="select"
                     value={newForm.depot_id}
@@ -1139,7 +1110,7 @@ export function RetoursVendeursPage({ token }: { token: string }) {
               )}
               <div className="form-grid">
                 <div className="form-field">
-                  <label>Qté (Colis)</label>
+                  <label>{translateStatic("Qté (Colis)")}</label>
                   <input
                     type="number"
                     className="input"
@@ -1150,7 +1121,7 @@ export function RetoursVendeursPage({ token }: { token: string }) {
                   />
                 </div>
                 <div className="form-field">
-                  <label>Motif</label>
+                  <label>{translateStatic("Motif")}</label>
                   <select
                     className="select"
                     value={newForm.motif}
@@ -1167,7 +1138,7 @@ export function RetoursVendeursPage({ token }: { token: string }) {
                 </div>
               </div>
               <div className="form-field">
-                <label>Observations</label>
+                <label>{translateStatic("Observations")}</label>
                 <input
                   className="input"
                   value={newForm.observations}
@@ -1182,11 +1153,9 @@ export function RetoursVendeursPage({ token }: { token: string }) {
                   className="btn btn-muted"
                   onClick={() => setShowCreate(false)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  Enregistrer
-                </button>
+                  {translateStatic("Enregistrer")}</button>
               </div>
             </form>
           </div>

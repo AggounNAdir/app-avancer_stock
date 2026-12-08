@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useState } from 'react';
 import { FileText, Plus, ArrowRight, Printer, CheckCircle, Search } from 'lucide-react';
 import { StoreData, Devis, LigneVente } from '../types';
@@ -108,15 +109,15 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
     <div className="space-y-6 animate-in fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
         <div>
-          <h2 className="text-2xl font-black text-slate-900">Devis & Factures Proforma</h2>
-          <p className="text-sm text-slate-500 mt-1">Création de devis clients avec conversion instantanée en 1 clic en Bon de Vente.</p>
+          <h2 className="text-2xl font-black text-slate-900">{translateStatic("Devis & Factures Proforma")}</h2>
+          <p className="text-sm text-slate-500 mt-1">{translateStatic("Création de devis clients avec conversion instantanée en 1 clic en Bon de Vente.")}</p>
         </div>
         <button
           onClick={() => setShowModal(true)}
           className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-md shadow-indigo-600/20 transition-all"
         >
           <Plus className="w-4 h-4" />
-          <span>Nouveau Devis</span>
+          <span>{translateStatic("Nouveau Devis")}</span>
         </button>
       </div>
 
@@ -141,13 +142,13 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
-                <th className="p-4">N° Devis</th>
-                <th className="p-4">Date</th>
-                <th className="p-4">Client</th>
-                <th className="p-4">Commercial</th>
-                <th className="p-4">Total TTC</th>
-                <th className="p-4">Statut</th>
-                <th className="p-4 text-right">Actions</th>
+                <th className="p-4">{translateStatic("N° Devis")}</th>
+                <th className="p-4">{translateStatic("Date")}</th>
+                <th className="p-4">{translateStatic("Client")}</th>
+                <th className="p-4">{translateStatic("Commercial")}</th>
+                <th className="p-4">{translateStatic("Total TTC")}</th>
+                <th className="p-4">{translateStatic("Statut")}</th>
+                <th className="p-4 text-right">{translateStatic("Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -157,7 +158,7 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
                   <td className="p-4 text-slate-600">{new Date(dev.date_devis).toLocaleDateString('fr-FR')}</td>
                   <td className="p-4 font-semibold text-slate-800">{dev.client_nom}</td>
                   <td className="p-4 text-slate-600">{dev.vendeur_nom}</td>
-                  <td className="p-4 font-black text-indigo-600">{dev.total_ttc.toLocaleString()} DA</td>
+                  <td className="p-4 font-black text-indigo-600">{dev.total_ttc.toLocaleString()} {" "}{translateStatic("DA")}</td>
                   <td className="p-4">
                     <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                       dev.statut === 'Converti' ? 'bg-emerald-50 text-emerald-700' :
@@ -170,7 +171,7 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
                     <button
                       onClick={() => setSelectedDevisForPrint(dev)}
                       className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all inline-flex items-center gap-1 text-xs font-bold"
-                      title="Imprimer Devis"
+                      title={translateStatic("Imprimer Devis")}
                     >
                       <Printer className="w-3.5 h-3.5" />
                     </button>
@@ -179,8 +180,7 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
                         onClick={() => handleConvertir(dev.id)}
                         className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs inline-flex items-center gap-1"
                       >
-                        <ArrowRight className="w-3.5 h-3.5" /> Convertir en Vente
-                      </button>
+                        <ArrowRight className="w-3.5 h-3.5" /> {" "}{translateStatic("Convertir en Vente")}</button>
                     )}
                   </td>
                 </tr>
@@ -194,11 +194,11 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
       {showModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-black text-slate-900">Établir un Devis / Proforma</h3>
+            <h3 className="text-xl font-black text-slate-900">{translateStatic("Établir un Devis / Proforma")}</h3>
             <form onSubmit={handleCreerDevis} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Client</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Client")}</label>
                   <select
                     value={clientId}
                     onChange={e => setClientId(e.target.value)}
@@ -210,7 +210,7 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Commercial / Vendeur</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Commercial / Vendeur")}</label>
                   <select
                     value={vendeurId}
                     onChange={e => setVendeurId(e.target.value)}
@@ -225,7 +225,7 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
 
               {/* Add item */}
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                <h4 className="font-bold text-xs uppercase text-slate-500">Ajouter des articles</h4>
+                <h4 className="font-bold text-xs uppercase text-slate-500">{translateStatic("Ajouter des articles")}</h4>
                 <div className="grid grid-cols-3 gap-3">
                   <div className="col-span-2">
                     <select
@@ -234,7 +234,7 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
                       className="w-full p-2 border border-slate-200 rounded-xl text-sm bg-white"
                     >
                       {data.produits.map(p => (
-                        <option key={p.id} value={p.id}>{p.nom} ({p.prix_vente} DA)</option>
+                        <option key={p.id} value={p.id}>{p.nom} ({p.prix_vente} {" "}{translateStatic("DA)")}</option>
                       ))}
                     </select>
                   </div>
@@ -251,8 +251,7 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
                       onClick={ajouterLigne}
                       className="flex-1 bg-indigo-600 text-white rounded-xl font-bold text-sm px-3 hover:bg-indigo-700"
                     >
-                      Ajouter
-                    </button>
+                      {translateStatic("Ajouter")}</button>
                   </div>
                 </div>
               </div>
@@ -262,10 +261,10 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-100 font-bold text-slate-600">
                     <tr>
-                      <th className="p-3">Article</th>
-                      <th className="p-3">Qte</th>
-                      <th className="p-3">P.U DA</th>
-                      <th className="p-3">Total DA</th>
+                      <th className="p-3">{translateStatic("Article")}</th>
+                      <th className="p-3">{translateStatic("Qte")}</th>
+                      <th className="p-3">{translateStatic("P.U DA")}</th>
+                      <th className="p-3">{translateStatic("Total DA")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -282,21 +281,19 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
               </div>
 
               <div className="flex justify-between items-center pt-2">
-                <span className="text-sm font-bold text-slate-700">Total TTC: {totalTTC.toLocaleString()} DA</span>
+                <span className="text-sm font-bold text-slate-700">{translateStatic("Total TTC:")}{" "}{totalTTC.toLocaleString()} {" "}{translateStatic("DA")}</span>
                 <div className="space-x-2">
                   <button
                     type="button"
                     onClick={() => setShowModal(false)}
                     className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
                   >
-                    Annuler
-                  </button>
+                    {translateStatic("Annuler")}</button>
                   <button
                     type="submit"
                     className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-md"
                   >
-                    Enregistrer Devis
-                  </button>
+                    {translateStatic("Enregistrer Devis")}</button>
                 </div>
               </div>
             </form>
@@ -312,27 +309,27 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
               <div>
                 <h3 className="font-black text-xl text-slate-900">{profile.entete_nom}</h3>
                 <p className="text-xs text-slate-500">{profile.slogan}</p>
-                <p className="text-xs text-slate-500">{profile.adresse} - Tél: {profile.telephone}</p>
+                <p className="text-xs text-slate-500">{profile.adresse} {" "}{translateStatic("- Tél:")}{" "}{profile.telephone}</p>
               </div>
               <div className="text-right">
-                <h4 className="font-black text-lg text-indigo-600">DEVIS PROFORMA</h4>
+                <h4 className="font-black text-lg text-indigo-600">{translateStatic("DEVIS PROFORMA")}</h4>
                 <span className="text-sm font-bold text-slate-800">{selectedDevisForPrint.numero}</span>
-                <p className="text-xs text-slate-500">Date: {new Date(selectedDevisForPrint.date_devis).toLocaleDateString('fr-FR')}</p>
+                <p className="text-xs text-slate-500">{translateStatic("Date:")}{" "}{new Date(selectedDevisForPrint.date_devis).toLocaleDateString('fr-FR')}</p>
               </div>
             </div>
 
             <div className="p-4 bg-slate-50 rounded-xl text-xs space-y-1">
-              <p><strong className="text-slate-700">Client:</strong> {selectedDevisForPrint.client_nom}</p>
-              <p><strong className="text-slate-700">Commercial:</strong> {selectedDevisForPrint.vendeur_nom}</p>
+              <p><strong className="text-slate-700">{translateStatic("Client:")}</strong> {selectedDevisForPrint.client_nom}</p>
+              <p><strong className="text-slate-700">{translateStatic("Commercial:")}</strong> {selectedDevisForPrint.vendeur_nom}</p>
             </div>
 
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b-2 border-slate-200 text-slate-600 font-bold">
-                  <th className="py-2">Désignation</th>
-                  <th className="py-2 text-center">Quantité</th>
-                  <th className="py-2 text-right">P.U DA</th>
-                  <th className="py-2 text-right">Total HT</th>
+                  <th className="py-2">{translateStatic("Désignation")}</th>
+                  <th className="py-2 text-center">{translateStatic("Quantité")}</th>
+                  <th className="py-2 text-right">{translateStatic("P.U DA")}</th>
+                  <th className="py-2 text-right">{translateStatic("Total HT")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -350,8 +347,8 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
             <div className="flex justify-end pt-2 border-t">
               <div className="w-48 space-y-1 text-xs">
                 <div className="flex justify-between font-black text-sm text-indigo-600">
-                  <span>Total TTC:</span>
-                  <span>{selectedDevisForPrint.total_ttc.toLocaleString()} DA</span>
+                  <span>{translateStatic("Total TTC:")}</span>
+                  <span>{selectedDevisForPrint.total_ttc.toLocaleString()} {" "}{translateStatic("DA")}</span>
                 </div>
               </div>
             </div>
@@ -365,14 +362,12 @@ export const DevisView: React.FC<DevisViewProps> = ({ data, onRefresh }) => {
                 onClick={() => setSelectedDevisForPrint(null)}
                 className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
               >
-                Fermer
-              </button>
+                {translateStatic("Fermer")}</button>
               <button
                 onClick={() => window.print()}
                 className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold text-sm inline-flex items-center gap-2"
               >
-                <Printer className="w-4 h-4" /> Imprimer PDF / Papier
-              </button>
+                <Printer className="w-4 h-4" /> {" "}{translateStatic("Imprimer PDF / Papier")}</button>
             </div>
           </div>
         </div>

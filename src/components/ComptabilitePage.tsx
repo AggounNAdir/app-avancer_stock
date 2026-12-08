@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
@@ -41,7 +42,7 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
   };
 
   if (loading && !data) {
-    return <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>Chargement de la comptabilité...</div>;
+    return <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>{translateStatic("Chargement de la comptabilité...")}</div>;
   }
 
   if (error || !data) {
@@ -65,20 +66,19 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
         <div>
           <h2 className="page-title">
             <Calculator size={21} />
-            <span>Comptabilité &amp; États Financiers (HT / TVA / COGS)</span>
+            <span>{translateStatic("Comptabilité & États Financiers (HT / TVA / COGS)")}</span>
           </h2>
           <p className="page-subtitle">
-            Journaux HT/TVA, coût des marchandises vendues (PMP), balance générale et compte de résultat normalisé.
-          </p>
+            {translateStatic("Journaux HT/TVA, coût des marchandises vendues (PMP), balance générale et compte de résultat normalisé.")}</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" className="btn btn-muted" onClick={() => window.print()}>
             <Printer size={14} />
-            <span>Imprimer</span>
+            <span>{translateStatic("Imprimer")}</span>
           </button>
           <button type="button" className="btn btn-muted" onClick={loadData}>
             <RefreshCw size={14} />
-            <span>Actualiser</span>
+            <span>{translateStatic("Actualiser")}</span>
           </button>
         </div>
       </div>
@@ -86,44 +86,44 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
       {/* KPI Synthèse HT & Trésorerie */}
       <div className="compta-kpi-grid">
         <div className="card">
-          <div className="kpi-label">CA Net (HT)</div>
+          <div className="kpi-label">{translateStatic("CA Net (HT)")}</div>
           <div className="kpi-value" style={{ color: 'var(--green)' }}>{fmtDA(etats.caNetHT)}</div>
           <div className="compta-kpi-meta">
-            Brut : {fmtDA(etats.caBrutHT)} − Retours : {fmtDA(etats.retoursVenteHT)}
+            {translateStatic("Brut :")}{" "}{fmtDA(etats.caBrutHT)} {" "}{translateStatic("− Retours :")}{" "}{fmtDA(etats.retoursVenteHT)}
           </div>
         </div>
         <div className="card">
-          <div className="kpi-label">Marge Brute (HT)</div>
+          <div className="kpi-label">{translateStatic("Marge Brute (HT)")}</div>
           <div className="kpi-value" style={{ color: etats.margeBrute >= 0 ? 'var(--accent)' : 'var(--red)' }}>
             {fmtDA(etats.margeBrute)}
           </div>
           <div className="compta-kpi-meta">
-            Taux : {etats.tauxMargeBrute.toFixed(1)}% · COGS : {fmtDA(etats.cogsHT)}
+            {translateStatic("Taux :")}{" "}{etats.tauxMargeBrute.toFixed(1)}{translateStatic("% · COGS :")}{" "}{fmtDA(etats.cogsHT)}
           </div>
         </div>
         <div className="card">
-          <div className="kpi-label">TVA Nette à Décaisser</div>
+          <div className="kpi-label">{translateStatic("TVA Nette à Décaisser")}</div>
           <div className="kpi-value" style={{ color: etats.tvaADecaisser >= 0 ? 'var(--orange)' : 'var(--green)' }}>
             {fmtDA(etats.tvaADecaisser)}
           </div>
           <div className="compta-kpi-meta">
-            Collectée : {fmtDA(etats.tvaCollecteeNette)} − Déductible : {fmtDA(etats.tvaDeductibleNette)}
+            {translateStatic("Collectée :")}{" "}{fmtDA(etats.tvaCollecteeNette)} {" "}{translateStatic("− Déductible :")}{" "}{fmtDA(etats.tvaDeductibleNette)}
           </div>
         </div>
         <div className="card">
-          <div className="kpi-label">Trésorerie Réelle</div>
+          <div className="kpi-label">{translateStatic("Trésorerie Réelle")}</div>
           <div className="kpi-value">{fmtDA(etats.tresorerieTotale)}</div>
           <div className="compta-kpi-meta">
-            Caisses : {fmtDA(etats.tresorerieEspeces)} · Banque : {fmtDA(etats.tresorerieBanque)}
+            {translateStatic("Caisses :")}{" "}{fmtDA(etats.tresorerieEspeces)} {" "}{translateStatic("· Banque :")}{" "}{fmtDA(etats.tresorerieBanque)}
           </div>
         </div>
         <div className="card">
-          <div className="kpi-label">Résultat Net (HT)</div>
+          <div className="kpi-label">{translateStatic("Résultat Net (HT)")}</div>
           <div className="kpi-value" style={{ color: etats.resultatNet >= 0 ? 'var(--green)' : 'var(--red)' }}>
             {fmtDA(etats.resultatNet)}
           </div>
           <div className="compta-kpi-meta">
-            Stock final PMP : {fmtDA(etats.valeurStockFinal)}
+            {translateStatic("Stock final PMP :")}{" "}{fmtDA(etats.valeurStockFinal)}
           </div>
         </div>
       </div>
@@ -135,7 +135,7 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
           onClick={() => setActiveTab('journaux')}
         >
           <BookOpen size={14} />
-          <span>Journaux ({bonsVenteActifs.length + bonsAchatActifs.length})</span>
+          <span>{translateStatic("Journaux (")}{bonsVenteActifs.length + bonsAchatActifs.length})</span>
         </button>
         <button
           type="button"
@@ -143,7 +143,7 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
           onClick={() => setActiveTab('balance')}
         >
           <Scale size={14} />
-          <span>Balance Générale</span>
+          <span>{translateStatic("Balance Générale")}</span>
         </button>
         <button
           type="button"
@@ -151,7 +151,7 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
           onClick={() => setActiveTab('resultat')}
         >
           <TrendingUp size={14} />
-          <span>Compte de Résultat</span>
+          <span>{translateStatic("Compte de Résultat")}</span>
         </button>
         <button
           type="button"
@@ -159,7 +159,7 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
           onClick={() => setActiveTab('plan')}
         >
           <FolderTree size={14} />
-          <span>Plan Comptable</span>
+          <span>{translateStatic("Plan Comptable")}</span>
         </button>
       </div>
 
@@ -167,18 +167,17 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
         <div className="compta-sections-stack">
           <div className="card">
             <h3 className="compta-card-title">
-              Journal des Ventes ({bonsVenteActifs.length} pièces actives)
-            </h3>
+              {translateStatic("Journal des Ventes (")}{bonsVenteActifs.length} {" "}{translateStatic("pièces actives)")}</h3>
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>N° Pièce</th>
-                    <th>Client</th>
-                    <th style={{ textAlign: 'right' }}>Total HT</th>
-                    <th style={{ textAlign: 'right' }}>TVA Collectée</th>
-                    <th style={{ textAlign: 'right' }}>Total TTC</th>
+                    <th>{translateStatic("Date")}</th>
+                    <th>{translateStatic("N° Pièce")}</th>
+                    <th>{translateStatic("Client")}</th>
+                    <th style={{ textAlign: 'right' }}>{translateStatic("Total HT")}</th>
+                    <th style={{ textAlign: 'right' }}>{translateStatic("TVA Collectée")}</th>
+                    <th style={{ textAlign: 'right' }}>{translateStatic("Total TTC")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -200,14 +199,13 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
                   {bonsVenteActifs.length === 0 && (
                     <tr>
                       <td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                        Aucune vente active.
-                      </td>
+                        {translateStatic("Aucune vente active.")}</td>
                     </tr>
                   )}
                 </tbody>
                 <tfoot>
                   <tr className="tfoot-summary">
-                    <td colSpan={3}>Total Brut Ventes</td>
+                    <td colSpan={3}>{translateStatic("Total Brut Ventes")}</td>
                     <td style={{ textAlign: 'right' }}>{fmtDA(etats.caBrutHT)}</td>
                     <td style={{ textAlign: 'right' }}>{fmtDA(etats.tvaCollecteeBrute)}</td>
                     <td style={{ textAlign: 'right' }}>{fmtDA(etats.ventesBrutTTC)}</td>
@@ -219,18 +217,17 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
 
           <div className="card">
             <h3 className="compta-card-title">
-              Journal des Achats ({bonsAchatActifs.length} pièces actives)
-            </h3>
+              {translateStatic("Journal des Achats (")}{bonsAchatActifs.length} {" "}{translateStatic("pièces actives)")}</h3>
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>N° Pièce</th>
-                    <th>Fournisseur</th>
-                    <th style={{ textAlign: 'right' }}>Total HT</th>
-                    <th style={{ textAlign: 'right' }}>TVA Déductible</th>
-                    <th style={{ textAlign: 'right' }}>Total TTC</th>
+                    <th>{translateStatic("Date")}</th>
+                    <th>{translateStatic("N° Pièce")}</th>
+                    <th>{translateStatic("Fournisseur")}</th>
+                    <th style={{ textAlign: 'right' }}>{translateStatic("Total HT")}</th>
+                    <th style={{ textAlign: 'right' }}>{translateStatic("TVA Déductible")}</th>
+                    <th style={{ textAlign: 'right' }}>{translateStatic("Total TTC")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -252,14 +249,13 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
                   {bonsAchatActifs.length === 0 && (
                     <tr>
                       <td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                        Aucun achat actif.
-                      </td>
+                        {translateStatic("Aucun achat actif.")}</td>
                     </tr>
                   )}
                 </tbody>
                 <tfoot>
                   <tr className="tfoot-summary">
-                    <td colSpan={3}>Total Brut Achats</td>
+                    <td colSpan={3}>{translateStatic("Total Brut Achats")}</td>
                     <td style={{ textAlign: 'right' }}>{fmtDA(etats.achatsBrutHT)}</td>
                     <td style={{ textAlign: 'right' }}>{fmtDA(etats.tvaDeductibleBrute)}</td>
                     <td style={{ textAlign: 'right' }}>{fmtDA(etats.achatsBrutTTC)}</td>
@@ -272,19 +268,18 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
           {(retoursVenteActifs.length > 0 || retoursAchatActifs.length > 0 || avoirsFactures.length > 0) && (
             <div className="card">
               <h3 className="compta-card-title">
-                Journal des Retours &amp; Factures d&apos;Avoir
-              </h3>
+                {translateStatic("Journal des Retours & Factures d'Avoir")}</h3>
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Date</th>
-                      <th>N° Pièce</th>
-                      <th>Type</th>
-                      <th>Tiers / Origine</th>
-                      <th style={{ textAlign: 'right' }}>HT</th>
-                      <th style={{ textAlign: 'right' }}>TVA</th>
-                      <th style={{ textAlign: 'right' }}>TTC</th>
+                      <th>{translateStatic("Date")}</th>
+                      <th>{translateStatic("N° Pièce")}</th>
+                      <th>{translateStatic("Type")}</th>
+                      <th>{translateStatic("Tiers / Origine")}</th>
+                      <th style={{ textAlign: 'right' }}>{translateStatic("HT")}</th>
+                      <th style={{ textAlign: 'right' }}>{translateStatic("TVA")}</th>
+                      <th style={{ textAlign: 'right' }}>{translateStatic("TTC")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -292,7 +287,7 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
                       <tr key={`rv-${r.id}`}>
                         <td>{r.date_retour}</td>
                         <td><strong>{r.numero}</strong></td>
-                        <td><span className="badge badge-orange">Retour Client</span></td>
+                        <td><span className="badge badge-orange">{translateStatic("Retour Client")}</span></td>
                         <td>{r.tiers_nom || `Client #${r.client_id}`}</td>
                         <td style={{ textAlign: 'right' }}>{fmtDA(r.total_ht ?? r.total)}</td>
                         <td style={{ textAlign: 'right' }}>{fmtDA(r.tva_total ?? 0)}</td>
@@ -303,7 +298,7 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
                       <tr key={`ra-${r.id}`}>
                         <td>{r.date_retour}</td>
                         <td><strong>{r.numero}</strong></td>
-                        <td><span className="badge badge-blue">Retour Fournisseur</span></td>
+                        <td><span className="badge badge-blue">{translateStatic("Retour Fournisseur")}</span></td>
                         <td>{r.tiers_nom || `Fournisseur #${r.fournisseur_id}`}</td>
                         <td style={{ textAlign: 'right' }}>{fmtDA(r.total_ht ?? r.total)}</td>
                         <td style={{ textAlign: 'right' }}>{fmtDA(r.tva_total ?? 0)}</td>
@@ -314,8 +309,8 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
                       <tr key={`av-${av.id}`}>
                         <td>{av.date_facture}</td>
                         <td><strong>{av.numero}</strong></td>
-                        <td><span className="badge badge-red">Avoir Facture</span></td>
-                        <td>{av.client_nom} (Origine : {av.facture_origine_numero || '—'})</td>
+                        <td><span className="badge badge-red">{translateStatic("Avoir Facture")}</span></td>
+                        <td>{av.client_nom} {" "}{translateStatic("(Origine :")}{" "}{av.facture_origine_numero || '—'})</td>
                         <td style={{ textAlign: 'right' }}>{fmtDA(av.total_ht)}</td>
                         <td style={{ textAlign: 'right' }}>{fmtDA(Number(av.total_ttc || 0) - Number(av.total_ht || 0))}</td>
                         <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--red)' }}>{fmtDA(av.total_ttc)}</td>
@@ -333,18 +328,18 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
         <div className="card">
           <h3 className="compta-card-title">
             <Scale size={16} />
-            <span>Balance Générale des Comptes (Classes 3 à 7)</span>
+            <span>{translateStatic("Balance Générale des Comptes (Classes 3 à 7)")}</span>
           </h3>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Compte</th>
-                  <th>Intitulé du Compte</th>
-                  <th style={{ textAlign: 'right' }}>Débit (DA)</th>
-                  <th style={{ textAlign: 'right' }}>Crédit (DA)</th>
-                  <th style={{ textAlign: 'right' }}>Solde (DA)</th>
-                  <th>Sens</th>
+                  <th>{translateStatic("Compte")}</th>
+                  <th>{translateStatic("Intitulé du Compte")}</th>
+                  <th style={{ textAlign: 'right' }}>{translateStatic("Débit (DA)")}</th>
+                  <th style={{ textAlign: 'right' }}>{translateStatic("Crédit (DA)")}</th>
+                  <th style={{ textAlign: 'right' }}>{translateStatic("Solde (DA)")}</th>
+                  <th>{translateStatic("Sens")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -384,11 +379,11 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
               </tbody>
               <tfoot>
                 <tr className="tfoot-summary">
-                  <td colSpan={2}>Totaux Balance</td>
+                  <td colSpan={2}>{translateStatic("Totaux Balance")}</td>
                   <td style={{ textAlign: 'right' }}>{fmtDA(etats.totalBalanceDebit)}</td>
                   <td style={{ textAlign: 'right' }}>{fmtDA(etats.totalBalanceCredit)}</td>
                   <td colSpan={2} style={{ textAlign: 'right', color: 'var(--muted)' }}>
-                    TVA nette : {fmtDA(etats.tvaADecaisser)}
+                    {translateStatic("TVA nette :")}{" "}{fmtDA(etats.tvaADecaisser)}
                   </td>
                 </tr>
               </tfoot>
@@ -402,50 +397,50 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
           <div className="card">
             <h3 className="compta-card-title">
               <TrendingUp size={17} />
-              <span>Compte de Résultat (Hors Taxes &amp; Variation de Stock)</span>
+              <span>{translateStatic("Compte de Résultat (Hors Taxes & Variation de Stock)")}</span>
             </h3>
             <div className="compta-rows">
               <div className="compta-row">
-                <span>(+) Chiffre d&apos;affaires brut (Ventes HT)</span>
+                <span>{translateStatic("(+) Chiffre d'affaires brut (Ventes HT)")}</span>
                 <strong>{fmtDA(etats.caBrutHT)}</strong>
               </div>
               <div className="compta-row">
-                <span>(-) Retours clients (HT)</span>
+                <span>{translateStatic("(-) Retours clients (HT)")}</span>
                 <strong style={{ color: 'var(--red)' }}>-{fmtDA(etats.retoursVenteHT)}</strong>
               </div>
               <div className="compta-subtotal">
-                <span><strong>(=) Chiffre d&apos;affaires Net HT (Compte 700)</strong></span>
+                <span><strong>{translateStatic("(=) Chiffre d'affaires Net HT (Compte 700)")}</strong></span>
                 <strong style={{ color: 'var(--green)' }}>{fmtDA(etats.caNetHT)}</strong>
               </div>
 
               <div className="compta-row" style={{ marginTop: 6 }}>
-                <span>Achats nets de marchandises HT (607)</span>
+                <span>{translateStatic("Achats nets de marchandises HT (607)")}</span>
                 <span>{fmtDA(etats.achatsNetHT)}</span>
               </div>
               <div className="compta-row">
-                <span>Variation de stock (603 = Achats Nets − COGS)</span>
+                <span>{translateStatic("Variation de stock (603 = Achats Nets − COGS)")}</span>
                 <span style={{ color: etats.variationStock >= 0 ? 'var(--green)' : 'var(--orange)' }}>
                   {etats.variationStock >= 0 ? '+' : ''}{fmtDA(etats.variationStock)}
                 </span>
               </div>
               <div className="compta-row">
-                <span>(-) Coût des marchandises vendues (COGS au PMP)</span>
+                <span>{translateStatic("(-) Coût des marchandises vendues (COGS au PMP)")}</span>
                 <strong style={{ color: 'var(--red)' }}>-{fmtDA(etats.cogsHT)}</strong>
               </div>
               <div className="compta-subtotal">
-                <span><strong>(=) Marge Brute Commerciale ({etats.tauxMargeBrute.toFixed(1)}%)</strong></span>
+                <span><strong>{translateStatic("(=) Marge Brute Commerciale (")}{etats.tauxMargeBrute.toFixed(1)}%)</strong></span>
                 <strong style={{ color: etats.margeBrute >= 0 ? 'var(--accent)' : 'var(--red)' }}>
                   {fmtDA(etats.margeBrute)}
                 </strong>
               </div>
 
               <div className="compta-row" style={{ marginTop: 6 }}>
-                <span>(-) Charges &amp; Dépenses d&apos;Exploitation (Compte 650)</span>
+                <span>{translateStatic("(-) Charges & Dépenses d'Exploitation (Compte 650)")}</span>
                 <strong style={{ color: 'var(--red)' }}>-{fmtDA(etats.chargesExploitation)}</strong>
               </div>
 
               <div className="compta-net-box">
-                <span><strong>= Résultat Net d&apos;Exploitation (HT)</strong></span>
+                <span><strong>{translateStatic("= Résultat Net d'Exploitation (HT)")}</strong></span>
                 <strong style={{ color: etats.resultatNet >= 0 ? 'var(--green)' : 'var(--red)' }}>
                   {fmtDA(etats.resultatNet)}
                 </strong>
@@ -457,23 +452,23 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
             <div className="card">
               <h4 className="compta-card-title">
                 <Receipt size={16} />
-                <span>Situation TVA (Hors Résultat)</span>
+                <span>{translateStatic("Situation TVA (Hors Résultat)")}</span>
               </h4>
               <div className="compta-rows" style={{ fontSize: 13 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>TVA Collectée Brute</span>
+                  <span>{translateStatic("TVA Collectée Brute")}</span>
                   <strong>{fmtDA(etats.tvaCollecteeBrute)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--muted)' }}>
-                  <span>(-) TVA sur Retours Clients</span>
+                  <span>{translateStatic("(-) TVA sur Retours Clients")}</span>
                   <span>-{fmtDA(etats.tvaRetoursVente)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 6 }}>
-                  <span>TVA Collectée Nette (4457)</span>
+                  <span>{translateStatic("TVA Collectée Nette (4457)")}</span>
                   <strong>{fmtDA(etats.tvaCollecteeNette)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>TVA Déductible Nette (4456)</span>
+                  <span>{translateStatic("TVA Déductible Nette (4456)")}</span>
                   <strong>-{fmtDA(etats.tvaDeductibleNette)}</strong>
                 </div>
                 <div className="compta-subtotal" style={{ fontWeight: 700, marginTop: 4 }}>
@@ -488,27 +483,27 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
             <div className="card">
               <h4 className="compta-card-title">
                 <Landmark size={16} />
-                <span>Flux &amp; Position Bilantielle</span>
+                <span>{translateStatic("Flux & Position Bilantielle")}</span>
               </h4>
               <div className="compta-rows" style={{ fontSize: 13 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Stock Final Valorisé (PMP)</span>
+                  <span>{translateStatic("Stock Final Valorisé (PMP)")}</span>
                   <strong>{fmtDA(etats.valeurStockFinal)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Créances Clients (411)</span>
+                  <span>{translateStatic("Créances Clients (411)")}</span>
                   <strong>{fmtDA(etats.creancesClients)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Dettes Fournisseurs (401)</span>
+                  <span>{translateStatic("Dettes Fournisseurs (401)")}</span>
                   <strong style={{ color: 'var(--red)' }}>{fmtDA(etats.dettesFournisseurs)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Encaissements Clients reçus</span>
+                  <span>{translateStatic("Encaissements Clients reçus")}</span>
                   <span>{fmtDA(etats.totalEncaissementsClients)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Règlements Fournisseurs versés</span>
+                  <span>{translateStatic("Règlements Fournisseurs versés")}</span>
                   <span>{fmtDA(etats.totalReglementsFournisseurs)}</span>
                 </div>
               </div>
@@ -521,24 +516,19 @@ export function ComptabilitePage({ token }: ComptabilitePageProps) {
         <div className="card">
           <h3 className="compta-card-title">
             <FolderTree size={16} />
-            <span>Plan Comptable Général (SCF / PCG)</span>
+            <span>{translateStatic("Plan Comptable Général (SCF / PCG)")}</span>
           </h3>
           <ul className="compta-plan-list">
             <li className="compta-plan-item">
-              <strong>Classe 3 - Stocks :</strong> 300 (Stocks de Marchandises valorisés au PMP)
-            </li>
+              <strong>{translateStatic("Classe 3 - Stocks :")}</strong> {" "}{translateStatic("300 (Stocks de Marchandises valorisés au PMP)")}</li>
             <li className="compta-plan-item">
-              <strong>Classe 4 - Tiers &amp; État :</strong> 401 (Fournisseurs), 411 (Clients), 4456 (TVA Déductible), 4457 (TVA Collectée)
-            </li>
+              <strong>{translateStatic("Classe 4 - Tiers & État :")}</strong> {" "}{translateStatic("401 (Fournisseurs), 411 (Clients), 4456 (TVA Déductible), 4457 (TVA Collectée)")}</li>
             <li className="compta-plan-item">
-              <strong>Classe 5 - Trésorerie :</strong> 512 (Banques / CCP), 530 (Caisses Espèces &amp; Comptoir)
-            </li>
+              <strong>{translateStatic("Classe 5 - Trésorerie :")}</strong> {" "}{translateStatic("512 (Banques / CCP), 530 (Caisses Espèces & Comptoir)")}</li>
             <li className="compta-plan-item">
-              <strong>Classe 6 - Charges :</strong> 603 (Variation des Stocks), 607 (Achats Nets HT), 650 (Charges &amp; Dépenses d&apos;Exploitation)
-            </li>
+              <strong>{translateStatic("Classe 6 - Charges :")}</strong> {" "}{translateStatic("603 (Variation des Stocks), 607 (Achats Nets HT), 650 (Charges & Dépenses d'Exploitation)")}</li>
             <li className="compta-plan-item">
-              <strong>Classe 7 - Produits :</strong> 700 (Ventes de Marchandises Nettes HT après déduction des retours)
-            </li>
+              <strong>{translateStatic("Classe 7 - Produits :")}</strong> {" "}{translateStatic("700 (Ventes de Marchandises Nettes HT après déduction des retours)")}</li>
           </ul>
         </div>
       )}

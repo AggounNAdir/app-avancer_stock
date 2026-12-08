@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useState } from 'react';
 import { readSheet } from 'read-excel-file/browser';
 import writeXlsxFile from 'write-excel-file/browser';
@@ -423,10 +424,9 @@ export function ImportProduitsModal({
             marginBottom: 12,
           }}
         >
-          <h3 style={{ margin: 0 }}>📥 Importer une liste de produits (Excel / CSV)</h3>
+          <h3 style={{ margin: 0 }}>{translateStatic("📥 Importer une liste de produits (Excel / CSV)")}</h3>
           <button type="button" className="btn btn-muted" onClick={onClose}>
-            ✕ Fermer
-          </button>
+            {translateStatic("✕ Fermer")}</button>
         </div>
 
         <div
@@ -448,13 +448,13 @@ export function ImportProduitsModal({
             }}
           >
             <div>
-              <strong>Colonnes reconnues :</strong> <code>designation</code>{' '}
-              (obligatoire), <code>code</code> (auto si vide), <code>barcode</code>,{' '}
-              <code>marque</code>, <code>fournisseur</code>, <code>unite</code>,{' '}
-              <code>facteur_conversion</code>, <code>prix_achat</code>,{' '}
-              <code>prix_super_gros</code>, <code>prix_gros</code>,{' '}
-              <code>prix_detail</code>, <code>prix_special</code>, <code>tva</code>,{' '}
-              <code>stock_actuel</code>, <code>stock_min</code>.
+              <strong>{translateStatic("Colonnes reconnues :")}</strong> <code>{translateStatic("designation")}</code>{' '}
+              {translateStatic("(obligatoire),")}{" "}<code>{translateStatic("code")}</code> {" "}{translateStatic("(auto si vide),")}{" "}<code>{translateStatic("barcode")}</code>,{' '}
+              <code>{translateStatic("marque")}</code>, <code>{translateStatic("fournisseur")}</code>, <code>{translateStatic("unite")}</code>,{' '}
+              <code>{translateStatic("facteur_conversion")}</code>, <code>{translateStatic("prix_achat")}</code>,{' '}
+              <code>{translateStatic("prix_super_gros")}</code>, <code>{translateStatic("prix_gros")}</code>,{' '}
+              <code>{translateStatic("prix_detail")}</code>, <code>{translateStatic("prix_special")}</code>, <code>{translateStatic("tva")}</code>,{' '}
+              <code>{translateStatic("stock_actuel")}</code>, <code>{translateStatic("stock_min")}</code>.
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button
@@ -462,15 +462,13 @@ export function ImportProduitsModal({
                 className="btn btn-muted"
                 onClick={downloadTemplateXlsx}
               >
-                ⬇ Modèle Excel (.xlsx)
-              </button>
+                {translateStatic("⬇ Modèle Excel (.xlsx)")}</button>
               <button
                 type="button"
                 className="btn btn-muted"
                 onClick={downloadTemplateCsv}
               >
-                ⬇ Modèle CSV
-              </button>
+                {translateStatic("⬇ Modèle CSV")}</button>
             </div>
           </div>
         </div>
@@ -484,7 +482,7 @@ export function ImportProduitsModal({
           }}
         >
           <div className="form-field">
-            <label>Fichier Excel (.xlsx) ou CSV (.csv)</label>
+            <label>{translateStatic("Fichier Excel (.xlsx) ou CSV (.csv)")}</label>
             <input
               type="file"
               accept=".xlsx,.csv"
@@ -493,13 +491,13 @@ export function ImportProduitsModal({
             />
             {fileName && (
               <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-                Fichier sélectionné : <strong>{fileName}</strong>
+                {translateStatic("Fichier sélectionné :")}{" "}<strong>{fileName}</strong>
               </span>
             )}
           </div>
 
           <div className="form-field">
-            <label>Si le code ou code-barres existe déjà</label>
+            <label>{translateStatic("Si le code ou code-barres existe déjà")}</label>
             <select
               className="select"
               value={mode}
@@ -507,14 +505,14 @@ export function ImportProduitsModal({
                 setMode(e.target.value as 'ignorer_doublons' | 'mettre_a_jour')
               }
             >
-              <option value="ignorer_doublons">Ignorer les doublons</option>
-              <option value="mettre_a_jour">Mettre à jour les existants</option>
+              <option value="ignorer_doublons">{translateStatic("Ignorer les doublons")}</option>
+              <option value="mettre_a_jour">{translateStatic("Mettre à jour les existants")}</option>
             </select>
           </div>
 
           {depots.length > 0 && (
             <div className="form-field">
-              <label>Dépôt du stock initial</label>
+              <label>{translateStatic("Dépôt du stock initial")}</label>
               <select
                 className="select"
                 value={depotId}
@@ -544,15 +542,12 @@ export function ImportProduitsModal({
               }}
             >
               <span className="badge badge-blue">
-                {rows.length} ligne(s) lue(s)
-              </span>
+                {rows.length} {" "}{translateStatic("ligne(s) lue(s)")}</span>
               <span className="badge badge-green">
-                {validRowsCount} prête(s) à importer
-              </span>
+                {validRowsCount} {" "}{translateStatic("prête(s) à importer")}</span>
               {invalidRowsCount > 0 && (
                 <span className="badge badge-orange">
-                  {invalidRowsCount} sans désignation (seront ignorées)
-                </span>
+                  {invalidRowsCount} {" "}{translateStatic("sans désignation (seront ignorées)")}</span>
               )}
             </div>
 
@@ -560,15 +555,15 @@ export function ImportProduitsModal({
               <table>
                 <thead>
                   <tr>
-                    <th>Ligne</th>
-                    <th>Code</th>
-                    <th>Code-barres</th>
-                    <th>Désignation</th>
-                    <th>Marque</th>
-                    <th>Unité</th>
-                    <th>P. Achat</th>
-                    <th>P. Détail</th>
-                    <th>Stock</th>
+                    <th>{translateStatic("Ligne")}</th>
+                    <th>{translateStatic("Code")}</th>
+                    <th>{translateStatic("Code-barres")}</th>
+                    <th>{translateStatic("Désignation")}</th>
+                    <th>{translateStatic("Marque")}</th>
+                    <th>{translateStatic("Unité")}</th>
+                    <th>{translateStatic("P. Achat")}</th>
+                    <th>{translateStatic("P. Détail")}</th>
+                    <th>{translateStatic("Stock")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -599,7 +594,7 @@ export function ImportProduitsModal({
             </div>
             {rows.length > 20 && (
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
-                Aperçu limité aux 20 premières lignes sur {rows.length}.
+                {translateStatic("Aperçu limité aux 20 premières lignes sur")}{" "}{rows.length}.
               </div>
             )}
           </>
@@ -608,18 +603,17 @@ export function ImportProduitsModal({
         {result && (
           <div className="alert-box alert-success" style={{ marginTop: 8 }}>
             <div style={{ fontWeight: 700, marginBottom: 4 }}>
-              ✅ Importation effectuée
-            </div>
+              {translateStatic("✅ Importation effectuée")}</div>
             <div>
-              Créés : <strong>{result.created}</strong> · Mis à jour :{' '}
-              <strong>{result.updated}</strong> · Ignorés :{' '}
+              {translateStatic("Créés :")}{" "}<strong>{result.created}</strong> {" "}{translateStatic("· Mis à jour :")}{' '}
+              <strong>{result.updated}</strong> {" "}{translateStatic("· Ignorés :")}{' '}
               <strong>{result.skipped}</strong>
             </div>
             {Array.isArray(result.errors) && result.errors.length > 0 && (
               <ul style={{ margin: '6px 0 0 16px', padding: 0, fontSize: 11 }}>
                 {result.errors.slice(0, 10).map((e: any, i: number) => (
                   <li key={i}>
-                    Ligne {e.ligne} : {e.message}
+                    {translateStatic("Ligne")}{" "}{e.ligne} : {e.message}
                   </li>
                 ))}
               </ul>
@@ -636,8 +630,7 @@ export function ImportProduitsModal({
           }}
         >
           <button type="button" className="btn btn-muted" onClick={onClose}>
-            Fermer
-          </button>
+            {translateStatic("Fermer")}</button>
           {!result && (
             <button
               type="button"

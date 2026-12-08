@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
@@ -204,19 +205,15 @@ export function VersementsPage({ token }: { token: string }) {
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <CreditCard size={20} strokeWidth={1.9} /> Versements Unifiés
-          </h2>
+            <CreditCard size={20} strokeWidth={1.9} /> {" "}{translateStatic("Versements Unifiés")}</h2>
           <p className="page-subtitle">
-            Clients, Fournisseurs, Prospects &amp; Versements Recettes Vendeurs
-          </p>
+            {translateStatic("Clients, Fournisseurs, Prospects & Versements Recettes Vendeurs")}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-muted" onClick={exportCsv}>
-            <FileSpreadsheet size={15} strokeWidth={1.8} /> Export CSV
-          </button>
+            <FileSpreadsheet size={15} strokeWidth={1.8} /> {" "}{translateStatic("Export CSV")}</button>
           <button className="btn btn-muted" onClick={() => window.print()}>
-            <Printer size={15} strokeWidth={1.8} /> Imprimer
-          </button>
+            <Printer size={15} strokeWidth={1.8} /> {" "}{translateStatic("Imprimer")}</button>
         </div>
       </div>
 
@@ -224,7 +221,7 @@ export function VersementsPage({ token }: { token: string }) {
       {message && <div className="alert-box alert-success">{message}</div>}
 
       <div className="card" style={{ marginBottom: 16 }}>
-        <h4 style={{ margin: '0 0 10px' }}>+ Enregistrer un Versement</h4>
+        <h4 style={{ margin: '0 0 10px' }}>{translateStatic("+ Enregistrer un Versement")}</h4>
         <form onSubmit={submitCreate} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <select
             className="select"
@@ -233,10 +230,10 @@ export function VersementsPage({ token }: { token: string }) {
               setForm({ ...form, type: e.target.value as any, tiers_id: 0 })
             }
           >
-            <option value="client">Client</option>
-            <option value="fournisseur">Fournisseur</option>
-            <option value="prospect">Prospect</option>
-            <option value="vendeur">Vendeur (Recette tournée)</option>
+            <option value="client">{translateStatic("Client")}</option>
+            <option value="fournisseur">{translateStatic("Fournisseur")}</option>
+            <option value="prospect">{translateStatic("Prospect")}</option>
+            <option value="vendeur">{translateStatic("Vendeur (Recette tournée)")}</option>
           </select>
 
           <select
@@ -245,7 +242,7 @@ export function VersementsPage({ token }: { token: string }) {
             onChange={(e) => setForm({ ...form, tiers_id: Number(e.target.value) })}
             required
           >
-            <option value={0}>Sélectionner {form.type}...</option>
+            <option value={0}>{translateStatic("Sélectionner")}{" "}{form.type}...</option>
             {tiersOptions.map((t: any) => (
               <option key={t.id} value={t.id}>
                 {t.nom} ({t.code})
@@ -267,7 +264,7 @@ export function VersementsPage({ token }: { token: string }) {
             min="0.01"
             className="input"
             style={{ width: 130 }}
-            placeholder="Montant (DA)"
+            placeholder={translateStatic("Montant (DA)")}
             value={form.montant}
             onChange={(e) => setForm({ ...form, montant: e.target.value })}
             required
@@ -278,10 +275,10 @@ export function VersementsPage({ token }: { token: string }) {
             value={form.mode}
             onChange={(e) => setForm({ ...form, mode: e.target.value })}
           >
-            <option value="Espèces">Espèces</option>
-            <option value="Chèque">Chèque</option>
-            <option value="Virement">Virement</option>
-            <option value="Carte">Carte / TPE</option>
+            <option value="Espèces">{translateStatic("Espèces")}</option>
+            <option value="Chèque">{translateStatic("Chèque")}</option>
+            <option value="Virement">{translateStatic("Virement")}</option>
+            <option value="Carte">{translateStatic("Carte / TPE")}</option>
           </select>
 
           {caissesActives.length > 0 && (
@@ -289,7 +286,7 @@ export function VersementsPage({ token }: { token: string }) {
               className="select"
               value={form.caisse_id}
               onChange={(e) => setForm({ ...form, caisse_id: Number(e.target.value) })}
-              title="Caisse d'affectation"
+              title={translateStatic("Caisse d'affectation")}
             >
               {caissesActives.map((c: any) => (
                 <option key={c.id} value={c.id}>
@@ -302,7 +299,7 @@ export function VersementsPage({ token }: { token: string }) {
           <input
             className="input"
             style={{ width: 140 }}
-            placeholder="Référence"
+            placeholder={translateStatic("Référence")}
             value={form.reference}
             onChange={(e) => setForm({ ...form, reference: e.target.value })}
           />
@@ -310,24 +307,23 @@ export function VersementsPage({ token }: { token: string }) {
           <input
             className="input"
             style={{ width: 170 }}
-            placeholder="Observations"
+            placeholder={translateStatic("Observations")}
             value={form.observations}
             onChange={(e) => setForm({ ...form, observations: e.target.value })}
           />
 
           <button className="btn btn-green" type="submit">
-            ✓ Valider Versement
-          </button>
+            {translateStatic("✓ Valider Versement")}</button>
         </form>
 
         {selectedTiers && typeof selectedTiers.solde === 'number' && (
           <div style={{ marginTop: 10, fontSize: 12, color: 'var(--muted)', display: 'flex', gap: 16 }}>
             <span>
-              Solde actuel : <strong style={{ color: 'var(--orange)' }}>{fmtDA(selectedTiers.solde)}</strong>
+              {translateStatic("Solde actuel :")}{" "}<strong style={{ color: 'var(--orange)' }}>{fmtDA(selectedTiers.solde)}</strong>
             </span>
             {montantNum > 0 && soldeApres !== null && (
               <span>
-                Nouveau solde calculé :{' '}
+                {translateStatic("Nouveau solde calculé :")}{' '}
                 <strong style={{ color: 'var(--green)' }}>{fmtDA(soldeApres)}</strong>
               </span>
             )}
@@ -359,31 +355,31 @@ export function VersementsPage({ token }: { token: string }) {
         <input
           className="input"
           style={{ width: 260 }}
-          placeholder="Rechercher N°, tiers, référence..."
+          placeholder={translateStatic("Rechercher N°, tiers, référence...")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <span style={{ color: 'var(--muted)' }}>
-          {unifiedRows.length} versement(s) — Total actif :{' '}
+          {unifiedRows.length} {" "}{translateStatic("versement(s) — Total actif :")}{' '}
           <strong style={{ color: 'var(--green)' }}>{fmtDA(totalFiltre)}</strong>
         </span>
       </div>
 
-      {loading && <div className="page-subtitle">Chargement...</div>}
+      {loading && <div className="page-subtitle">{translateStatic("Chargement...")}</div>}
 
       <div className="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Numéro</th>
-              <th>Date</th>
-              <th>Type</th>
-              <th>Tiers / Vendeur</th>
-              <th>Mode</th>
-              <th>Montant</th>
-              <th>Référence</th>
-              <th>Statut</th>
-              <th>Actions</th>
+              <th>{translateStatic("Numéro")}</th>
+              <th>{translateStatic("Date")}</th>
+              <th>{translateStatic("Type")}</th>
+              <th>{translateStatic("Tiers / Vendeur")}</th>
+              <th>{translateStatic("Mode")}</th>
+              <th>{translateStatic("Montant")}</th>
+              <th>{translateStatic("Référence")}</th>
+              <th>{translateStatic("Statut")}</th>
+              <th>{translateStatic("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -417,7 +413,7 @@ export function VersementsPage({ token }: { token: string }) {
                       className="btn btn-muted"
                       style={{ padding: '4px 7px', fontSize: 11 }}
                       onClick={() => setDetailItem(v)}
-                      title="Détail / Reçu"
+                      title={translateStatic("Détail / Reçu")}
                     >
                       👁
                     </button>
@@ -436,7 +432,7 @@ export function VersementsPage({ token }: { token: string }) {
                             observations: v.observations || '',
                           });
                         }}
-                        title="Modifier"
+                        title={translateStatic("Modifier")}
                       >
                         ✏
                       </button>
@@ -453,10 +449,9 @@ export function VersementsPage({ token }: { token: string }) {
                           setMessage(`Versement ${v.numero} annulé.`);
                           load();
                         }}
-                        title="Annuler versement vendeur"
+                        title={translateStatic("Annuler versement vendeur")}
                       >
-                        Annuler
-                      </button>
+                        {translateStatic("Annuler")}</button>
                     )}
                     {confirmDelKey === delKey ? (
                       <>
@@ -473,22 +468,20 @@ export function VersementsPage({ token }: { token: string }) {
                             load();
                           }}
                         >
-                          Confirmer
-                        </button>
+                          {translateStatic("Confirmer")}</button>
                         <button
                           className="btn btn-muted"
                           style={{ padding: '4px 7px', fontSize: 11 }}
                           onClick={() => setConfirmDelKey(null)}
                         >
-                          Non
-                        </button>
+                          {translateStatic("Non")}</button>
                       </>
                     ) : (
                       <button
                         className="btn btn-red"
                         style={{ padding: '4px 7px', fontSize: 11 }}
                         onClick={() => setConfirmDelKey(delKey)}
-                        title="Supprimer"
+                        title={translateStatic("Supprimer")}
                       >
                         🗑
                       </button>
@@ -500,8 +493,7 @@ export function VersementsPage({ token }: { token: string }) {
             {unifiedRows.length === 0 && (
               <tr>
                 <td colSpan={9} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                  Aucun versement trouvé.
-                </td>
+                  {translateStatic("Aucun versement trouvé.")}</td>
               </tr>
             )}
           </tbody>
@@ -513,25 +505,24 @@ export function VersementsPage({ token }: { token: string }) {
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 460 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ marginTop: 0 }}>🧾 Reçu de Versement — {detailItem.numero}</h3>
+              <h3 style={{ marginTop: 0 }}>{translateStatic("🧾 Reçu de Versement —")}{" "}{detailItem.numero}</h3>
               <button className="btn btn-muted" onClick={() => window.print()}>
-                🖨 Imprimer
-              </button>
+                {translateStatic("🖨 Imprimer")}</button>
             </div>
             <div style={{ display: 'grid', gap: 8, fontSize: 13 }}>
-              <div>Date : <strong>{detailItem.date_vers}</strong></div>
-              <div>Catégorie : <strong>{detailItem._label}</strong></div>
-              <div>Tiers : <strong>{detailItem.tiers_nom}</strong></div>
-              <div>Mode de règlement : <strong>{detailItem.mode}</strong></div>
+              <div>{translateStatic("Date :")}{" "}<strong>{detailItem.date_vers}</strong></div>
+              <div>{translateStatic("Catégorie :")}{" "}<strong>{detailItem._label}</strong></div>
+              <div>{translateStatic("Tiers :")}{" "}<strong>{detailItem.tiers_nom}</strong></div>
+              <div>{translateStatic("Mode de règlement :")}{" "}<strong>{detailItem.mode}</strong></div>
               {detailItem.caisse_nom && (
-                <div>Caisse : <strong>{detailItem.caisse_nom}</strong></div>
+                <div>{translateStatic("Caisse :")}{" "}<strong>{detailItem.caisse_nom}</strong></div>
               )}
-              <div>Montant encaissé : <strong style={{ color: 'var(--green)', fontSize: 16 }}>{fmtDA(detailItem.montant)}</strong></div>
-              <div>Référence : {detailItem.reference || '—'}</div>
-              <div>Observations : {detailItem.observations || '—'}</div>
+              <div>{translateStatic("Montant encaissé :")}{" "}<strong style={{ color: 'var(--green)', fontSize: 16 }}>{fmtDA(detailItem.montant)}</strong></div>
+              <div>{translateStatic("Référence :")}{" "}{detailItem.reference || '—'}</div>
+              <div>{translateStatic("Observations :")}{" "}{detailItem.observations || '—'}</div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
-              <button className="btn" onClick={() => setDetailItem(null)}>Fermer</button>
+              <button className="btn" onClick={() => setDetailItem(null)}>{translateStatic("Fermer")}</button>
             </div>
           </div>
         </div>
@@ -541,10 +532,10 @@ export function VersementsPage({ token }: { token: string }) {
       {editItem && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 480 }}>
-            <h3 style={{ marginTop: 0 }}>✏ Modifier Versement — {editItem.numero}</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("✏ Modifier Versement —")}{" "}{editItem.numero}</h3>
             <form onSubmit={submitEdit} className="form-grid">
               <div className="form-field">
-                <label>Date</label>
+                <label>{translateStatic("Date")}</label>
                 <input
                   type="date"
                   className="input"
@@ -554,7 +545,7 @@ export function VersementsPage({ token }: { token: string }) {
                 />
               </div>
               <div className="form-field">
-                <label>Montant (DA)</label>
+                <label>{translateStatic("Montant (DA)")}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -566,21 +557,21 @@ export function VersementsPage({ token }: { token: string }) {
                 />
               </div>
               <div className="form-field">
-                <label>Mode</label>
+                <label>{translateStatic("Mode")}</label>
                 <select
                   className="select"
                   value={editForm.mode}
                   onChange={(e) => setEditForm({ ...editForm, mode: e.target.value })}
                 >
-                  <option value="Espèces">Espèces</option>
-                  <option value="Chèque">Chèque</option>
-                  <option value="Virement">Virement</option>
-                  <option value="Carte">Carte / TPE</option>
+                  <option value="Espèces">{translateStatic("Espèces")}</option>
+                  <option value="Chèque">{translateStatic("Chèque")}</option>
+                  <option value="Virement">{translateStatic("Virement")}</option>
+                  <option value="Carte">{translateStatic("Carte / TPE")}</option>
                 </select>
               </div>
               {caissesActives.length > 0 && (
                 <div className="form-field">
-                  <label>Caisse</label>
+                  <label>{translateStatic("Caisse")}</label>
                   <select
                     className="select"
                     value={editForm.caisse_id}
@@ -595,7 +586,7 @@ export function VersementsPage({ token }: { token: string }) {
                 </div>
               )}
               <div className="form-field">
-                <label>Référence</label>
+                <label>{translateStatic("Référence")}</label>
                 <input
                   className="input"
                   value={editForm.reference}
@@ -603,7 +594,7 @@ export function VersementsPage({ token }: { token: string }) {
                 />
               </div>
               <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-                <label>Observations</label>
+                <label>{translateStatic("Observations")}</label>
                 <input
                   className="input"
                   value={editForm.observations}
@@ -612,11 +603,9 @@ export function VersementsPage({ token }: { token: string }) {
               </div>
               <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="btn btn-muted" onClick={() => setEditItem(null)}>
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  Enregistrer
-                </button>
+                  {translateStatic("Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -749,24 +738,20 @@ export function SituationsPage({
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <BarChart3 size={20} strokeWidth={1.9} /> Situations Détaillées des Comptes
-          </h2>
-          <p className="page-subtitle">Relevé chronologique, solde de report, filtre dates et exports</p>
+            <BarChart3 size={20} strokeWidth={1.9} /> {" "}{translateStatic("Situations Détaillées des Comptes")}</h2>
+          <p className="page-subtitle">{translateStatic("Relevé chronologique, solde de report, filtre dates et exports")}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-muted" onClick={exportCsv}>
-            <Download size={15} strokeWidth={1.8} /> Export CSV
-          </button>
+            <Download size={15} strokeWidth={1.8} /> {" "}{translateStatic("Export CSV")}</button>
           <button className="btn btn-muted" onClick={exportHtml}>
-            <FileCode2 size={15} strokeWidth={1.8} /> Export HTML
-          </button>
+            <FileCode2 size={15} strokeWidth={1.8} /> {" "}{translateStatic("Export HTML")}</button>
           <button
             className="btn btn-green"
             disabled={!ledger}
             onClick={() => setShowPrintSituation(true)}
           >
-            <Printer size={15} strokeWidth={1.8} /> Imprimer Relevé A4 Pro
-          </button>
+            <Printer size={15} strokeWidth={1.8} /> {" "}{translateStatic("Imprimer Relevé A4 Pro")}</button>
         </div>
       </div>
 
@@ -786,8 +771,8 @@ export function SituationsPage({
             if (nextId) loadLedger(nextType, nextId);
           }}
         >
-          <option value="client">Client</option>
-          <option value="fournisseur">Fournisseur</option>
+          <option value="client">{translateStatic("Client")}</option>
+          <option value="fournisseur">{translateStatic("Fournisseur")}</option>
         </select>
 
         <select
@@ -801,19 +786,19 @@ export function SituationsPage({
         >
           {(sitType === 'client' ? clients : fournisseurs).map((t) => (
             <option key={t.id} value={t.id}>
-              {t.nom} ({t.code}) — Solde: {fmtDA(t.solde)}
+              {t.nom} ({t.code}{translateStatic(") — Solde:")}{" "}{fmtDA(t.solde)}
             </option>
           ))}
         </select>
 
-        <label style={{ fontSize: 12, color: 'var(--muted)' }}>Du :</label>
+        <label style={{ fontSize: 12, color: 'var(--muted)' }}>{translateStatic("Du :")}</label>
         <input
           type="date"
           className="input"
           value={du}
           onChange={(e) => setDu(e.target.value)}
         />
-        <label style={{ fontSize: 12, color: 'var(--muted)' }}>Au :</label>
+        <label style={{ fontSize: 12, color: 'var(--muted)' }}>{translateStatic("Au :")}</label>
         <input
           type="date"
           className="input"
@@ -821,8 +806,7 @@ export function SituationsPage({
           onChange={(e) => setAu(e.target.value)}
         />
         <button className="btn" onClick={() => loadLedger(sitType, sitTiersId, du, au)}>
-          🔍 Appliquer
-        </button>
+          {translateStatic("🔍 Appliquer")}</button>
         <button
           className="btn btn-muted"
           onClick={() => {
@@ -831,39 +815,38 @@ export function SituationsPage({
             loadLedger(sitType, sitTiersId, '', '');
           }}
         >
-          ↺ Réinitialiser
-        </button>
+          {translateStatic("↺ Réinitialiser")}</button>
       </div>
 
       {ledger && (
         <>
           <div className="kpi-grid">
             <div className="card">
-              <div className="kpi-label">Report Début Période</div>
+              <div className="kpi-label">{translateStatic("Report Début Période")}</div>
               <div className="kpi-value" style={{ color: 'var(--muted)' }}>
                 {fmtDA(ledger.solde_report)}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">Total Débit</div>
+              <div className="kpi-label">{translateStatic("Total Débit")}</div>
               <div className="kpi-value" style={{ color: 'var(--accent)' }}>
                 {fmtDA(ledger.total_debit)}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">Total Crédit</div>
+              <div className="kpi-label">{translateStatic("Total Crédit")}</div>
               <div className="kpi-value" style={{ color: 'var(--green)' }}>
                 {fmtDA(ledger.total_credit)}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">Solde Final Période</div>
+              <div className="kpi-label">{translateStatic("Solde Final Période")}</div>
               <div className="kpi-value" style={{ color: 'var(--orange)' }}>
                 {fmtDA(ledger.solde_final)}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">Solde Global Compte</div>
+              <div className="kpi-label">{translateStatic("Solde Global Compte")}</div>
               <div className="kpi-value" style={{ color: 'var(--red)' }}>
                 {fmtDA(ledger.solde_global)}
               </div>
@@ -875,32 +858,31 @@ export function SituationsPage({
               className={`tab-btn ${subTab === 'synthese' ? 'active' : ''}`}
               onClick={() => setSubTab('synthese')}
             >
-              📋 Synthèse
-            </button>
+              {translateStatic("📋 Synthèse")}</button>
             <button
               className={`tab-btn ${subTab === 'transactions' ? 'active' : ''}`}
               onClick={() => setSubTab('transactions')}
             >
-              📑 Historique transactions ({(ledger.lignes || []).length})
+              {translateStatic("📑 Historique transactions (")}{(ledger.lignes || []).length})
             </button>
             <button
               className={`tab-btn ${subTab === 'versements' ? 'active' : ''}`}
               onClick={() => setSubTab('versements')}
             >
-              💳 Versements ({(ledger.versements || []).length})
+              {translateStatic("💳 Versements (")}{(ledger.versements || []).length})
             </button>
           </div>
 
           {subTab === 'synthese' ? (
             <div className="card" style={{ marginBottom: 14 }}>
               <h4 style={{ marginTop: 0 }}>
-                Fiche Synthèse — {ledger.tiers_nom} ({ledger.tiers_code})
+                {translateStatic("Fiche Synthèse —")}{" "}{ledger.tiers_nom} ({ledger.tiers_code})
               </h4>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, fontSize: 13 }}>
-                <div>Nombre total d'opérations : <strong>{(ledger.lignes || []).length}</strong></div>
-                <div>Nombre de versements : <strong>{(ledger.versements || []).length}</strong></div>
-                <div>Période affichée : <strong>{du || 'Début'} → {au || "Aujourd'hui"}</strong></div>
-                <div>Solde net restant : <strong style={{ color: 'var(--orange)' }}>{fmtDA(ledger.solde_global)}</strong></div>
+                <div>{translateStatic("Nombre total d'opérations :")}{" "}<strong>{(ledger.lignes || []).length}</strong></div>
+                <div>{translateStatic("Nombre de versements :")}{" "}<strong>{(ledger.versements || []).length}</strong></div>
+                <div>{translateStatic("Période affichée :")}{" "}<strong>{du || 'Début'} → {au || "Aujourd'hui"}</strong></div>
+                <div>{translateStatic("Solde net restant :")}{" "}<strong style={{ color: 'var(--orange)' }}>{fmtDA(ledger.solde_global)}</strong></div>
               </div>
             </div>
           ) : null}
@@ -909,14 +891,14 @@ export function SituationsPage({
             <table>
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Document</th>
-                  <th>Libellé</th>
-                  <th>Observation</th>
-                  <th>Débit</th>
-                  <th>Crédit</th>
-                  <th>Solde Cumulé</th>
-                  <th>Obs.</th>
+                  <th>{translateStatic("Date")}</th>
+                  <th>{translateStatic("Document")}</th>
+                  <th>{translateStatic("Libellé")}</th>
+                  <th>{translateStatic("Observation")}</th>
+                  <th>{translateStatic("Débit")}</th>
+                  <th>{translateStatic("Crédit")}</th>
+                  <th>{translateStatic("Solde Cumulé")}</th>
+                  <th>{translateStatic("Obs.")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -933,7 +915,7 @@ export function SituationsPage({
                       <button
                         className="btn btn-muted"
                         style={{ padding: '3px 7px', fontSize: 11 }}
-                        title="Modifier l'observation"
+                        title={translateStatic("Modifier l'observation")}
                         onClick={() => {
                           setObsModal(l);
                           setObsText(l.observation || '');
@@ -947,8 +929,7 @@ export function SituationsPage({
                 {rowsToShow.length === 0 && (
                   <tr>
                     <td colSpan={8} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                      Aucune opération sur cette période.
-                    </td>
+                      {translateStatic("Aucune opération sur cette période.")}</td>
                   </tr>
                 )}
               </tbody>
@@ -960,22 +941,20 @@ export function SituationsPage({
       {obsModal && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 420 }}>
-            <h3 style={{ marginTop: 0 }}>✏ Observation — {obsModal.numero}</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("✏ Observation —")}{" "}{obsModal.numero}</h3>
             <form onSubmit={saveObs} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <textarea
                 className="input"
                 rows={3}
                 value={obsText}
                 onChange={(e) => setObsText(e.target.value)}
-                placeholder="Note ou commentaire interne..."
+                placeholder={translateStatic("Note ou commentaire interne...")}
               />
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="btn btn-muted" onClick={() => setObsModal(null)}>
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  Enregistrer
-                </button>
+                  {translateStatic("Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -1167,15 +1146,13 @@ export function MouvementsStockPage({
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <ClipboardList size={20} strokeWidth={1.9} /> Journal des Mouvements de Stock
-          </h2>
-          <p className="page-subtitle">Traçabilité complète, ajustements manuels et contrôle de cohérence</p>
+            <ClipboardList size={20} strokeWidth={1.9} /> {" "}{translateStatic("Journal des Mouvements de Stock")}</h2>
+          <p className="page-subtitle">{translateStatic("Traçabilité complète, ajustements manuels et contrôle de cohérence")}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {mvtProdFilter && (
             <button className="btn btn-muted" onClick={onClearProdFilter}>
-              <X size={14} strokeWidth={1.8} /> Tous les produits
-            </button>
+              <X size={14} strokeWidth={1.8} /> {" "}{translateStatic("Tous les produits")}</button>
           )}
           <button
             className="btn btn-orange"
@@ -1191,17 +1168,13 @@ export function MouvementsStockPage({
               setShowAjustModal(true);
             }}
           >
-            <Plus size={15} strokeWidth={1.8} /> Ajustement de stock
-          </button>
+            <Plus size={15} strokeWidth={1.8} /> {" "}{translateStatic("Ajustement de stock")}</button>
           <button className="btn" onClick={openCoherence}>
-            <Activity size={15} strokeWidth={1.8} /> Contrôle de cohérence
-          </button>
+            <Activity size={15} strokeWidth={1.8} /> {" "}{translateStatic("Contrôle de cohérence")}</button>
           <button className="btn btn-muted" onClick={exportCsv}>
-            <FileSpreadsheet size={15} strokeWidth={1.8} /> Export CSV
-          </button>
+            <FileSpreadsheet size={15} strokeWidth={1.8} /> {" "}{translateStatic("Export CSV")}</button>
           <button className="btn btn-muted" onClick={() => window.print()}>
-            <Printer size={15} strokeWidth={1.8} /> Imprimer
-          </button>
+            <Printer size={15} strokeWidth={1.8} /> {" "}{translateStatic("Imprimer")}</button>
         </div>
       </div>
 
@@ -1212,7 +1185,7 @@ export function MouvementsStockPage({
         <input
           className="input"
           style={{ width: 250 }}
-          placeholder="Rechercher produit, document, tiers..."
+          placeholder={translateStatic("Rechercher produit, document, tiers...")}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -1227,7 +1200,7 @@ export function MouvementsStockPage({
             setPage(1);
           }}
         >
-          <option value="Tous">Tous les types</option>
+          <option value="Tous">{translateStatic("Tous les types")}</option>
           {typesDisponibles.map((t) => (
             <option key={t} value={t}>
               {t}
@@ -1243,7 +1216,7 @@ export function MouvementsStockPage({
               setPage(1);
             }}
           >
-            <option value="0">Tous les dépôts</option>
+            <option value="0">{translateStatic("Tous les dépôts")}</option>
             {depots.map((d) => (
               <option key={d.id} value={String(d.id)}>
                 🏭 {d.nom} ({d.code})
@@ -1252,7 +1225,7 @@ export function MouvementsStockPage({
           </select>
         )}
         <span style={{ color: 'var(--muted)' }}>
-          {filtered.length} mouvement(s) — Page {currentPage}/{totalPages}
+          {filtered.length} {" "}{translateStatic("mouvement(s) — Page")}{" "}{currentPage}/{totalPages}
         </span>
       </div>
 
@@ -1260,17 +1233,17 @@ export function MouvementsStockPage({
         <table>
           <thead>
             <tr>
-              <th>Horodatage</th>
-              <th>Produit</th>
-              <th>Dépôt</th>
-              <th>Type</th>
-              <th>Quantité</th>
-              <th>Avant</th>
-              <th>Après</th>
-              <th>Document</th>
-              <th>Tiers</th>
-              <th>Utilisateur</th>
-              <th>Détail</th>
+              <th>{translateStatic("Horodatage")}</th>
+              <th>{translateStatic("Produit")}</th>
+              <th>{translateStatic("Dépôt")}</th>
+              <th>{translateStatic("Type")}</th>
+              <th>{translateStatic("Quantité")}</th>
+              <th>{translateStatic("Avant")}</th>
+              <th>{translateStatic("Après")}</th>
+              <th>{translateStatic("Document")}</th>
+              <th>{translateStatic("Tiers")}</th>
+              <th>{translateStatic("Utilisateur")}</th>
+              <th>{translateStatic("Détail")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1312,18 +1285,16 @@ export function MouvementsStockPage({
             disabled={currentPage <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
           >
-            ◀ Précédent
-          </button>
+            {translateStatic("◀ Précédent")}</button>
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-            Page {currentPage} sur {totalPages}
+            {translateStatic("Page")}{" "}{currentPage} {" "}{translateStatic("sur")}{" "}{totalPages}
           </span>
           <button
             className="btn btn-muted"
             disabled={currentPage >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
           >
-            Suivant ▶
-          </button>
+            {translateStatic("Suivant ▶")}</button>
         </div>
       )}
 
@@ -1331,22 +1302,22 @@ export function MouvementsStockPage({
       {detailMvt && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 460 }}>
-            <h3 style={{ marginTop: 0 }}>👁 Détail Mouvement #{detailMvt.id}</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("👁 Détail Mouvement #")}{detailMvt.id}</h3>
             <div style={{ display: 'grid', gap: 8, fontSize: 13 }}>
-              <div>Produit : <strong>{detailMvt.produit_designation} ({detailMvt.produit_code})</strong></div>
-              <div>Dépôt : <strong>{detailMvt.depot_nom || 'Principal'}</strong></div>
-              <div>Date : {detailMvt.date_mouvement}</div>
-              <div>Type : <span className="badge badge-blue">{detailMvt.type_mouvement}</span></div>
-              <div>Variation : <strong>{detailMvt.quantite >= 0 ? `+${detailMvt.quantite}` : detailMvt.quantite} pcs</strong></div>
-              <div>Stock Avant → Après : <strong>{detailMvt.stock_avant} → {detailMvt.stock_apres} pcs</strong></div>
-              <div>Coût unitaire : {fmtDA(detailMvt.cout_unitaire)}</div>
-              <div>Document : {detailMvt.document_numero || '—'} ({detailMvt.document_type || '—'})</div>
-              <div>Tiers : {detailMvt.tiers_nom || '—'}</div>
-              <div>Motif : {detailMvt.motif || '—'}</div>
-              <div>Opérateur : {detailMvt.utilisateur}</div>
+              <div>{translateStatic("Produit :")}{" "}<strong>{detailMvt.produit_designation} ({detailMvt.produit_code})</strong></div>
+              <div>{translateStatic("Dépôt :")}{" "}<strong>{detailMvt.depot_nom || 'Principal'}</strong></div>
+              <div>{translateStatic("Date :")}{" "}{detailMvt.date_mouvement}</div>
+              <div>{translateStatic("Type :")}{" "}<span className="badge badge-blue">{detailMvt.type_mouvement}</span></div>
+              <div>{translateStatic("Variation :")}{" "}<strong>{detailMvt.quantite >= 0 ? `+${detailMvt.quantite}` : detailMvt.quantite} {" "}{translateStatic("pcs")}</strong></div>
+              <div>{translateStatic("Stock Avant → Après :")}{" "}<strong>{detailMvt.stock_avant} → {detailMvt.stock_apres} {" "}{translateStatic("pcs")}</strong></div>
+              <div>{translateStatic("Coût unitaire :")}{" "}{fmtDA(detailMvt.cout_unitaire)}</div>
+              <div>{translateStatic("Document :")}{" "}{detailMvt.document_numero || '—'} ({detailMvt.document_type || '—'})</div>
+              <div>{translateStatic("Tiers :")}{" "}{detailMvt.tiers_nom || '—'}</div>
+              <div>{translateStatic("Motif :")}{" "}{detailMvt.motif || '—'}</div>
+              <div>{translateStatic("Opérateur :")}{" "}{detailMvt.utilisateur}</div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
-              <button className="btn" onClick={() => setDetailMvt(null)}>Fermer</button>
+              <button className="btn" onClick={() => setDetailMvt(null)}>{translateStatic("Fermer")}</button>
             </div>
           </div>
         </div>
@@ -1356,11 +1327,11 @@ export function MouvementsStockPage({
       {showAjustModal && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 460 }}>
-            <h3 style={{ marginTop: 0 }}>⚙ Nouvel Ajustement de Stock</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("⚙ Nouvel Ajustement de Stock")}</h3>
             <form onSubmit={submitAjustement} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {depots.length > 0 && (
                 <div className="form-field">
-                  <label>Dépôt concerné</label>
+                  <label>{translateStatic("Dépôt concerné")}</label>
                   <select
                     className="select"
                     value={ajustDepotId}
@@ -1380,7 +1351,7 @@ export function MouvementsStockPage({
                 </div>
               )}
               <div className="form-field">
-                <label>Produit</label>
+                <label>{translateStatic("Produit")}</label>
                 <select
                   className="select"
                   value={ajustProdId}
@@ -1393,13 +1364,12 @@ export function MouvementsStockPage({
                 >
                   {produits.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.designation} (Dépôt: {getStockInDepot(p, ajustDepotId)} pcs)
-                    </option>
+                      {p.designation} {" "}{translateStatic("(Dépôt:")}{" "}{getStockInDepot(p, ajustDepotId)} {" "}{translateStatic("pcs)")}</option>
                   ))}
                 </select>
               </div>
               <div className="form-field">
-                <label>Nouveau Stock Réel (pièces)</label>
+                <label>{translateStatic("Nouveau Stock Réel (pièces)")}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -1411,7 +1381,7 @@ export function MouvementsStockPage({
                 />
               </div>
               <div className="form-field">
-                <label>Motif</label>
+                <label>{translateStatic("Motif")}</label>
                 <input
                   className="input"
                   value={ajustMotif}
@@ -1421,11 +1391,9 @@ export function MouvementsStockPage({
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="btn btn-muted" onClick={() => setShowAjustModal(false)}>
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-orange">
-                  Valider Ajustement
-                </button>
+                  {translateStatic("Valider Ajustement")}</button>
               </div>
             </form>
           </div>
@@ -1436,28 +1404,26 @@ export function MouvementsStockPage({
       {showCoherenceModal && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 680 }}>
-            <h3 style={{ marginTop: 0 }}>🩺 Contrôle de Cohérence Stock / Journal</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("🩺 Contrôle de Cohérence Stock / Journal")}</h3>
             {loadingCoh ? (
-              <p>Analyse en cours...</p>
+              <p>{translateStatic("Analyse en cours...")}</p>
             ) : ecarts.length === 0 ? (
               <div className="alert-box alert-success">
-                ✅ Aucun écart détecté — Tous les stocks produits correspondent exactement au cumul du journal des mouvements !
-              </div>
+                {translateStatic("✅ Aucun écart détecté — Tous les stocks produits correspondent exactement au cumul du journal des mouvements !")}</div>
             ) : (
               <>
                 <p style={{ color: 'var(--orange)', fontSize: 13 }}>
-                  ⚠️ {ecarts.length} écart(s) détecté(s) entre le stock actuel fiche produit et la somme des mouvements :
-                </p>
+                  ⚠️ {ecarts.length} {" "}{translateStatic("écart(s) détecté(s) entre le stock actuel fiche produit et la somme des mouvements :")}</p>
                 <div className="table-wrap" style={{ marginBottom: 12 }}>
                   <table>
                     <thead>
                       <tr>
-                        <th>Sel.</th>
-                        <th>Code</th>
-                        <th>Produit</th>
-                        <th>Stock Fiche</th>
-                        <th>Cumul Journal</th>
-                        <th>Écart</th>
+                        <th>{translateStatic("Sel.")}</th>
+                        <th>{translateStatic("Code")}</th>
+                        <th>{translateStatic("Produit")}</th>
+                        <th>{translateStatic("Stock Fiche")}</th>
+                        <th>{translateStatic("Cumul Journal")}</th>
+                        <th>{translateStatic("Écart")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1492,8 +1458,7 @@ export function MouvementsStockPage({
             )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button className="btn btn-muted" onClick={() => setShowCoherenceModal(false)}>
-                Fermer
-              </button>
+                {translateStatic("Fermer")}</button>
               {ecarts.length > 0 && (
                 <>
                   <button
@@ -1501,11 +1466,10 @@ export function MouvementsStockPage({
                     disabled={selectedIds.length === 0}
                     onClick={() => regulariser(selectedIds)}
                   >
-                    ⚡ Régulariser la sélection ({selectedIds.length})
+                    {translateStatic("⚡ Régulariser la sélection (")}{selectedIds.length})
                   </button>
                   <button className="btn btn-green" onClick={() => regulariser([])}>
-                    ⚡ Tout régulariser
-                  </button>
+                    {translateStatic("⚡ Tout régulariser")}</button>
                 </>
               )}
             </div>

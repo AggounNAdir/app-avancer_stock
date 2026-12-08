@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React from 'react';
 import {
   LayoutDashboard, Package, Users, FileText, ShoppingCart,
@@ -35,10 +36,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, unr
           <Store className="w-6 h-6" />
         </div>
         <div>
-          <h1 className="font-bold text-lg tracking-tight text-white">GestionStock Pro</h1>
+          <h1 className="font-bold text-lg tracking-tight text-white">{translateStatic("GestionStock Pro")}</h1>
           <span className="text-xs text-indigo-400 font-medium flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5" /> ERP Commercial v2.6
-          </span>
+            <ShieldCheck className="w-3.5 h-3.5" /> {" "}{translateStatic("ERP Commercial v2.6")}</span>
         </div>
       </div>
 
@@ -66,7 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, unr
       <div className="p-4 border-t border-slate-800 bg-slate-950/40 text-xs text-slate-400 flex items-center justify-between">
         <div className="flex items-center space-x-2">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
-          <span>Système Actif (Algérie)</span>
+          <span>{translateStatic("Système Actif (Algérie)")}</span>
         </div>
         {unreadCount > 0 && (
           <span className="bg-red-500 text-white px-2 py-0.5 rounded-full font-bold text-[10px]">

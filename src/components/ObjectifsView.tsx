@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React from 'react';
 import { Target, TrendingUp, Award } from 'lucide-react';
 import { StoreData } from '../types';
@@ -11,8 +12,8 @@ export const ObjectifsView: React.FC<ObjectifsViewProps> = ({ data }) => {
     <div className="space-y-6 animate-in fade-in">
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-slate-900">Objectifs & Commissions Vendeurs</h2>
-          <p className="text-sm text-slate-500 mt-1">Suivi des objectifs mensuels de chiffre d'affaires, taux d'atteinte et calcul des primes.</p>
+          <h2 className="text-2xl font-black text-slate-900">{translateStatic("Objectifs & Commissions Vendeurs")}</h2>
+          <p className="text-sm text-slate-500 mt-1">{translateStatic("Suivi des objectifs mensuels de chiffre d'affaires, taux d'atteinte et calcul des primes.")}</p>
         </div>
       </div>
 
@@ -37,17 +38,16 @@ export const ObjectifsView: React.FC<ObjectifsViewProps> = ({ data }) => {
               <div className="flex items-center justify-between border-b pb-3">
                 <div>
                   <h3 className="font-black text-lg text-slate-900">{v.nom}</h3>
-                  <span className="text-xs text-indigo-600 font-medium">Zone: {v.zone}</span>
+                  <span className="text-xs text-indigo-600 font-medium">{translateStatic("Zone:")}{" "}{v.zone}</span>
                 </div>
                 <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold">
-                  Mars 2026
-                </span>
+                  {translateStatic("Mars 2026")}</span>
               </div>
 
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-bold">
-                  <span className="text-slate-500">CA Réalisé / Objectif</span>
-                  <span className="text-slate-900">{caRealise.toLocaleString()} / {obj.objectif_ca.toLocaleString()} DA</span>
+                  <span className="text-slate-500">{translateStatic("CA Réalisé / Objectif")}</span>
+                  <span className="text-slate-900">{caRealise.toLocaleString()} / {obj.objectif_ca.toLocaleString()} {" "}{translateStatic("DA")}</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
                   <div
@@ -56,17 +56,17 @@ export const ObjectifsView: React.FC<ObjectifsViewProps> = ({ data }) => {
                   ></div>
                 </div>
                 <div className="flex justify-between text-[11px] text-slate-400 font-medium">
-                  <span>Taux d'atteinte: {ratio.toFixed(1)}%</span>
-                  <span>Commission: {obj.taux_commission_pct}%</span>
+                  <span>{translateStatic("Taux d'atteinte:")}{" "}{ratio.toFixed(1)}%</span>
+                  <span>{translateStatic("Commission:")}{" "}{obj.taux_commission_pct}%</span>
                 </div>
               </div>
 
               <div className="p-4 bg-emerald-50 rounded-xl flex items-center justify-between text-emerald-900">
                 <div className="flex items-center space-x-2">
                   <Award className="w-5 h-5 text-emerald-600" />
-                  <span className="text-xs font-bold">Prime & Commission Estimée:</span>
+                  <span className="text-xs font-bold">{translateStatic("Prime & Commission Estimée:")}</span>
                 </div>
-                <span className="font-black text-base">{commissionEstimee.toLocaleString()} DA</span>
+                <span className="font-black text-base">{commissionEstimee.toLocaleString()} {" "}{translateStatic("DA")}</span>
               </div>
             </div>
           );

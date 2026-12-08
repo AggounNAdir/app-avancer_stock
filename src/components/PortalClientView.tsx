@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
@@ -174,11 +175,11 @@ export function PortalClientView({
             type="button"
             className="mobile-menu-btn"
             onClick={() => setMobileMenuOpen(true)}
-            aria-label="Ouvrir le menu portail"
+            aria-label={translateStatic("Ouvrir le menu portail")}
           >
             <Menu size={20} />
           </button>
-          <span className="mobile-topbar-title">Portail Client · {sectionTitle}</span>
+          <span className="mobile-topbar-title">{translateStatic("Portail Client ·")}{" "}{sectionTitle}</span>
         </div>
         {profile && (
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--orange)', whiteSpace: 'nowrap' }}>
@@ -199,13 +200,13 @@ export function PortalClientView({
         <div className="sidebar-brand">
           <span className="brand-mark">
             <Globe size={18} strokeWidth={2.2} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-            <span>PORTAIL CLIENT</span>
+            <span>{translateStatic("PORTAIL CLIENT")}</span>
           </span>
           <button
             type="button"
             className="sidebar-close-btn"
             onClick={() => setMobileMenuOpen(false)}
-            aria-label="Fermer le menu"
+            aria-label={translateStatic("Fermer le menu")}
           >
             <X size={18} />
           </button>
@@ -218,7 +219,7 @@ export function PortalClientView({
           >
             <span className="nav-item-label">
               <Package size={15} />
-              <span>Catalogue &amp; Commande</span>
+              <span>{translateStatic("Catalogue & Commande")}</span>
             </span>
           </button>
           <button
@@ -228,7 +229,7 @@ export function PortalClientView({
           >
             <span className="nav-item-label">
               <Inbox size={15} />
-              <span>Mes Commandes ({commandes.length})</span>
+              <span>{translateStatic("Mes Commandes (")}{commandes.length})</span>
             </span>
           </button>
           <button
@@ -238,7 +239,7 @@ export function PortalClientView({
           >
             <span className="nav-item-label">
               <Receipt size={15} />
-              <span>Mes Factures ({factures.length})</span>
+              <span>{translateStatic("Mes Factures (")}{factures.length})</span>
             </span>
           </button>
           <button
@@ -248,7 +249,7 @@ export function PortalClientView({
           >
             <span className="nav-item-label">
               <BarChart3 size={15} />
-              <span>Situation de Compte</span>
+              <span>{translateStatic("Situation de Compte")}</span>
             </span>
           </button>
         </div>
@@ -257,10 +258,10 @@ export function PortalClientView({
             <div style={{ marginBottom: 10 }}>
               <div style={{ fontWeight: 700 }}>{profile.nom}</div>
               <div style={{ color: 'var(--muted)' }}>
-                {profile.code} • Tarif : {(profile.niveau_prix || 'detail').toUpperCase()}
+                {profile.code} {" "}{translateStatic("• Tarif :")}{" "}{(profile.niveau_prix || 'detail').toUpperCase()}
               </div>
               <div style={{ marginTop: 4, color: 'var(--orange)', fontWeight: 700 }}>
-                Solde : {fmtDA(profile.solde)}
+                {translateStatic("Solde :")}{" "}{fmtDA(profile.solde)}
               </div>
               {Number(profile.plafond_credit || 0) > 0 && (() => {
                 const pct = Math.round(
@@ -269,7 +270,7 @@ export function PortalClientView({
                 const over = profile.solde > Number(profile.plafond_credit);
                 return (
                   <div style={{ marginTop: 4, fontSize: 11, color: over ? 'var(--red)' : 'var(--muted)' }}>
-                    Plafond : {fmtDA(profile.plafond_credit)} ({pct}%)
+                    {translateStatic("Plafond :")}{" "}{fmtDA(profile.plafond_credit)} ({pct}%)
                   </div>
                 );
               })()}
@@ -282,7 +283,7 @@ export function PortalClientView({
             onClick={onLogout}
           >
             <LogOut size={14} />
-            <span>Déconnexion</span>
+            <span>{translateStatic("Déconnexion")}</span>
           </button>
         </div>
       </aside>
@@ -297,16 +298,15 @@ export function PortalClientView({
               <div>
                 <h2 className="page-title">
                   <Package size={20} />
-                  <span>Catalogue Tarifs Personnalisés</span>
+                  <span>{translateStatic("Catalogue Tarifs Personnalisés")}</span>
                 </h2>
                 <p className="page-subtitle">
-                  Les prix affichés incluent automatiquement votre niveau et vos prix spéciaux
-                </p>
+                  {translateStatic("Les prix affichés incluent automatiquement votre niveau et vos prix spéciaux")}</p>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input
                   className="input"
-                  placeholder="Rechercher produit..."
+                  placeholder={translateStatic("Rechercher produit...")}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -317,20 +317,20 @@ export function PortalClientView({
               <div className="card" style={{ marginBottom: 16 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                   <div>
-                    <strong>Panier en cours :</strong>{' '}
-                    {Object.keys(panier).length} produit(s) — Total estimé :{' '}
+                    <strong>{translateStatic("Panier en cours :")}</strong>{' '}
+                    {Object.keys(panier).length} {" "}{translateStatic("produit(s) — Total estimé :")}{' '}
                     <strong style={{ color: 'var(--green)' }}>{fmtDA(totalPanier)}</strong>
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <input
                       className="input"
-                      placeholder="Observations livraison..."
+                      placeholder={translateStatic("Observations livraison...")}
                       value={obs}
                       onChange={(e) => setObs(e.target.value)}
                     />
                     <button type="button" className="btn btn-green" onClick={passerCommande}>
                       <CheckCircle2 size={15} />
-                      <span>Envoyer la commande</span>
+                      <span>{translateStatic("Envoyer la commande")}</span>
                     </button>
                   </div>
                 </div>
@@ -346,8 +346,8 @@ export function PortalClientView({
                       {profile.bloquer_si_depasse
                         ? '🚫 Plafond de crédit dépassé : '
                         : '⚠️ Avertissement plafond de crédit : '}
-                      solde projeté{' '}
-                      <strong>{fmtDA(profile.solde + totalPanier)}</strong> &gt; plafond{' '}
+                      {translateStatic("solde projeté")}{' '}
+                      <strong>{fmtDA(profile.solde + totalPanier)}</strong> {" "}{translateStatic("> plafond")}{' '}
                       <strong>{fmtDA(profile.plafond_credit)}</strong>
                       {profile.bloquer_si_depasse
                         ? ' — commande bloquée jusqu’à régularisation.'
@@ -361,13 +361,13 @@ export function PortalClientView({
               <table>
                 <thead>
                   <tr>
-                    <th>Code</th>
-                    <th>Désignation</th>
-                    <th>Unité</th>
-                    <th>Cond.</th>
-                    <th>Prix Unitaire (Pièce)</th>
-                    <th>Stock Dispo</th>
-                    <th>Qté (Colis)</th>
+                    <th>{translateStatic("Code")}</th>
+                    <th>{translateStatic("Désignation")}</th>
+                    <th>{translateStatic("Unité")}</th>
+                    <th>{translateStatic("Cond.")}</th>
+                    <th>{translateStatic("Prix Unitaire (Pièce)")}</th>
+                    <th>{translateStatic("Stock Dispo")}</th>
+                    <th>{translateStatic("Qté (Colis)")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -383,11 +383,11 @@ export function PortalClientView({
                         <td>{p.code}</td>
                         <td>{p.designation}</td>
                         <td>{p.unite}</td>
-                        <td>x{p.facteur_conversion}</td>
+                        <td>{translateStatic("x")}{p.facteur_conversion}</td>
                         <td style={{ fontWeight: 700, color: 'var(--green)' }}>
                           {fmtDA(p.prix_unitaire)}
                         </td>
-                        <td>{p.stock_actuel} pcs</td>
+                        <td>{p.stock_actuel} {" "}{translateStatic("pcs")}</td>
                         <td>
                           <input
                             type="number"
@@ -412,18 +412,18 @@ export function PortalClientView({
             <div className="page-header">
               <h2 className="page-title">
                 <Inbox size={20} />
-                <span>Mes Commandes Portail</span>
+                <span>{translateStatic("Mes Commandes Portail")}</span>
               </h2>
             </div>
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Numéro</th>
-                    <th>Date</th>
-                    <th>Statut</th>
-                    <th>Montant Total</th>
-                    <th>Observations</th>
+                    <th>{translateStatic("Numéro")}</th>
+                    <th>{translateStatic("Date")}</th>
+                    <th>{translateStatic("Statut")}</th>
+                    <th>{translateStatic("Montant Total")}</th>
+                    <th>{translateStatic("Observations")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -459,19 +459,19 @@ export function PortalClientView({
             <div className="page-header">
               <h2 className="page-title">
                 <Receipt size={20} />
-                <span>Mes Factures</span>
+                <span>{translateStatic("Mes Factures")}</span>
               </h2>
             </div>
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Numéro</th>
-                    <th>Date</th>
-                    <th>HT</th>
-                    <th>TVA</th>
-                    <th>Total TTC</th>
-                    <th>Statut</th>
+                    <th>{translateStatic("Numéro")}</th>
+                    <th>{translateStatic("Date")}</th>
+                    <th>{translateStatic("HT")}</th>
+                    <th>{translateStatic("TVA")}</th>
+                    <th>{translateStatic("Total TTC")}</th>
+                    <th>{translateStatic("Statut")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -498,22 +498,22 @@ export function PortalClientView({
             <div className="page-header">
               <h2 className="page-title">
                 <BarChart3 size={20} />
-                <span>Relevé de Situation</span>
+                <span>{translateStatic("Relevé de Situation")}</span>
               </h2>
               <div className="badge badge-orange" style={{ fontSize: 14, padding: '6px 12px' }}>
-                Solde Final : {fmtDA(situation.solde_final)}
+                {translateStatic("Solde Final :")}{" "}{fmtDA(situation.solde_final)}
               </div>
             </div>
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>Document</th>
-                    <th>Libellé</th>
-                    <th>Débit</th>
-                    <th>Crédit</th>
-                    <th>Solde</th>
+                    <th>{translateStatic("Date")}</th>
+                    <th>{translateStatic("Document")}</th>
+                    <th>{translateStatic("Libellé")}</th>
+                    <th>{translateStatic("Débit")}</th>
+                    <th>{translateStatic("Crédit")}</th>
+                    <th>{translateStatic("Solde")}</th>
                   </tr>
                 </thead>
                 <tbody>

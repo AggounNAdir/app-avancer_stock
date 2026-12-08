@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useRef } from 'react';
 import { MapPin } from 'lucide-react';
 import { StoreData } from '../types';
@@ -54,8 +55,8 @@ export const CarteTourneeView: React.FC<CarteTourneeViewProps> = ({ data }) => {
     <div className="space-y-6 animate-in fade-in h-[calc(100vh-7rem)] flex flex-col">
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-slate-900">Carte Interactive des Tournées GPS & Clients</h2>
-          <p className="text-sm text-slate-500 mt-1">Visualisation géographique des clients actifs, encours et itinéraires OpenStreetMap.</p>
+          <h2 className="text-2xl font-black text-slate-900">{translateStatic("Carte Interactive des Tournées GPS & Clients")}</h2>
+          <p className="text-sm text-slate-500 mt-1">{translateStatic("Visualisation géographique des clients actifs, encours et itinéraires OpenStreetMap.")}</p>
         </div>
       </div>
 

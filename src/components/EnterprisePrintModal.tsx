@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fmtDA } from '../api.ts';
@@ -677,11 +678,10 @@ export function BonPrintModal({
         >
           <div>
             <strong style={{ fontSize: 15 }}>
-              🖨 Aperçu Impression Pro — {bon.numero}
+              {translateStatic("🖨 Aperçu Impression Pro —")}{" "}{bon.numero}
             </strong>
             <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-              Format sobre éco-encre ({paperSize.toUpperCase()}) lisible en couleur comme en noir &amp; blanc
-            </div>
+              {translateStatic("Format sobre éco-encre (")}{paperSize.toUpperCase()}{translateStatic(") lisible en couleur comme en noir & blanc")}</div>
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -692,23 +692,21 @@ export function BonPrintModal({
                 style={{ borderRadius: 0, padding: '5px 10px' }}
                 onClick={() => setPaperSize('a4')}
               >
-                📄 A4
-              </button>
+                {translateStatic("📄 A4")}</button>
               <button
                 type="button"
                 className={`btn ${paperSize === 'a5' ? '' : 'btn-muted'}`}
                 style={{ borderRadius: 0, padding: '5px 10px' }}
                 onClick={() => setPaperSize('a5')}
               >
-                📋 A5
-              </button>
+                {translateStatic("📋 A5")}</button>
             </div>
 
             <select
               className="select"
               value={printTheme}
               onChange={(e) => changePrintTheme(e.target.value as PrintThemeKey)}
-              title="Style couleur d'impression"
+              title={translateStatic("Style couleur d'impression")}
               style={{ padding: '5px 8px', fontSize: 12 }}
             >
               {(Object.keys(PRINT_THEMES) as PrintThemeKey[]).map((k) => (
@@ -725,8 +723,8 @@ export function BonPrintModal({
                 onChange={(e) => setDocStyle(e.target.value as any)}
                 style={{ padding: '5px 8px', fontSize: 12 }}
               >
-                <option value="standard">Bon de Vente Chiffré</option>
-                <option value="livraison_sans_prix">Bon de Livraison (sans prix)</option>
+                <option value="standard">{translateStatic("Bon de Vente Chiffré")}</option>
+                <option value="livraison_sans_prix">{translateStatic("Bon de Livraison (sans prix)")}</option>
               </select>
             )}
 
@@ -736,8 +734,7 @@ export function BonPrintModal({
                 checked={showTvaDetail}
                 onChange={(e) => setShowTvaDetail(e.target.checked)}
               />
-              Ventilation TVA
-            </label>
+              {translateStatic("Ventilation TVA")}</label>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, cursor: 'pointer' }}>
               <input
@@ -745,8 +742,7 @@ export function BonPrintModal({
                 checked={showSignatures}
                 onChange={(e) => setShowSignatures(e.target.checked)}
               />
-              Signatures
-            </label>
+              {translateStatic("Signatures")}</label>
 
             <button
               type="button"
@@ -755,16 +751,13 @@ export function BonPrintModal({
                 downloadHtmlFile(buildStandaloneHtml(), `${bon.numero}_${paperSize.toUpperCase()}.html`)
               }
             >
-              📥 Télécharger HTML
-            </button>
+              {translateStatic("📥 Télécharger HTML")}</button>
 
             <button type="button" className="btn btn-green" onClick={() => window.print()}>
-              🖨 Imprimer / PDF
-            </button>
+              {translateStatic("🖨 Imprimer / PDF")}</button>
 
             <button type="button" className="btn btn-muted" onClick={onClose}>
-              Fermer
-            </button>
+              {translateStatic("Fermer")}</button>
           </div>
         </div>
 
@@ -791,8 +784,7 @@ export function BonPrintModal({
                 zIndex: 2,
               }}
             >
-              ANNULÉ
-            </div>
+              {translateStatic("ANNULÉ")}</div>
           )}
 
           {/* En-tête Société + Cadre Document */}
@@ -811,7 +803,7 @@ export function BonPrintModal({
               {logoSrc && (
                 <img
                   src={logoSrc}
-                  alt="Logo entreprise"
+                  alt={translateStatic("Logo entreprise")}
                   style={{ maxHeight: 54, maxWidth: 160, objectFit: 'contain', marginBottom: 6, display: 'block' }}
                 />
               )}
@@ -872,26 +864,26 @@ export function BonPrintModal({
                 {docTitle}
               </div>
               <div style={{ fontSize: 15, fontWeight: 800, marginTop: 8, color: '#0f172a' }}>
-                N° {bon.numero}
+                {translateStatic("N°")}{" "}{bon.numero}
               </div>
               <div style={{ fontSize: 11.5, color: '#475569', marginTop: 4, lineHeight: 1.5 }}>
                 <div>
-                  Date : <strong style={{ color: '#0f172a' }}>{bon.date_bon}</strong>
+                  {translateStatic("Date :")}{" "}<strong style={{ color: '#0f172a' }}>{bon.date_bon}</strong>
                 </div>
                 {bon.date_echeance && (
                   <div>
-                    Échéance : <strong style={{ color: '#0f172a' }}>{bon.date_echeance}</strong>
+                    {translateStatic("Échéance :")}{" "}<strong style={{ color: '#0f172a' }}>{bon.date_echeance}</strong>
                   </div>
                 )}
                 <div>
-                  Statut :{' '}
+                  {translateStatic("Statut :")}{' '}
                   <strong style={{ color: bon.statut === 'Annulé' ? '#dc2626' : '#0f172a' }}>
                     {bon.statut}
                   </strong>
                 </div>
                 {bon.facture_numero && (
                   <div>
-                    Facture : <strong style={{ color: '#0f172a' }}>{bon.facture_numero}</strong>
+                    {translateStatic("Facture :")}{" "}<strong style={{ color: '#0f172a' }}>{bon.facture_numero}</strong>
                   </div>
                 )}
               </div>
@@ -947,10 +939,10 @@ export function BonPrintModal({
                     {tiersEmail ? ` · ${tiersEmail}` : ''}
                   </div>
                 )}
-                {tiersNif && <div>NIF : {tiersNif}</div>}
+                {tiersNif && <div>{translateStatic("NIF :")}{" "}{tiersNif}</div>}
                 {tiersSolde !== undefined && tiersCode !== 'CLT-COMPTOIR' && (
                   <div style={{ marginTop: 2, color: '#334155' }}>
-                    Solde compte actuel : <strong>{fmtDA(tiersSolde)}</strong>
+                    {translateStatic("Solde compte actuel :")}{" "}<strong>{fmtDA(tiersSolde)}</strong>
                   </div>
                 )}
               </div>
@@ -973,27 +965,25 @@ export function BonPrintModal({
                   marginBottom: 4,
                 }}
               >
-                Références &amp; Règlement
-              </div>
+                {translateStatic("Références & Règlement")}</div>
               <div style={{ fontSize: 11.5, color: '#334155', lineHeight: 1.55 }}>
                 <div>
-                  Volume : <strong>{totalArticles}</strong> art. ·{' '}
-                  <strong>{totalPieces}</strong> unité(s) ·{' '}
-                  <strong>{totalCartons.toFixed(2).replace(/\.00$/, '')}</strong> colis
-                </div>
+                  {translateStatic("Volume :")}{" "}<strong>{totalArticles}</strong> {" "}{translateStatic("art. ·")}{' '}
+                  <strong>{totalPieces}</strong> {" "}{translateStatic("unité(s) ·")}{' '}
+                  <strong>{totalCartons.toFixed(2).replace(/\.00$/, '')}</strong> {" "}{translateStatic("colis")}</div>
                 {bon.mode_reglement && (
                   <div>
-                    Mode de règlement : <strong>{bon.mode_reglement}</strong>
+                    {translateStatic("Mode de règlement :")}{" "}<strong>{bon.mode_reglement}</strong>
                   </div>
                 )}
                 {bon.caissier_nom && (
                   <div>
-                    Établi par : <strong>{bon.caissier_nom}</strong>
+                    {translateStatic("Établi par :")}{" "}<strong>{bon.caissier_nom}</strong>
                   </div>
                 )}
                 {bon.observations && (
                   <div>
-                    Observations : <em>{bon.observations}</em>
+                    {translateStatic("Observations :")}{" "}<em>{bon.observations}</em>
                   </div>
                 )}
               </div>
@@ -1005,16 +995,16 @@ export function BonPrintModal({
             <thead>
               <tr>
                 <th style={{ width: 32, textAlign: 'center' }}>#</th>
-                <th style={{ width: 78 }}>Réf.</th>
-                <th>Désignation</th>
-                <th style={{ width: 108, textAlign: 'right' }}>Qté / Colis</th>
+                <th style={{ width: 78 }}>{translateStatic("Réf.")}</th>
+                <th>{translateStatic("Désignation")}</th>
+                <th style={{ width: 108, textAlign: 'right' }}>{translateStatic("Qté / Colis")}</th>
                 {!hidePrices && (
                   <>
-                    <th style={{ width: 88, textAlign: 'right' }}>P.U. HT</th>
-                    {isVente && <th style={{ width: 74, textAlign: 'right' }}>Remise</th>}
-                    <th style={{ width: 92, textAlign: 'right' }}>Total HT</th>
-                    <th style={{ width: 48, textAlign: 'center' }}>TVA</th>
-                    <th style={{ width: 100, textAlign: 'right' }}>Total TTC</th>
+                    <th style={{ width: 88, textAlign: 'right' }}>{translateStatic("P.U. HT")}</th>
+                    {isVente && <th style={{ width: 74, textAlign: 'right' }}>{translateStatic("Remise")}</th>}
+                    <th style={{ width: 92, textAlign: 'right' }}>{translateStatic("Total HT")}</th>
+                    <th style={{ width: 48, textAlign: 'center' }}>{translateStatic("TVA")}</th>
+                    <th style={{ width: 100, textAlign: 'right' }}>{translateStatic("Total TTC")}</th>
                   </>
                 )}
               </tr>
@@ -1040,7 +1030,7 @@ export function BonPrintModal({
                       <div style={{ fontWeight: 600 }}>{l.designation}</div>
                       {l.barcode && (
                         <div style={{ fontSize: 9.5, color: '#64748b' }}>
-                          CB : {l.barcode}
+                          {translateStatic("CB :")}{" "}{l.barcode}
                         </div>
                       )}
                     </td>
@@ -1101,15 +1091,15 @@ export function BonPrintModal({
                   <table className="erp-print-table" style={{ fontSize: 11 }}>
                     <thead>
                       <tr>
-                        <th>Taux TVA</th>
-                        <th style={{ textAlign: 'right' }}>Base HT</th>
-                        <th style={{ textAlign: 'right' }}>Montant TVA</th>
+                        <th>{translateStatic("Taux TVA")}</th>
+                        <th style={{ textAlign: 'right' }}>{translateStatic("Base HT")}</th>
+                        <th style={{ textAlign: 'right' }}>{translateStatic("Montant TVA")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {breakdown.buckets.map((b) => (
                         <tr key={b.taux}>
-                          <td>TVA {b.taux}%</td>
+                          <td>{translateStatic("TVA")}{" "}{b.taux}%</td>
                           <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                             {fmtDA(b.baseHT)}
                           </td>
@@ -1140,8 +1130,7 @@ export function BonPrintModal({
                       fontSize: 9.5,
                     }}
                   >
-                    Arrêté le présent bon à la somme de :
-                  </div>
+                    {translateStatic("Arrêté le présent bon à la somme de :")}</div>
                   <div style={{ fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
                     {montantEnLettresDA(breakdown.totalTTC)}
                   </div>
@@ -1158,23 +1147,23 @@ export function BonPrintModal({
                 }}
               >
                 <div className="erp-sum-row">
-                  <span>Total Brut HT</span>
+                  <span>{translateStatic("Total Brut HT")}</span>
                   <strong>{fmtDA(breakdown.totalBrutHT)}</strong>
                 </div>
                 {breakdown.remiseGlobaleHT > 0 && (
                   <>
                     <div className="erp-sum-row" style={{ color: '#b45309' }}>
-                      <span>Remise globale HT</span>
+                      <span>{translateStatic("Remise globale HT")}</span>
                       <strong>-{fmtDA(breakdown.remiseGlobaleHT)}</strong>
                     </div>
                     <div className="erp-sum-row">
-                      <span>Total Net HT</span>
+                      <span>{translateStatic("Total Net HT")}</span>
                       <strong>{fmtDA(breakdown.netHT)}</strong>
                     </div>
                   </>
                 )}
                 <div className="erp-sum-row">
-                  <span>Total TVA</span>
+                  <span>{translateStatic("Total TVA")}</span>
                   <strong>{fmtDA(breakdown.totalTVA)}</strong>
                 </div>
                 <div
@@ -1188,18 +1177,18 @@ export function BonPrintModal({
                     padding: '8px 10px',
                   }}
                 >
-                  <span>NET À PAYER TTC</span>
+                  <span>{translateStatic("NET À PAYER TTC")}</span>
                   <span>{fmtDA(breakdown.totalTTC)}</span>
                 </div>
                 {isVente && (
                   <>
                     <div className="erp-sum-row">
-                      <span>Versé ({bon.mode_reglement || 'Espèces'})</span>
+                      <span>{translateStatic("Versé (")}{bon.mode_reglement || 'Espèces'})</span>
                       <strong>{fmtDA(montantVerse)}</strong>
                     </div>
                     {renduMonnaie > 0 && (
                       <div className="erp-sum-row" style={{ color: '#047857' }}>
-                        <span>Rendu monnaie</span>
+                        <span>{translateStatic("Rendu monnaie")}</span>
                         <strong>{fmtDA(renduMonnaie)}</strong>
                       </div>
                     )}
@@ -1230,13 +1219,13 @@ export function BonPrintModal({
               }}
             >
               <div className="erp-sign-box">
-                <strong>Cachet &amp; Signature Émetteur</strong>
+                <strong>{translateStatic("Cachet & Signature Émetteur")}</strong>
               </div>
               <div className="erp-sign-box">
-                <strong>Visa Contrôle / Magasin</strong>
+                <strong>{translateStatic("Visa Contrôle / Magasin")}</strong>
               </div>
               <div className="erp-sign-box">
-                <strong>Réception {isVente ? 'Client' : 'Fournisseur'}</strong>
+                <strong>{translateStatic("Réception")}{" "}{isVente ? 'Client' : 'Fournisseur'}</strong>
               </div>
             </div>
           )}
@@ -1253,7 +1242,7 @@ export function BonPrintModal({
             }}
           >
             <span>{profil?.pied_page || 'Document commercial généré par Gestion Stock Pro'}</span>
-            <span>Édité le {new Date().toLocaleDateString('fr-FR')}</span>
+            <span>{translateStatic("Édité le")}{" "}{new Date().toLocaleDateString('fr-FR')}</span>
           </div>
         </div>
       </div>
@@ -1474,11 +1463,10 @@ export function SituationPrintModal({
         >
           <div>
             <strong style={{ fontSize: 15 }}>
-              🖨 Aperçu Impression Relevé — {ledger.tiers_nom}
+              {translateStatic("🖨 Aperçu Impression Relevé —")}{" "}{ledger.tiers_nom}
             </strong>
             <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-              Format grand livre comptable A4 éco-encre, lisible en couleur comme en noir &amp; blanc
-            </div>
+              {translateStatic("Format grand livre comptable A4 éco-encre, lisible en couleur comme en noir & blanc")}</div>
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1486,7 +1474,7 @@ export function SituationPrintModal({
               className="select"
               value={printTheme}
               onChange={(e) => changePrintTheme(e.target.value as PrintThemeKey)}
-              title="Style couleur d'impression"
+              title={translateStatic("Style couleur d'impression")}
               style={{ padding: '5px 8px', fontSize: 12 }}
             >
               {(Object.keys(PRINT_THEMES) as PrintThemeKey[]).map((k) => (
@@ -1502,9 +1490,9 @@ export function SituationPrintModal({
               onChange={(e) => setFilterMode(e.target.value as any)}
               style={{ padding: '5px 8px', fontSize: 12 }}
             >
-              <option value="all">Toutes les opérations ({(ledger.lignes || []).length})</option>
+              <option value="all">{translateStatic("Toutes les opérations (")}{(ledger.lignes || []).length})</option>
               <option value="versements">
-                Versements uniquement ({(ledger.versements || []).length})
+                {translateStatic("Versements uniquement (")}{(ledger.versements || []).length})
               </option>
             </select>
 
@@ -1514,8 +1502,7 @@ export function SituationPrintModal({
                 checked={showSignatures}
                 onChange={(e) => setShowSignatures(e.target.checked)}
               />
-              Cadres signatures
-            </label>
+              {translateStatic("Cadres signatures")}</label>
 
             <button
               type="button"
@@ -1527,16 +1514,13 @@ export function SituationPrintModal({
                 )
               }
             >
-              📥 Télécharger HTML
-            </button>
+              {translateStatic("📥 Télécharger HTML")}</button>
 
             <button type="button" className="btn btn-green" onClick={() => window.print()}>
-              🖨 Imprimer / PDF
-            </button>
+              {translateStatic("🖨 Imprimer / PDF")}</button>
 
             <button type="button" className="btn btn-muted" onClick={onClose}>
-              Fermer
-            </button>
+              {translateStatic("Fermer")}</button>
           </div>
         </div>
 
@@ -1557,7 +1541,7 @@ export function SituationPrintModal({
               {logoSrc && (
                 <img
                   src={logoSrc}
-                  alt="Logo"
+                  alt={translateStatic("Logo")}
                   style={{ maxHeight: 52, maxWidth: 160, objectFit: 'contain', marginBottom: 6, display: 'block' }}
                 />
               )}
@@ -1611,14 +1595,13 @@ export function SituationPrintModal({
               </div>
               <div style={{ fontSize: 11.5, color: '#475569', marginTop: 8, lineHeight: 1.55 }}>
                 <div>
-                  Période : <strong style={{ color: '#0f172a' }}>{du || 'Origine'} → {au || "Aujourd'hui"}</strong>
+                  {translateStatic("Période :")}{" "}<strong style={{ color: '#0f172a' }}>{du || 'Origine'} → {au || "Aujourd'hui"}</strong>
                 </div>
                 <div>
-                  Édité le : <strong style={{ color: '#0f172a' }}>{new Date().toLocaleDateString('fr-FR')}</strong>
+                  {translateStatic("Édité le :")}{" "}<strong style={{ color: '#0f172a' }}>{new Date().toLocaleDateString('fr-FR')}</strong>
                 </div>
                 <div>
-                  Lignes : <strong style={{ color: '#0f172a' }}>{rows.length}</strong> opération(s)
-                </div>
+                  {translateStatic("Lignes :")}{" "}<strong style={{ color: '#0f172a' }}>{rows.length}</strong> {" "}{translateStatic("opération(s)")}</div>
               </div>
             </div>
           </div>
@@ -1649,7 +1632,7 @@ export function SituationPrintModal({
                   marginBottom: 4,
                 }}
               >
-                Compte {isClient ? 'Client' : 'Fournisseur'}
+                {translateStatic("Compte")}{" "}{isClient ? 'Client' : 'Fournisseur'}
               </div>
               <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}>
                 {ledger.tiers_nom}{' '}
@@ -1670,23 +1653,21 @@ export function SituationPrintModal({
                     {ledger.tiers_email ? ` · ${ledger.tiers_email}` : ''}
                   </div>
                 )}
-                {ledger.tiers_nif && <div>NIF : {ledger.tiers_nif}</div>}
+                {ledger.tiers_nif && <div>{translateStatic("NIF :")}{" "}{ledger.tiers_nif}</div>}
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
               <div style={{ border: `1px solid ${th.cardBorder}`, background: '#ffffff', borderRadius: 5, padding: '8px 10px' }}>
                 <div style={{ fontSize: 10, color: '#475569', textTransform: 'uppercase', fontWeight: 600 }}>
-                  Report Début Période
-                </div>
+                  {translateStatic("Report Début Période")}</div>
                 <div style={{ fontSize: 14, fontWeight: 700, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                   {fmtDA(ledger.solde_report)}
                 </div>
               </div>
               <div style={{ border: `1px solid ${th.cardBorder}`, background: '#ffffff', borderRadius: 5, padding: '8px 10px' }}>
                 <div style={{ fontSize: 10, color: '#475569', textTransform: 'uppercase', fontWeight: 600 }}>
-                  Total Débit (+)
-                </div>
+                  {translateStatic("Total Débit (+)")}</div>
                 <div
                   style={{
                     fontSize: 14,
@@ -1701,8 +1682,7 @@ export function SituationPrintModal({
               </div>
               <div style={{ border: `1px solid ${th.cardBorder}`, background: '#ffffff', borderRadius: 5, padding: '8px 10px' }}>
                 <div style={{ fontSize: 10, color: '#475569', textTransform: 'uppercase', fontWeight: 600 }}>
-                  Total Crédit (-)
-                </div>
+                  {translateStatic("Total Crédit (-)")}</div>
                 <div
                   style={{
                     fontSize: 14,
@@ -1725,8 +1705,7 @@ export function SituationPrintModal({
                 }}
               >
                 <div style={{ fontSize: 10, color: th.totalText, textTransform: 'uppercase', fontWeight: 700 }}>
-                  Solde Net Final
-                </div>
+                  {translateStatic("Solde Net Final")}</div>
                 <div style={{ fontSize: 14, fontWeight: 800, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                   {fmtDA(ledger.solde_final)}
                 </div>
@@ -1738,21 +1717,21 @@ export function SituationPrintModal({
           <table className="erp-print-table">
             <thead>
               <tr>
-                <th style={{ width: 78 }}>Date</th>
-                <th style={{ width: 115 }}>N° Pièce</th>
-                <th>Nature / Libellé</th>
-                <th>Observations</th>
-                <th style={{ width: 92, textAlign: 'right' }}>Débit</th>
-                <th style={{ width: 92, textAlign: 'right' }}>Crédit</th>
-                <th style={{ width: 104, textAlign: 'right' }}>Solde Cumulé</th>
+                <th style={{ width: 78 }}>{translateStatic("Date")}</th>
+                <th style={{ width: 115 }}>{translateStatic("N° Pièce")}</th>
+                <th>{translateStatic("Nature / Libellé")}</th>
+                <th>{translateStatic("Observations")}</th>
+                <th style={{ width: 92, textAlign: 'right' }}>{translateStatic("Débit")}</th>
+                <th style={{ width: 92, textAlign: 'right' }}>{translateStatic("Crédit")}</th>
+                <th style={{ width: 104, textAlign: 'right' }}>{translateStatic("Solde Cumulé")}</th>
               </tr>
             </thead>
             <tbody>
               <tr style={{ background: th.cardBg }}>
                 <td>{du || '—'}</td>
-                <td style={{ fontWeight: 700 }}>REPORT</td>
+                <td style={{ fontWeight: 700 }}>{translateStatic("REPORT")}</td>
                 <td>
-                  <strong>Report à nouveau début de période</strong>
+                  <strong>{translateStatic("Report à nouveau début de période")}</strong>
                 </td>
                 <td style={{ color: '#64748b' }}>—</td>
                 <td style={{ textAlign: 'right' }}>—</td>
@@ -1793,16 +1772,14 @@ export function SituationPrintModal({
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={7} style={{ textAlign: 'center', color: '#64748b', padding: 14 }}>
-                    Aucune opération enregistrée sur cette période.
-                  </td>
+                    {translateStatic("Aucune opération enregistrée sur cette période.")}</td>
                 </tr>
               )}
             </tbody>
             <tfoot>
               <tr style={{ background: th.totalBg, color: th.totalText, fontWeight: 800 }}>
                 <td colSpan={4} style={{ textAlign: 'right', borderTop: `2px solid ${th.accent}` }}>
-                  TOTAUX PÉRIODE / SOLDE FINAL :
-                </td>
+                  {translateStatic("TOTAUX PÉRIODE / SOLDE FINAL :")}</td>
                 <td style={{ textAlign: 'right', borderTop: `2px solid ${th.accent}`, fontVariantNumeric: 'tabular-nums' }}>
                   {fmtDA(ledger.total_debit)}
                 </td>
@@ -1842,14 +1819,14 @@ export function SituationPrintModal({
                 fontSize: 9.5,
               }}
             >
-              Arrêté le solde du présent relevé à la somme de :{' '}
+              {translateStatic("Arrêté le solde du présent relevé à la somme de :")}{' '}
             </span>
             <strong>{montantEnLettresDA(ledger.solde_final)}</strong>
           </div>
 
           {ledger.solde_global !== ledger.solde_final && (
             <div style={{ marginTop: 6, fontSize: 11, color: '#475569' }}>
-              Solde global actuel du compte (toutes périodes) :{' '}
+              {translateStatic("Solde global actuel du compte (toutes périodes) :")}{' '}
               <strong style={{ color: '#0f172a' }}>{fmtDA(ledger.solde_global)}</strong>
             </div>
           )}
@@ -1864,11 +1841,11 @@ export function SituationPrintModal({
               }}
             >
               <div className="erp-sign-box">
-                <strong>Visa Service Comptabilité / Direction</strong>
+                <strong>{translateStatic("Visa Service Comptabilité / Direction")}</strong>
               </div>
               <div className="erp-sign-box">
                 <strong>
-                  Bon pour accord / Cachet &amp; Signature {isClient ? 'Client' : 'Fournisseur'}
+                  {translateStatic("Bon pour accord / Cachet & Signature")}{" "}{isClient ? 'Client' : 'Fournisseur'}
                 </strong>
               </div>
             </div>
@@ -1888,7 +1865,7 @@ export function SituationPrintModal({
             <span>
               {activeProfil?.pied_page || 'Relevé comptable certifié — Gestion Stock Pro'}
             </span>
-            <span>Édité le {new Date().toLocaleDateString('fr-FR')}</span>
+            <span>{translateStatic("Édité le")}{" "}{new Date().toLocaleDateString('fr-FR')}</span>
           </div>
         </div>
       </div>

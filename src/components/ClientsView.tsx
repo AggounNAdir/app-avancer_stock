@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useState } from 'react';
 import { Users, Plus, Upload, Search, ShieldAlert, CreditCard } from 'lucide-react';
 import { StoreData, Client } from '../types';
@@ -74,8 +75,8 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
     <div className="space-y-6 animate-in fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
         <div>
-          <h2 className="text-2xl font-black text-slate-900">Portefeuille Clients & Plafonds de Crédit</h2>
-          <p className="text-sm text-slate-500 mt-1">Gestion des clients, encours, limites de crédit et blocage automatique.</p>
+          <h2 className="text-2xl font-black text-slate-900">{translateStatic("Portefeuille Clients & Plafonds de Crédit")}</h2>
+          <p className="text-sm text-slate-500 mt-1">{translateStatic("Gestion des clients, encours, limites de crédit et blocage automatique.")}</p>
         </div>
         <div className="flex items-center space-x-3">
           <button
@@ -83,14 +84,14 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
             className="flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-md shadow-emerald-600/20 transition-all"
           >
             <Upload className="w-4 h-4" />
-            <span>Importer Clients</span>
+            <span>{translateStatic("Importer Clients")}</span>
           </button>
           <button
             onClick={() => setShowModal(true)}
             className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-md shadow-indigo-600/20 transition-all"
           >
             <Plus className="w-4 h-4" />
-            <span>Nouveau Client</span>
+            <span>{translateStatic("Nouveau Client")}</span>
           </button>
         </div>
       </div>
@@ -101,13 +102,13 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
           <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            placeholder="Rechercher client (nom, code, téléphone)..."
+            placeholder={translateStatic("Rechercher client (nom, code, téléphone)...")}
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
           />
         </div>
-        <span className="text-sm font-semibold text-slate-500">{filteredClients.length} clients enregistrés</span>
+        <span className="text-sm font-semibold text-slate-500">{filteredClients.length} {" "}{translateStatic("clients enregistrés")}</span>
       </div>
 
       {/* Clients Table */}
@@ -116,12 +117,12 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
-                <th className="p-4">Code & Nom</th>
-                <th className="p-4">Type</th>
-                <th className="p-4">Téléphone / Ville</th>
-                <th className="p-4">Solde / Encours</th>
-                <th className="p-4">Plafond de Crédit</th>
-                <th className="p-4">Utilisation du Crédit</th>
+                <th className="p-4">{translateStatic("Code & Nom")}</th>
+                <th className="p-4">{translateStatic("Type")}</th>
+                <th className="p-4">{translateStatic("Téléphone / Ville")}</th>
+                <th className="p-4">{translateStatic("Solde / Encours")}</th>
+                <th className="p-4">{translateStatic("Plafond de Crédit")}</th>
+                <th className="p-4">{translateStatic("Utilisation du Crédit")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -144,11 +145,9 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
                       <span className="text-xs text-slate-400">{c.ville}</span>
                     </td>
                     <td className="p-4 font-black text-slate-900">
-                      {c.solde.toLocaleString()} DA
-                      {isOver && (
+                      {c.solde.toLocaleString()} {" "}{translateStatic("DA")}{isOver && (
                         <span className="block text-[10px] text-red-600 font-bold flex items-center gap-1">
-                          <ShieldAlert className="w-3 h-3" /> Dépassement plafond !
-                        </span>
+                          <ShieldAlert className="w-3 h-3" /> {" "}{translateStatic("Dépassement plafond !")}</span>
                       )}
                     </td>
                     <td className="p-4 font-semibold text-slate-600">
@@ -159,7 +158,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
                         <div>
                           <div className="flex justify-between text-xs font-bold mb-1">
                             <span className={ratio > 90 ? 'text-red-600' : 'text-slate-600'}>{ratio.toFixed(0)}%</span>
-                            {c.bloquer_si_depasse === 1 && <span className="text-[10px] text-amber-600 font-semibold">Bloqué si dépasse</span>}
+                            {c.bloquer_si_depasse === 1 && <span className="text-[10px] text-amber-600 font-semibold">{translateStatic("Bloqué si dépasse")}</span>}
                           </div>
                           <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                             <div
@@ -169,7 +168,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
                           </div>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-400 italic">Crédit illimité</span>
+                        <span className="text-xs text-slate-400 italic">{translateStatic("Crédit illimité")}</span>
                       )}
                     </td>
                   </tr>
@@ -184,11 +183,11 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
       {showModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <h3 className="text-xl font-black text-slate-900">Ajouter un Client</h3>
+            <h3 className="text-xl font-black text-slate-900">{translateStatic("Ajouter un Client")}</h3>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Code Client</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Code Client")}</label>
                   <input
                     type="text"
                     value={form.code}
@@ -198,32 +197,32 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Type de Client</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Type de Client")}</label>
                   <select
                     value={form.type_client}
                     onChange={e => setForm({ ...form, type_client: e.target.value as any })}
                     className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
                   >
-                    <option value="Gros">Gros</option>
-                    <option value="Demi-Gros">Demi-Gros</option>
-                    <option value="Détail">Détail</option>
+                    <option value="Gros">{translateStatic("Gros")}</option>
+                    <option value="Demi-Gros">{translateStatic("Demi-Gros")}</option>
+                    <option value="Détail">{translateStatic("Détail")}</option>
                   </select>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Raison Sociale / Nom</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Raison Sociale / Nom")}</label>
                 <input
                   type="text"
                   value={form.nom}
                   onChange={e => setForm({ ...form, nom: e.target.value })}
-                  placeholder="Ex: Superette El-Badr"
+                  placeholder={translateStatic("Ex: Superette El-Badr")}
                   className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
                   required
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Téléphone</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Téléphone")}</label>
                   <input
                     type="text"
                     value={form.telephone}
@@ -232,7 +231,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Ville</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Ville")}</label>
                   <input
                     type="text"
                     value={form.ville}
@@ -243,7 +242,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Plafond de Crédit (DA)</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Plafond de Crédit (DA)")}</label>
                   <input
                     type="number"
                     value={form.plafond_credit}
@@ -253,14 +252,14 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Blocage si Dépassement</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Blocage si Dépassement")}</label>
                   <select
                     value={form.bloquer_si_depasse}
                     onChange={e => setForm({ ...form, bloquer_si_depasse: Number(e.target.value) })}
                     className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
                   >
-                    <option value={1}>Oui (Bloquer vente)</option>
-                    <option value={0}>Non (Avertir seulement)</option>
+                    <option value={1}>{translateStatic("Oui (Bloquer vente)")}</option>
+                    <option value={0}>{translateStatic("Non (Avertir seulement)")}</option>
                   </select>
                 </div>
               </div>
@@ -270,14 +269,12 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600"
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-sm font-bold text-white shadow-md"
                 >
-                  Enregistrer
-                </button>
+                  {translateStatic("Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -288,8 +285,8 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
       {showImportModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <h3 className="text-xl font-black text-slate-900">Import Clients (Excel / CSV)</h3>
-            <p className="text-xs text-slate-500">Colonnes requises: `code`, `nom`, `telephone`, `ville`, `plafond_credit`.</p>
+            <h3 className="text-xl font-black text-slate-900">{translateStatic("Import Clients (Excel / CSV)")}</h3>
+            <p className="text-xs text-slate-500">{translateStatic("Colonnes requises: `code`, `nom`, `telephone`, `ville`, `plafond_credit`.")}</p>
             <form onSubmit={handleImportSubmit} className="space-y-4">
               <input
                 type="file"
@@ -300,8 +297,8 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
               />
               {importResult && (
                 <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800">
-                  <p className="font-bold">Import réussi !</p>
-                  <p>Ajoutés: {importResult.imported} | Mis à jour: {importResult.updated}</p>
+                  <p className="font-bold">{translateStatic("Import réussi !")}</p>
+                  <p>{translateStatic("Ajoutés:")}{" "}{importResult.imported} {" "}{translateStatic("| Mis à jour:")}{" "}{importResult.updated}</p>
                 </div>
               )}
               <div className="flex justify-end space-x-3">
@@ -310,11 +307,9 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
                   onClick={() => { setShowImportModal(false); setImportResult(null); }}
                   className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
                 >
-                  Fermer
-                </button>
+                  {translateStatic("Fermer")}</button>
                 <button type="submit" className="px-5 py-2 rounded-xl bg-emerald-600 text-white font-bold text-sm">
-                  Importer
-                </button>
+                  {translateStatic("Importer")}</button>
               </div>
             </form>
           </div>

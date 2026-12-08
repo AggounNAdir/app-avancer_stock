@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Copy, Lock, LockOpen, RefreshCw, ShieldCheck, XCircle } from 'lucide-react';
 import { apiFetch } from '../api.ts';
@@ -165,15 +166,12 @@ export function PeriodesVerrouilleesPage({ token, userRole = '' }: Props) {
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <Lock size={20} strokeWidth={1.9} /> Périodes comptables verrouillées
-          </h2>
+            <Lock size={20} strokeWidth={1.9} /> {" "}{translateStatic("Périodes comptables verrouillées")}</h2>
           <p className="page-subtitle">
-            Figez une période clôturée : plus aucune pièce datée dans cette période ne peut être modifiée.
-          </p>
+            {translateStatic("Figez une période clôturée : plus aucune pièce datée dans cette période ne peut être modifiée.")}</p>
         </div>
         <button className="btn btn-muted" onClick={() => void charger()} disabled={loading}>
-          <RefreshCw size={15} strokeWidth={1.8} /> Actualiser
-        </button>
+          <RefreshCw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Actualiser")}</button>
       </div>
 
       {error && <div className="alert-box alert-error" role="alert">{error}</div>}
@@ -186,44 +184,37 @@ export function PeriodesVerrouilleesPage({ token, userRole = '' }: Props) {
             : 'Aucune période verrouillée pour le moment.'}
         </div>
         <div style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.6 }}>
-          <strong>Refusé</strong> dans une période verrouillée : créer, modifier, annuler ou supprimer une pièce (ventes,
-          achats, factures, versements, retours, caisse, transferts) datée dans la période.
-          <br />
-          <strong>Toujours possible</strong> : encaisser aujourd’hui une facture ancienne, saisir des écritures datées
-          d’aujourd’hui, modifier une observation.
-        </div>
+          <strong>{translateStatic("Refusé")}</strong> {" "}{translateStatic("dans une période verrouillée : créer, modifier, annuler ou supprimer une pièce (ventes, achats, factures, versements, retours, caisse, transferts) datée dans la période.")}<br />
+          <strong>{translateStatic("Toujours possible")}</strong> {" "}{translateStatic(": encaisser aujourd’hui une facture ancienne, saisir des écritures datées d’aujourd’hui, modifier une observation.")}</div>
       </div>
 
       {peutVerrouiller ? (
         <div className="card" style={{ marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, marginBottom: 10 }}>Verrouiller une période</div>
+          <div style={{ fontWeight: 700, marginBottom: 10 }}>{translateStatic("Verrouiller une période")}</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
             <button className="btn btn-muted" type="button" onClick={() => raccourci(moisPrecedent(aujourd), 'Clôture mensuelle')}>
-              Mois dernier
-            </button>
+              {translateStatic("Mois dernier")}</button>
             <button className="btn btn-muted" type="button" onClick={() => raccourci(trimestrePrecedent(aujourd), 'Clôture trimestrielle')}>
-              Trimestre dernier
-            </button>
+              {translateStatic("Trimestre dernier")}</button>
             <button className="btn btn-muted" type="button" onClick={() => raccourci(anneePrecedente(aujourd), 'Clôture annuelle')}>
-              Année dernière
-            </button>
+              {translateStatic("Année dernière")}</button>
           </div>
           <div className="form-grid">
             <div className="form-field">
-              <label htmlFor="per-debut">Du</label>
+              <label htmlFor="per-debut">{translateStatic("Du")}</label>
               <input id="per-debut" className="input" type="date" value={debut} onChange={(e) => setDebut(e.target.value)} />
             </div>
             <div className="form-field">
-              <label htmlFor="per-fin">Au (inclus)</label>
+              <label htmlFor="per-fin">{translateStatic("Au (inclus)")}</label>
               <input id="per-fin" className="input" type="date" value={fin} onChange={(e) => setFin(e.target.value)} />
             </div>
             <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-              <label htmlFor="per-motif">Motif (facultatif)</label>
+              <label htmlFor="per-motif">{translateStatic("Motif (facultatif)")}</label>
               <input
                 id="per-motif"
                 className="input"
                 maxLength={300}
-                placeholder="Ex. : Clôture mensuelle — validée par le comptable"
+                placeholder={translateStatic("Ex. : Clôture mensuelle — validée par le comptable")}
                 value={motif}
                 onChange={(e) => setMotif(e.target.value)}
               />
@@ -239,33 +230,31 @@ export function PeriodesVerrouilleesPage({ token, userRole = '' }: Props) {
         </div>
       ) : (
         <div className="alert-box" style={{ marginBottom: 16 }}>
-          Consultation seule : seuls l’administrateur et le comptable peuvent verrouiller une période.
-        </div>
+          {translateStatic("Consultation seule : seuls l’administrateur et le comptable peuvent verrouiller une période.")}</div>
       )}
 
       <div className="table-wrap" style={{ marginBottom: 16 }}>
         <table>
           <thead>
             <tr>
-              <th>Période</th>
-              <th>Durée</th>
-              <th>Motif</th>
-              <th>Verrouillée par</th>
-              <th>Le</th>
+              <th>{translateStatic("Période")}</th>
+              <th>{translateStatic("Durée")}</th>
+              <th>{translateStatic("Motif")}</th>
+              <th>{translateStatic("Verrouillée par")}</th>
+              <th>{translateStatic("Le")}</th>
               {peutDeverrouiller && <th></th>}
             </tr>
           </thead>
           <tbody>
             {loading && periodes.length === 0 && (
               <tr>
-                <td colSpan={peutDeverrouiller ? 6 : 5} style={{ textAlign: 'center', color: 'var(--muted)' }}>Chargement…</td>
+                <td colSpan={peutDeverrouiller ? 6 : 5} style={{ textAlign: 'center', color: 'var(--muted)' }}>{translateStatic("Chargement…")}</td>
               </tr>
             )}
             {!loading && periodes.length === 0 && (
               <tr>
                 <td colSpan={peutDeverrouiller ? 6 : 5} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                  Aucune période verrouillée.
-                </td>
+                  {translateStatic("Aucune période verrouillée.")}</td>
               </tr>
             )}
             {[...periodes]
@@ -277,15 +266,14 @@ export function PeriodesVerrouilleesPage({ token, userRole = '' }: Props) {
                       <Lock size={11} strokeWidth={2} /> {formatDateFr(p.date_debut)} → {formatDateFr(p.date_fin)}
                     </span>
                   </td>
-                  <td>{nbJours(p.date_debut, p.date_fin)} j</td>
+                  <td>{nbJours(p.date_debut, p.date_fin)} {" "}{translateStatic("j")}</td>
                   <td>{p.motif || '—'}</td>
                   <td>{p.verrouille_par}</td>
                   <td>{formatDateFr(p.verrouille_le)}</td>
                   {peutDeverrouiller && (
                     <td style={{ textAlign: 'right' }}>
                       <button className="btn btn-muted" onClick={() => void deverrouiller(p)}>
-                        <LockOpen size={14} strokeWidth={1.8} /> Déverrouiller
-                      </button>
+                        <LockOpen size={14} strokeWidth={1.8} /> {" "}{translateStatic("Déverrouiller")}</button>
                     </td>
                   )}
                 </tr>
@@ -297,13 +285,9 @@ export function PeriodesVerrouilleesPage({ token, userRole = '' }: Props) {
       {(userRole === 'admin' || userRole === 'comptable') && (
         <div className="card">
           <div style={{ fontWeight: 700, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
-            <ShieldCheck size={17} strokeWidth={1.9} /> Intégrité du journal d’audit
-          </div>
+            <ShieldCheck size={17} strokeWidth={1.9} /> {" "}{translateStatic("Intégrité du journal d’audit")}</div>
           <div style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 10, lineHeight: 1.6 }}>
-            Vérifie que personne n’a modifié ni supprimé d’entrée du journal. <strong>À chaque clôture, notez l’empreinte
-            ci-dessous hors de l’ordinateur</strong> (papier, e-mail) : c’est elle qui permet de détecter la suppression
-            des dernières entrées.
-          </div>
+            {translateStatic("Vérifie que personne n’a modifié ni supprimé d’entrée du journal.")}{" "}<strong>{translateStatic("À chaque clôture, notez l’empreinte ci-dessous hors de l’ordinateur")}</strong> {" "}{translateStatic("(papier, e-mail) : c’est elle qui permet de détecter la suppression des dernières entrées.")}</div>
           <button className="btn btn-muted" onClick={() => void verifierJournal()} disabled={verification}>
             <ShieldCheck size={15} strokeWidth={1.8} /> {verification ? 'Vérification…' : 'Vérifier le journal'}
           </button>
@@ -311,21 +295,19 @@ export function PeriodesVerrouilleesPage({ token, userRole = '' }: Props) {
             <div style={{ marginTop: 12 }} role="status">
               {integrite.ok ? (
                 <span className="badge badge-green">
-                  <CheckCircle2 size={12} strokeWidth={2} /> Chaîne intacte — {integrite.scelles} entrée(s) scellée(s)
-                  {integrite.non_scelles > 0 ? `, ${integrite.non_scelles} en attente de scellement` : ''}
+                  <CheckCircle2 size={12} strokeWidth={2} /> {" "}{translateStatic("Chaîne intacte —")}{" "}{integrite.scelles} {" "}{translateStatic("entrée(s) scellée(s)")}{integrite.non_scelles > 0 ? `, ${integrite.non_scelles} en attente de scellement` : ''}
                 </span>
               ) : (
                 <span className="badge badge-red">
-                  <XCircle size={12} strokeWidth={2} /> Chaîne ROMPUE à l’entrée {integrite.rupture?.id} : {integrite.rupture?.raison}
+                  <XCircle size={12} strokeWidth={2} /> {" "}{translateStatic("Chaîne ROMPUE à l’entrée")}{" "}{integrite.rupture?.id} : {integrite.rupture?.raison}
                 </span>
               )}
               {integrite.derniere_empreinte && (
                 <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ color: 'var(--muted)', fontSize: 12 }}>Dernière empreinte :</span>
+                  <span style={{ color: 'var(--muted)', fontSize: 12 }}>{translateStatic("Dernière empreinte :")}</span>
                   <code style={{ fontSize: 12, wordBreak: 'break-all' }}>{integrite.derniere_empreinte}</code>
                   <button className="btn btn-muted" onClick={() => void copier(integrite.derniere_empreinte as string)}>
-                    <Copy size={13} strokeWidth={1.8} /> Copier
-                  </button>
+                    <Copy size={13} strokeWidth={1.8} /> {" "}{translateStatic("Copier")}</button>
                 </div>
               )}
             </div>

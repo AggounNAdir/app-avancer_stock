@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useState } from 'react';
 import { ClipboardCheck, Plus, CheckCircle, Printer, AlertTriangle } from 'lucide-react';
 import { StoreData, Inventaire, InventaireLigne } from '../types';
@@ -80,15 +81,15 @@ export const InventaireView: React.FC<InventaireViewProps> = ({ data, onRefresh 
     <div className="space-y-6 animate-in fade-in">
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-slate-900">Inventaire Physique & Régularisation</h2>
-          <p className="text-sm text-slate-500 mt-1">Saisie des comptages physiques par dépôt, calcul des écarts et régularisation stock automatique.</p>
+          <h2 className="text-2xl font-black text-slate-900">{translateStatic("Inventaire Physique & Régularisation")}</h2>
+          <p className="text-sm text-slate-500 mt-1">{translateStatic("Saisie des comptages physiques par dépôt, calcul des écarts et régularisation stock automatique.")}</p>
         </div>
         <button
           onClick={initInventaireLignes}
           className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all"
         >
           <Plus className="w-4 h-4" />
-          <span>Nouvelle Session d'Inventaire</span>
+          <span>{translateStatic("Nouvelle Session d'Inventaire")}</span>
         </button>
       </div>
 
@@ -97,25 +98,25 @@ export const InventaireView: React.FC<InventaireViewProps> = ({ data, onRefresh 
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
-                <th className="p-4">N° Inventaire</th>
-                <th className="p-4">Date</th>
-                <th className="p-4">Dépôt</th>
-                <th className="p-4">Utilisateur</th>
-                <th className="p-4">Statut</th>
-                <th className="p-4 text-right">Actions</th>
+                <th className="p-4">{translateStatic("N° Inventaire")}</th>
+                <th className="p-4">{translateStatic("Date")}</th>
+                <th className="p-4">{translateStatic("Dépôt")}</th>
+                <th className="p-4">{translateStatic("Utilisateur")}</th>
+                <th className="p-4">{translateStatic("Statut")}</th>
+                <th className="p-4 text-right">{translateStatic("Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {data.inventaires.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-slate-400 text-xs">Aucune session d'inventaire enregistrée.</td>
+                  <td colSpan={6} className="p-8 text-center text-slate-400 text-xs">{translateStatic("Aucune session d'inventaire enregistrée.")}</td>
                 </tr>
               ) : (
                 data.inventaires.map(inv => (
                   <tr key={inv.id} className="hover:bg-slate-50 transition-all">
                     <td className="p-4 font-bold text-slate-900">{inv.numero}</td>
                     <td className="p-4 text-slate-600">{new Date(inv.date_inventaire).toLocaleDateString('fr-FR')}</td>
-                    <td className="p-4 text-slate-600">Dépôt Central Alger</td>
+                    <td className="p-4 text-slate-600">{translateStatic("Dépôt Central Alger")}</td>
                     <td className="p-4 text-slate-600">{inv.utilisateur}</td>
                     <td className="p-4">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
@@ -130,8 +131,7 @@ export const InventaireView: React.FC<InventaireViewProps> = ({ data, onRefresh 
                           onClick={() => validerInventaire(inv.id)}
                           className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1 shadow-xs"
                         >
-                          <CheckCircle className="w-3.5 h-3.5" /> Valider l'Inventaire
-                        </button>
+                          <CheckCircle className="w-3.5 h-3.5" /> {" "}{translateStatic("Valider l'Inventaire")}</button>
                       )}
                     </td>
                   </tr>
@@ -146,15 +146,15 @@ export const InventaireView: React.FC<InventaireViewProps> = ({ data, onRefresh 
       {showModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-black text-slate-900">Saisie des Quantités Comptées (Inventaire)</h3>
+            <h3 className="text-xl font-black text-slate-900">{translateStatic("Saisie des Quantités Comptées (Inventaire)")}</h3>
             <form onSubmit={handleCreerInventaire} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Observations</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Observations")}</label>
                 <input
                   type="text"
                   value={observations}
                   onChange={e => setObservations(e.target.value)}
-                  placeholder="Ex: Inventaire annuel général"
+                  placeholder={translateStatic("Ex: Inventaire annuel général")}
                   className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
                 />
               </div>
@@ -163,10 +163,10 @@ export const InventaireView: React.FC<InventaireViewProps> = ({ data, onRefresh 
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-100 font-bold text-slate-600 sticky top-0">
                     <tr>
-                      <th className="p-3">Article</th>
-                      <th className="p-3">Stock Théorique</th>
-                      <th className="p-3">Stock Compté Réel</th>
-                      <th className="p-3">Écart</th>
+                      <th className="p-3">{translateStatic("Article")}</th>
+                      <th className="p-3">{translateStatic("Stock Théorique")}</th>
+                      <th className="p-3">{translateStatic("Stock Compté Réel")}</th>
+                      <th className="p-3">{translateStatic("Écart")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -197,14 +197,12 @@ export const InventaireView: React.FC<InventaireViewProps> = ({ data, onRefresh 
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-md"
                 >
-                  Enregistrer la Session
-                </button>
+                  {translateStatic("Enregistrer la Session")}</button>
               </div>
             </form>
           </div>

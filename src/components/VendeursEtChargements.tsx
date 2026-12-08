@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useState } from 'react';
 import {
   CreditCard,
@@ -201,11 +202,9 @@ export function VendeursPage({ token }: { token: string }) {
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <UserCheck size={20} strokeWidth={1.9} /> Vendeurs &amp; Fiche Tournée
-          </h2>
+            <UserCheck size={20} strokeWidth={1.9} /> {" "}{translateStatic("Vendeurs & Fiche Tournée")}</h2>
           <p className="page-subtitle">
-            Gestion des vendeurs, accès portail, stock camion, déchargements et versements recette.
-          </p>
+            {translateStatic("Gestion des vendeurs, accès portail, stock camion, déchargements et versements recette.")}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
@@ -216,11 +215,9 @@ export function VendeursPage({ token }: { token: string }) {
               setShowVendeurModal(true);
             }}
           >
-            <Plus size={15} strokeWidth={1.8} /> Nouveau Vendeur
-          </button>
+            <Plus size={15} strokeWidth={1.8} /> {" "}{translateStatic("Nouveau Vendeur")}</button>
           <button className="btn btn-muted" onClick={() => window.print()}>
-            <Printer size={15} strokeWidth={1.8} /> Imprimer la situation
-          </button>
+            <Printer size={15} strokeWidth={1.8} /> {" "}{translateStatic("Imprimer la situation")}</button>
         </div>
       </div>
 
@@ -231,13 +228,13 @@ export function VendeursPage({ token }: { token: string }) {
         <table>
           <thead>
             <tr>
-              <th>Code</th>
-              <th>Nom</th>
-              <th>Téléphone</th>
-              <th>CA Réalisé</th>
-              <th>Nb Ventes</th>
-              <th>Statut</th>
-              <th>Actions</th>
+              <th>{translateStatic("Code")}</th>
+              <th>{translateStatic("Nom")}</th>
+              <th>{translateStatic("Téléphone")}</th>
+              <th>{translateStatic("CA Réalisé")}</th>
+              <th>{translateStatic("Nb Ventes")}</th>
+              <th>{translateStatic("Statut")}</th>
+              <th>{translateStatic("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -269,8 +266,7 @@ export function VendeursPage({ token }: { token: string }) {
                     style={{ padding: '4px 9px' }}
                     onClick={() => selectVendeur(v.id)}
                   >
-                    📊 Fiche
-                  </button>
+                    {translateStatic("📊 Fiche")}</button>
                   <button
                     className="btn btn-muted"
                     style={{ padding: '4px 9px' }}
@@ -285,8 +281,7 @@ export function VendeursPage({ token }: { token: string }) {
                       setShowVendeurModal(true);
                     }}
                   >
-                    ✏ Modifier / 🔑 MDP
-                  </button>
+                    {translateStatic("✏ Modifier / 🔑 MDP")}</button>
                   <button
                     className="btn btn-orange"
                     style={{ padding: '4px 9px' }}
@@ -314,12 +309,11 @@ export function VendeursPage({ token }: { token: string }) {
             }}
           >
             <h3 style={{ margin: 0 }}>
-              📋 Dossier Vendeur — {fiche.vendeur.nom} ({fiche.vendeur.code})
+              {translateStatic("📋 Dossier Vendeur —")}{" "}{fiche.vendeur.nom} ({fiche.vendeur.code})
             </h3>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn btn-orange" onClick={openDecharge}>
-                ↩️ Décharger le camion
-              </button>
+                {translateStatic("↩️ Décharger le camion")}</button>
               <button
                 className="btn btn-green"
                 onClick={() => {
@@ -334,26 +328,25 @@ export function VendeursPage({ token }: { token: string }) {
                   setShowVersModal(true);
                 }}
               >
-                ➕ Nouveau versement vendeur
-              </button>
+                {translateStatic("➕ Nouveau versement vendeur")}</button>
             </div>
           </div>
 
           <div className="kpi-grid" style={{ marginBottom: 14 }}>
             <div className="card">
-              <div className="kpi-label">CA Tournée</div>
+              <div className="kpi-label">{translateStatic("CA Tournée")}</div>
               <div className="kpi-value" style={{ color: 'var(--accent)' }}>
                 {fmtDA(fiche.kpis.ca_total)}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">Recette Versée</div>
+              <div className="kpi-label">{translateStatic("Recette Versée")}</div>
               <div className="kpi-value" style={{ color: 'var(--green)' }}>
                 {fmtDA(fiche.kpis.total_verse_vendeur)}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">Stock Camion Valorisé</div>
+              <div className="kpi-label">{translateStatic("Stock Camion Valorisé")}</div>
               <div className="kpi-value" style={{ color: 'var(--orange)' }}>
                 {fmtDA(fiche.kpis.valeur_camion)}
               </div>
@@ -366,28 +359,28 @@ export function VendeursPage({ token }: { token: string }) {
               className={`tab-btn ${ficheTab === 'camion' ? 'active' : ''}`}
               onClick={() => setFicheTab('camion')}
             >
-              <Truck size={15} strokeWidth={1.8} /> Stock Camion ({fiche.stock_camion.length})
+              <Truck size={15} strokeWidth={1.8} /> {" "}{translateStatic("Stock Camion (")}{fiche.stock_camion.length})
             </button>
             <button
               type="button"
               className={`tab-btn ${ficheTab === 'chargements' ? 'active' : ''}`}
               onClick={() => setFicheTab('chargements')}
             >
-              <Package size={15} strokeWidth={1.8} /> Chargements ({fiche.chargements.length})
+              <Package size={15} strokeWidth={1.8} /> {" "}{translateStatic("Chargements (")}{fiche.chargements.length})
             </button>
             <button
               type="button"
               className={`tab-btn ${ficheTab === 'dechargements' ? 'active' : ''}`}
               onClick={() => setFicheTab('dechargements')}
             >
-              <RotateCcw size={15} strokeWidth={1.8} /> Déchargements ({fiche.dechargements.length})
+              <RotateCcw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Déchargements (")}{fiche.dechargements.length})
             </button>
             <button
               type="button"
               className={`tab-btn ${ficheTab === 'versements' ? 'active' : ''}`}
               onClick={() => setFicheTab('versements')}
             >
-              <CreditCard size={15} strokeWidth={1.8} /> Versements ({fiche.versements.length})
+              <CreditCard size={15} strokeWidth={1.8} /> {" "}{translateStatic("Versements (")}{fiche.versements.length})
             </button>
           </div>
 
@@ -396,11 +389,11 @@ export function VendeursPage({ token }: { token: string }) {
               <table>
                 <thead>
                   <tr>
-                    <th>Code</th>
-                    <th>Produit</th>
-                    <th>Colis</th>
-                    <th>Pièces</th>
-                    <th>Valeur</th>
+                    <th>{translateStatic("Code")}</th>
+                    <th>{translateStatic("Produit")}</th>
+                    <th>{translateStatic("Colis")}</th>
+                    <th>{translateStatic("Pièces")}</th>
+                    <th>{translateStatic("Valeur")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -416,8 +409,7 @@ export function VendeursPage({ token }: { token: string }) {
                   {fiche.stock_camion.length === 0 && (
                     <tr>
                       <td colSpan={5} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                        Camion vide.
-                      </td>
+                        {translateStatic("Camion vide.")}</td>
                     </tr>
                   )}
                 </tbody>
@@ -430,11 +422,11 @@ export function VendeursPage({ token }: { token: string }) {
               <table>
                 <thead>
                   <tr>
-                    <th>Numéro</th>
-                    <th>Date</th>
-                    <th>Colis</th>
-                    <th>Pièces</th>
-                    <th>Statut</th>
+                    <th>{translateStatic("Numéro")}</th>
+                    <th>{translateStatic("Date")}</th>
+                    <th>{translateStatic("Colis")}</th>
+                    <th>{translateStatic("Pièces")}</th>
+                    <th>{translateStatic("Statut")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -467,11 +459,11 @@ export function VendeursPage({ token }: { token: string }) {
               <table>
                 <thead>
                   <tr>
-                    <th>Numéro</th>
-                    <th>Date</th>
-                    <th>Articles</th>
-                    <th>Statut</th>
-                    <th>Observations</th>
+                    <th>{translateStatic("Numéro")}</th>
+                    <th>{translateStatic("Date")}</th>
+                    <th>{translateStatic("Articles")}</th>
+                    <th>{translateStatic("Statut")}</th>
+                    <th>{translateStatic("Observations")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -481,7 +473,7 @@ export function VendeursPage({ token }: { token: string }) {
                         <strong>{d.numero}</strong>
                       </td>
                       <td>{d.date_dechargement}</td>
-                      <td>{d.lignes.length} ligne(s)</td>
+                      <td>{d.lignes.length} {" "}{translateStatic("ligne(s)")}</td>
                       <td>
                         <span
                           className={`badge ${
@@ -508,13 +500,13 @@ export function VendeursPage({ token }: { token: string }) {
               <table>
                 <thead>
                   <tr>
-                    <th>Numéro</th>
-                    <th>Date</th>
-                    <th>Mode</th>
-                    <th>Montant</th>
-                    <th>Référence</th>
-                    <th>Statut</th>
-                    <th>Action</th>
+                    <th>{translateStatic("Numéro")}</th>
+                    <th>{translateStatic("Date")}</th>
+                    <th>{translateStatic("Mode")}</th>
+                    <th>{translateStatic("Montant")}</th>
+                    <th>{translateStatic("Référence")}</th>
+                    <th>{translateStatic("Statut")}</th>
+                    <th>{translateStatic("Action")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -545,8 +537,7 @@ export function VendeursPage({ token }: { token: string }) {
                             style={{ padding: '4px 8px' }}
                             onClick={() => annulerVersementVendeur(vv.id)}
                           >
-                            ⛔ Annuler
-                          </button>
+                            {translateStatic("⛔ Annuler")}</button>
                         )}
                       </td>
                     </tr>
@@ -572,7 +563,7 @@ export function VendeursPage({ token }: { token: string }) {
             >
               {!editingVendeur && (
                 <div className="form-field">
-                  <label>Code (auto si vide)</label>
+                  <label>{translateStatic("Code (auto si vide)")}</label>
                   <input
                     className="input"
                     value={vForm.code}
@@ -581,7 +572,7 @@ export function VendeursPage({ token }: { token: string }) {
                 </div>
               )}
               <div className="form-field">
-                <label>Nom complet *</label>
+                <label>{translateStatic("Nom complet *")}</label>
                 <input
                   className="input"
                   value={vForm.nom}
@@ -590,7 +581,7 @@ export function VendeursPage({ token }: { token: string }) {
                 />
               </div>
               <div className="form-field">
-                <label>Téléphone</label>
+                <label>{translateStatic("Téléphone")}</label>
                 <input
                   className="input"
                   value={vForm.tel}
@@ -618,11 +609,9 @@ export function VendeursPage({ token }: { token: string }) {
                   className="btn btn-muted"
                   onClick={() => setShowVendeurModal(false)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  💾 Enregistrer
-                </button>
+                  {translateStatic("💾 Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -632,13 +621,13 @@ export function VendeursPage({ token }: { token: string }) {
       {showVersModal && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 440 }}>
-            <h3 style={{ marginTop: 0 }}>➕ Nouveau Versement Vendeur</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("➕ Nouveau Versement Vendeur")}</h3>
             <form
               onSubmit={submitVersementVendeur}
               style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
             >
               <div className="form-field">
-                <label>Montant (DA) *</label>
+                <label>{translateStatic("Montant (DA) *")}</label>
                 <input
                   type="number"
                   className="input"
@@ -650,7 +639,7 @@ export function VendeursPage({ token }: { token: string }) {
                 />
               </div>
               <div className="form-field">
-                <label>Mode de règlement</label>
+                <label>{translateStatic("Mode de règlement")}</label>
                 <select
                   className="select"
                   value={versForm.mode}
@@ -658,14 +647,14 @@ export function VendeursPage({ token }: { token: string }) {
                     setVersForm({ ...versForm, mode: e.target.value })
                   }
                 >
-                  <option value="Espèces">Espèces</option>
-                  <option value="Chèque">Chèque</option>
-                  <option value="Virement">Virement</option>
+                  <option value="Espèces">{translateStatic("Espèces")}</option>
+                  <option value="Chèque">{translateStatic("Chèque")}</option>
+                  <option value="Virement">{translateStatic("Virement")}</option>
                 </select>
               </div>
               {caisses.length > 0 && (
                 <div className="form-field">
-                  <label>Caisse d&apos;encaissement</label>
+                  <label>{translateStatic("Caisse d'encaissement")}</label>
                   <select
                     className="select"
                     value={versForm.caisse_id}
@@ -682,7 +671,7 @@ export function VendeursPage({ token }: { token: string }) {
                 </div>
               )}
               <div className="form-field">
-                <label>Référence</label>
+                <label>{translateStatic("Référence")}</label>
                 <input
                   className="input"
                   value={versForm.reference}
@@ -692,7 +681,7 @@ export function VendeursPage({ token }: { token: string }) {
                 />
               </div>
               <div className="form-field">
-                <label>Observations</label>
+                <label>{translateStatic("Observations")}</label>
                 <input
                   className="input"
                   value={versForm.observations}
@@ -707,11 +696,9 @@ export function VendeursPage({ token }: { token: string }) {
                   className="btn btn-muted"
                   onClick={() => setShowVersModal(false)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  ✅ Enregistrer
-                </button>
+                  {translateStatic("✅ Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -722,7 +709,7 @@ export function VendeursPage({ token }: { token: string }) {
         <div className="modal-backdrop">
           <div className="modal-panel">
             <h3 style={{ marginTop: 0 }}>
-              ↩️ Décharger le camion — {fiche?.vendeur?.nom}
+              {translateStatic("↩️ Décharger le camion —")}{" "}{fiche?.vendeur?.nom}
             </h3>
             <form
               onSubmit={submitDecharge}
@@ -730,17 +717,16 @@ export function VendeursPage({ token }: { token: string }) {
             >
               {dechargeLignes.length === 0 ? (
                 <div style={{ color: 'var(--muted)' }}>
-                  Aucun stock restant dans le camion.
-                </div>
+                  {translateStatic("Aucun stock restant dans le camion.")}</div>
               ) : (
                 <div className="table-wrap">
                   <table>
                     <thead>
                       <tr>
-                        <th>Produit</th>
-                        <th>Théorique (pcs)</th>
-                        <th>Réel compté (pcs)</th>
-                        <th>Écart</th>
+                        <th>{translateStatic("Produit")}</th>
+                        <th>{translateStatic("Théorique (pcs)")}</th>
+                        <th>{translateStatic("Réel compté (pcs)")}</th>
+                        <th>{translateStatic("Écart")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -780,7 +766,7 @@ export function VendeursPage({ token }: { token: string }) {
               )}
               {depots.length > 0 && (
                 <div className="form-field">
-                  <label>Dépôt de réintégration</label>
+                  <label>{translateStatic("Dépôt de réintégration")}</label>
                   <select
                     className="select"
                     value={dechargeDepotId}
@@ -795,7 +781,7 @@ export function VendeursPage({ token }: { token: string }) {
                 </div>
               )}
               <div className="form-field">
-                <label>Observations fin de tournée</label>
+                <label>{translateStatic("Observations fin de tournée")}</label>
                 <input
                   className="input"
                   value={dechargeObs}
@@ -808,12 +794,10 @@ export function VendeursPage({ token }: { token: string }) {
                   className="btn btn-muted"
                   onClick={() => setShowDechargeModal(false)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 {dechargeLignes.length > 0 && (
                   <button type="submit" className="btn btn-green">
-                    ✅ Créer Bon de Déchargement
-                  </button>
+                    {translateStatic("✅ Créer Bon de Déchargement")}</button>
                 )}
               </div>
             </form>
@@ -948,15 +932,12 @@ export function ChargementsPage({ token }: { token: string }) {
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <Truck size={20} strokeWidth={1.9} /> Bons de Chargement &amp; Déchargements
-          </h2>
+            <Truck size={20} strokeWidth={1.9} /> {" "}{translateStatic("Bons de Chargement & Déchargements")}</h2>
           <p className="page-subtitle">
-            Transferts dépôt vers camion vendeur et contrôle des écarts de fin de tournée.
-          </p>
+            {translateStatic("Transferts dépôt vers camion vendeur et contrôle des écarts de fin de tournée.")}</p>
         </div>
         <button className="btn btn-muted" onClick={load}>
-          <RefreshCw size={15} strokeWidth={1.8} /> Actualiser
-        </button>
+          <RefreshCw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Actualiser")}</button>
       </div>
 
       {error && <div className="alert-box alert-error">{error}</div>}
@@ -964,8 +945,7 @@ export function ChargementsPage({ token }: { token: string }) {
 
       <div className="card" style={{ marginBottom: 16 }}>
         <h4 style={{ margin: '0 0 10px' }}>
-          Nouveau chargement — Dépôt vers camion
-        </h4>
+          {translateStatic("Nouveau chargement — Dépôt vers camion")}</h4>
         <form
           onSubmit={submitChargement}
           style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
@@ -998,7 +978,7 @@ export function ChargementsPage({ token }: { token: string }) {
             <input
               className="input"
               style={{ flex: 1, minWidth: 220 }}
-              placeholder="Observations tournée..."
+              placeholder={translateStatic("Observations tournée...")}
               value={obs}
               onChange={(e) => setObs(e.target.value)}
             />
@@ -1018,7 +998,7 @@ export function ChargementsPage({ token }: { token: string }) {
               >
                 {prods.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.designation} (Dépôt: {getStockDepot(p)} pcs | x{p.facteur_conversion})
+                    {p.designation} {" "}{translateStatic("(Dépôt:")}{" "}{getStockDepot(p)} {" "}{translateStatic("pcs | x")}{p.facteur_conversion})
                   </option>
                 ))}
               </select>
@@ -1026,7 +1006,7 @@ export function ChargementsPage({ token }: { token: string }) {
                 type="number"
                 className="input"
                 style={{ width: 95 }}
-                placeholder="Colis"
+                placeholder={translateStatic("Colis")}
                 value={l.quantite_colis}
                 onChange={(e) => {
                   const copy = [...lignes];
@@ -1041,8 +1021,7 @@ export function ChargementsPage({ token }: { token: string }) {
                   style={{ padding: '4px 8px' }}
                   onClick={() => setLignes(lignes.filter((_, i) => i !== idx))}
                 >
-                  Retirer
-                </button>
+                  {translateStatic("Retirer")}</button>
               )}
             </div>
           ))}
@@ -1059,27 +1038,25 @@ export function ChargementsPage({ token }: { token: string }) {
                 ])
               }
             >
-              + Ajouter une ligne
-            </button>
+              {translateStatic("+ Ajouter une ligne")}</button>
             <button type="submit" className="btn btn-green">
-              ✅ Valider le bon et charger le camion
-            </button>
+              {translateStatic("✅ Valider le bon et charger le camion")}</button>
           </div>
         </form>
       </div>
 
-      <h3 style={{ margin: '12px 0 8px' }}>Suivi des bons de chargement</h3>
+      <h3 style={{ margin: '12px 0 8px' }}>{translateStatic("Suivi des bons de chargement")}</h3>
       <div className="table-wrap" style={{ marginBottom: 20 }}>
         <table>
           <thead>
             <tr>
-              <th>Numéro</th>
-              <th>Date</th>
-              <th>Vendeur</th>
-              <th>Colis</th>
-              <th>Pièces</th>
-              <th>Statut</th>
-              <th>Actions</th>
+              <th>{translateStatic("Numéro")}</th>
+              <th>{translateStatic("Date")}</th>
+              <th>{translateStatic("Vendeur")}</th>
+              <th>{translateStatic("Colis")}</th>
+              <th>{translateStatic("Pièces")}</th>
+              <th>{translateStatic("Statut")}</th>
+              <th>{translateStatic("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1112,24 +1089,21 @@ export function ChargementsPage({ token }: { token: string }) {
                     style={{ padding: '4px 8px' }}
                     onClick={() => setDetailChg(c)}
                   >
-                    👁 Détail / Imprimer
-                  </button>
+                    {translateStatic("👁 Détail / Imprimer")}</button>
                   {c.statut !== 'Annulé' && (
                     <button
                       className="btn btn-orange"
                       style={{ padding: '4px 8px' }}
                       onClick={() => annulerChg(c.id)}
                     >
-                      ⛔ Annuler
-                    </button>
+                      {translateStatic("⛔ Annuler")}</button>
                   )}
                   <button
                     className="btn btn-red"
                     style={{ padding: '4px 8px' }}
                     onClick={() => supprimerChg(c.id)}
                   >
-                    🗑 Supprimer
-                  </button>
+                    {translateStatic("🗑 Supprimer")}</button>
                 </td>
               </tr>
             ))}
@@ -1138,18 +1112,17 @@ export function ChargementsPage({ token }: { token: string }) {
       </div>
 
       <h3 style={{ margin: '12px 0 8px' }}>
-        Déchargements de fin de tournée — contrôle des écarts
-      </h3>
+        {translateStatic("Déchargements de fin de tournée — contrôle des écarts")}</h3>
       <div className="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Numéro</th>
-              <th>Date</th>
-              <th>Vendeur</th>
-              <th>Écart Global (pcs)</th>
-              <th>Statut</th>
-              <th>Actions</th>
+              <th>{translateStatic("Numéro")}</th>
+              <th>{translateStatic("Date")}</th>
+              <th>{translateStatic("Vendeur")}</th>
+              <th>{translateStatic("Écart Global (pcs)")}</th>
+              <th>{translateStatic("Statut")}</th>
+              <th>{translateStatic("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1197,8 +1170,7 @@ export function ChargementsPage({ token }: { token: string }) {
                       style={{ padding: '4px 8px' }}
                       onClick={() => setDetailDec(d)}
                     >
-                      👁 Détail
-                    </button>
+                      {translateStatic("👁 Détail")}</button>
                     {d.statut === 'En attente' && (
                       <>
                         <button
@@ -1206,15 +1178,13 @@ export function ChargementsPage({ token }: { token: string }) {
                           style={{ padding: '4px 8px' }}
                           onClick={() => traiterDecharge(d.id, 'valider')}
                         >
-                          ✅ Valider
-                        </button>
+                          {translateStatic("✅ Valider")}</button>
                         <button
                           className="btn btn-red"
                           style={{ padding: '4px 8px' }}
                           onClick={() => traiterDecharge(d.id, 'rejeter')}
                         >
-                          ❌ Rejeter
-                        </button>
+                          {translateStatic("❌ Rejeter")}</button>
                       </>
                     )}
                   </td>
@@ -1224,8 +1194,7 @@ export function ChargementsPage({ token }: { token: string }) {
             {decharges.length === 0 && (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                  Aucun déchargement enregistré.
-                </td>
+                  {translateStatic("Aucun déchargement enregistré.")}</td>
               </tr>
             )}
           </tbody>
@@ -1236,21 +1205,20 @@ export function ChargementsPage({ token }: { token: string }) {
         <div className="modal-backdrop">
           <div className="modal-panel">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ marginTop: 0 }}>👁 Chargement — {detailChg.numero}</h3>
+              <h3 style={{ marginTop: 0 }}>{translateStatic("👁 Chargement —")}{" "}{detailChg.numero}</h3>
               <button className="btn btn-muted" onClick={() => window.print()}>
-                🖨 Imprimer
-              </button>
+                {translateStatic("🖨 Imprimer")}</button>
             </div>
             <p style={{ color: 'var(--muted)' }}>
-              Vendeur : {detailChg.vendeur_nom} | Date : {detailChg.date_chargement}
+              {translateStatic("Vendeur :")}{" "}{detailChg.vendeur_nom} {" "}{translateStatic("| Date :")}{" "}{detailChg.date_chargement}
             </p>
             <div className="table-wrap" style={{ marginBottom: 12 }}>
               <table>
                 <thead>
                   <tr>
-                    <th>Produit</th>
-                    <th>Colis</th>
-                    <th>Pièces</th>
+                    <th>{translateStatic("Produit")}</th>
+                    <th>{translateStatic("Colis")}</th>
+                    <th>{translateStatic("Pièces")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1266,8 +1234,7 @@ export function ChargementsPage({ token }: { token: string }) {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => setDetailChg(null)}>
-                Fermer
-              </button>
+                {translateStatic("Fermer")}</button>
             </div>
           </div>
         </div>
@@ -1277,16 +1244,16 @@ export function ChargementsPage({ token }: { token: string }) {
         <div className="modal-backdrop">
           <div className="modal-panel">
             <h3 style={{ marginTop: 0 }}>
-              👁 Déchargement — {detailDec.numero} ({detailDec.vendeur_nom})
+              {translateStatic("👁 Déchargement —")}{" "}{detailDec.numero} ({detailDec.vendeur_nom})
             </h3>
             <div className="table-wrap" style={{ marginBottom: 12 }}>
               <table>
                 <thead>
                   <tr>
-                    <th>Produit</th>
-                    <th>Théorique</th>
-                    <th>Réel</th>
-                    <th>Écart</th>
+                    <th>{translateStatic("Produit")}</th>
+                    <th>{translateStatic("Théorique")}</th>
+                    <th>{translateStatic("Réel")}</th>
+                    <th>{translateStatic("Écart")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1310,22 +1277,19 @@ export function ChargementsPage({ token }: { token: string }) {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button className="btn btn-muted" onClick={() => setDetailDec(null)}>
-                Fermer
-              </button>
+                {translateStatic("Fermer")}</button>
               {detailDec.statut === 'En attente' && (
                 <>
                   <button
                     className="btn btn-red"
                     onClick={() => traiterDecharge(detailDec.id, 'rejeter')}
                   >
-                    ❌ Rejeter
-                  </button>
+                    {translateStatic("❌ Rejeter")}</button>
                   <button
                     className="btn btn-green"
                     onClick={() => traiterDecharge(detailDec.id, 'valider')}
                   >
-                    ✅ Valider le déchargement
-                  </button>
+                    {translateStatic("✅ Valider le déchargement")}</button>
                 </>
               )}
             </div>

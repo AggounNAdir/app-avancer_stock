@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useState, useRef } from 'react';
 import { Store, Barcode, Printer, Trash2, Plus, Minus, CheckCircle } from 'lucide-react';
 import { StoreData, LigneVente, Vente } from '../types';
@@ -91,13 +92,13 @@ export const PosView: React.FC<PosViewProps> = ({ data, onRefresh }) => {
       <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 flex flex-col h-full">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-xl font-black text-slate-900">Caisse Comptoir Rapide (POS)</h2>
-            <p className="text-xs text-slate-500">Saisie ultra-rapide par clic ou code-barres / Entrée clavier.</p>
+            <h2 className="text-xl font-black text-slate-900">{translateStatic("Caisse Comptoir Rapide (POS)")}</h2>
+            <p className="text-xs text-slate-500">{translateStatic("Saisie ultra-rapide par clic ou code-barres / Entrée clavier.")}</p>
           </div>
           <div className="relative w-72">
             <input
               type="text"
-              placeholder="Scanner code-barres ou rechercher..."
+              placeholder={translateStatic("Scanner code-barres ou rechercher...")}
               value={search}
               onChange={e => setSearch(e.target.value)}
               className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
@@ -118,7 +119,7 @@ export const PosView: React.FC<PosViewProps> = ({ data, onRefresh }) => {
                 <h4 className="font-bold text-sm text-slate-800 mt-2 line-clamp-2 group-hover:text-indigo-900">{p.nom}</h4>
               </div>
               <div className="mt-4 flex items-center justify-between">
-                <span className="font-black text-slate-900 text-sm">{p.prix_vente} DA</span>
+                <span className="font-black text-slate-900 text-sm">{p.prix_vente} {" "}{translateStatic("DA")}</span>
                 <span className="text-xs text-slate-500 font-medium">{p.stock_actuel} {p.unite}</span>
               </div>
             </button>
@@ -129,27 +130,26 @@ export const PosView: React.FC<PosViewProps> = ({ data, onRefresh }) => {
       {/* Panier & Ticket summary */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 flex flex-col h-full">
         <div className="flex items-center justify-between border-b pb-3 mb-3">
-          <h3 className="font-bold text-lg text-slate-800">Panier Courant</h3>
+          <h3 className="font-bold text-lg text-slate-800">{translateStatic("Panier Courant")}</h3>
           <button
             onClick={() => setPanier([])}
             className="text-red-500 hover:text-red-700 text-xs font-bold inline-flex items-center gap-1"
           >
-            <Trash2 className="w-3.5 h-3.5" /> Vider
-          </button>
+            <Trash2 className="w-3.5 h-3.5" /> {" "}{translateStatic("Vider")}</button>
         </div>
 
         <div className="flex-1 overflow-y-auto space-y-2 pr-1 divide-y divide-slate-100">
           {panier.length === 0 ? (
-            <div className="text-center py-20 text-slate-400 text-xs">Le panier est vide. Cliquez sur un article.</div>
+            <div className="text-center py-20 text-slate-400 text-xs">{translateStatic("Le panier est vide. Cliquez sur un article.")}</div>
           ) : (
             panier.map((l, idx) => (
               <div key={idx} className="pt-2 flex items-center justify-between text-xs">
                 <div>
                   <p className="font-bold text-slate-800">{l.produit_nom}</p>
-                  <p className="text-slate-500">{l.quantite} x {l.prix_unitaire} DA</p>
+                  <p className="text-slate-500">{l.quantite} {" "}{translateStatic("x")}{" "}{l.prix_unitaire} {" "}{translateStatic("DA")}</p>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className="font-black text-slate-900">{l.total_ligne} DA</span>
+                  <span className="font-black text-slate-900">{l.total_ligne} {" "}{translateStatic("DA")}</span>
                   <button
                     onClick={() => {
                       panier.splice(idx, 1);
@@ -167,24 +167,24 @@ export const PosView: React.FC<PosViewProps> = ({ data, onRefresh }) => {
 
         <div className="border-t pt-4 space-y-3 mt-4">
           <div className="flex justify-between items-center text-sm">
-            <span className="text-slate-500">Total à Payer:</span>
-            <span className="font-black text-xl text-indigo-600">{totalTTC.toLocaleString()} DA</span>
+            <span className="text-slate-500">{translateStatic("Total à Payer:")}</span>
+            <span className="font-black text-xl text-indigo-600">{totalTTC.toLocaleString()} {" "}{translateStatic("DA")}</span>
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-slate-600">Montant Reçu (Espèces):</label>
+            <label className="text-xs font-bold text-slate-600">{translateStatic("Montant Reçu (Espèces):")}</label>
             <input
               type="number"
               value={montantRecu || ''}
               onChange={e => setMontantRecu(Number(e.target.value))}
-              placeholder="0 DA"
+              placeholder={translateStatic("0 DA")}
               className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-emerald-700"
             />
           </div>
 
           <div className="p-3 bg-emerald-50 rounded-xl flex items-center justify-between text-emerald-900">
-            <span className="text-xs font-bold">Rendu Monnaie:</span>
-            <span className="font-black text-lg">{renduMonnaie.toLocaleString()} DA</span>
+            <span className="text-xs font-bold">{translateStatic("Rendu Monnaie:")}</span>
+            <span className="font-black text-lg">{renduMonnaie.toLocaleString()} {" "}{translateStatic("DA")}</span>
           </div>
 
           <button
@@ -192,8 +192,7 @@ export const PosView: React.FC<PosViewProps> = ({ data, onRefresh }) => {
             disabled={panier.length === 0}
             className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl text-sm shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2"
           >
-            <CheckCircle className="w-5 h-5" /> Encaisser & Imprimer Ticket 80mm
-          </button>
+            <CheckCircle className="w-5 h-5" /> {" "}{translateStatic("Encaisser & Imprimer Ticket 80mm")}</button>
         </div>
       </div>
 
@@ -204,21 +203,21 @@ export const PosView: React.FC<PosViewProps> = ({ data, onRefresh }) => {
             <div className="text-center space-y-1 border-b pb-3">
               <h4 className="font-black text-base">{ticketProfile.entete_nom}</h4>
               <p className="text-[10px] text-slate-500">{ticketProfile.adresse}</p>
-              <p className="text-[10px] text-slate-500">Tél: {ticketProfile.telephone}</p>
+              <p className="text-[10px] text-slate-500">{translateStatic("Tél:")}{" "}{ticketProfile.telephone}</p>
               <span className="font-bold text-xs block pt-1">{derniereVente.numero}</span>
             </div>
 
             <div className="space-y-1 text-xs">
-              <p>Date: {new Date(derniereVente.date_vente).toLocaleString('fr-FR')}</p>
-              <p>Client: {derniereVente.client_nom}</p>
+              <p>{translateStatic("Date:")}{" "}{new Date(derniereVente.date_vente).toLocaleString('fr-FR')}</p>
+              <p>{translateStatic("Client:")}{" "}{derniereVente.client_nom}</p>
             </div>
 
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 text-[10px]">
-                  <th className="py-1">Article</th>
-                  <th className="py-1 text-center">Qt</th>
-                  <th className="py-1 text-right">Total</th>
+                  <th className="py-1">{translateStatic("Article")}</th>
+                  <th className="py-1 text-center">{translateStatic("Qt")}</th>
+                  <th className="py-1 text-right">{translateStatic("Total")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-[11px]">
@@ -234,16 +233,16 @@ export const PosView: React.FC<PosViewProps> = ({ data, onRefresh }) => {
 
             <div className="border-t pt-2 space-y-1 text-xs font-bold">
               <div className="flex justify-between">
-                <span>TOTAL TTC:</span>
-                <span>{derniereVente.total_ttc} DA</span>
+                <span>{translateStatic("TOTAL TTC:")}</span>
+                <span>{derniereVente.total_ttc} {" "}{translateStatic("DA")}</span>
               </div>
               <div className="flex justify-between">
-                <span>VERSÉ:</span>
-                <span>{derniereVente.montant_verse} DA</span>
+                <span>{translateStatic("VERSÉ:")}</span>
+                <span>{derniereVente.montant_verse} {" "}{translateStatic("DA")}</span>
               </div>
               <div className="flex justify-between text-emerald-600">
-                <span>RENDU:</span>
-                <span>{derniereVente.montant_verse - derniereVente.total_ttc} DA</span>
+                <span>{translateStatic("RENDU:")}</span>
+                <span>{derniereVente.montant_verse - derniereVente.total_ttc} {" "}{translateStatic("DA")}</span>
               </div>
             </div>
 
@@ -256,14 +255,12 @@ export const PosView: React.FC<PosViewProps> = ({ data, onRefresh }) => {
                 onClick={() => setDerniereVente(null)}
                 className="flex-1 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
               >
-                Fermer
-              </button>
+                {translateStatic("Fermer")}</button>
               <button
                 onClick={() => window.print()}
                 className="flex-1 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs inline-flex items-center justify-center gap-1"
               >
-                <Printer className="w-3.5 h-3.5" /> Imprimer Ticket
-              </button>
+                <Printer className="w-3.5 h-3.5" /> {" "}{translateStatic("Imprimer Ticket")}</button>
             </div>
           </div>
         </div>

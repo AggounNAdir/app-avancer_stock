@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -75,7 +76,7 @@ export function Ticket80mmModal({ bon, profil, onClose }: Ticket80Props) {
             {profil?.logo_data && (
               <img
                 src={profil.logo_data}
-                alt="Logo"
+                alt={translateStatic("Logo")}
                 style={{
                   maxHeight: 42,
                   maxWidth: 140,
@@ -98,7 +99,7 @@ export function Ticket80mmModal({ bon, profil, onClose }: Ticket80Props) {
               </div>
             )}
             {profil?.telephone && (
-              <div className="ticket80-small">Tél : {profil.telephone}</div>
+              <div className="ticket80-small">{translateStatic("Tél :")}{" "}{profil.telephone}</div>
             )}
             {(profil?.nif || rc || profil?.art_imp) && (
               <div className="ticket80-small">
@@ -117,14 +118,14 @@ export function Ticket80mmModal({ bon, profil, onClose }: Ticket80Props) {
 
           {/* Infos Ticket */}
           <div className="ticket80-meta">
-            <div className="ticket80-title">TICKET N° {bon.numero}</div>
-            <div>Date : {bon.date_bon}</div>
-            <div>Client : {bon.client_nom || 'Client Comptoir'}</div>
-            {bon.depot_nom && <div>Dépôt : {bon.depot_nom}</div>}
-            {bon.caisse_nom && <div>Caisse : {bon.caisse_nom}</div>}
-            {bon.caissier_nom && <div>Caissier : {bon.caissier_nom}</div>}
+            <div className="ticket80-title">{translateStatic("TICKET N°")}{" "}{bon.numero}</div>
+            <div>{translateStatic("Date :")}{" "}{bon.date_bon}</div>
+            <div>{translateStatic("Client :")}{" "}{bon.client_nom || 'Client Comptoir'}</div>
+            {bon.depot_nom && <div>{translateStatic("Dépôt :")}{" "}{bon.depot_nom}</div>}
+            {bon.caisse_nom && <div>{translateStatic("Caisse :")}{" "}{bon.caisse_nom}</div>}
+            {bon.caissier_nom && <div>{translateStatic("Caissier :")}{" "}{bon.caissier_nom}</div>}
             {bon.mode_reglement && (
-              <div>Règlement : {bon.mode_reglement}</div>
+              <div>{translateStatic("Règlement :")}{" "}{bon.mode_reglement}</div>
             )}
           </div>
 
@@ -132,8 +133,8 @@ export function Ticket80mmModal({ bon, profil, onClose }: Ticket80Props) {
 
           {/* En-tête Colonnes Articles */}
           <div className="ticket80-cols-head">
-            <span>Désignation / Qté x PU</span>
-            <span>Montant</span>
+            <span>{translateStatic("Désignation / Qté x PU")}</span>
+            <span>{translateStatic("Montant")}</span>
           </div>
 
           {/* Articles */}
@@ -143,7 +144,7 @@ export function Ticket80mmModal({ bon, profil, onClose }: Ticket80Props) {
                 <div className="ticket80-item-name">{l.designation}</div>
                 <div className="ticket80-item-row">
                   <span>
-                    {Number(l.quantite)} x {fmtDA(l.prix_unitaire)}
+                    {Number(l.quantite)} {" "}{translateStatic("x")}{" "}{fmtDA(l.prix_unitaire)}
                     {Number(l.remise || 0) > 0
                       ? ` (-${fmtDA(l.remise)})`
                       : ''}
@@ -160,7 +161,7 @@ export function Ticket80mmModal({ bon, profil, onClose }: Ticket80Props) {
           <div className="ticket80-totals">
             <div className="ticket80-row ticket80-small">
               <span>
-                Articles : {lignes.length} · Unités : {totalUnites}
+                {translateStatic("Articles :")}{" "}{lignes.length} {" "}{translateStatic("· Unités :")}{" "}{totalUnites}
               </span>
               <span>{bon.statut || 'Validé'}</span>
             </div>
@@ -168,11 +169,11 @@ export function Ticket80mmModal({ bon, profil, onClose }: Ticket80Props) {
             {Number(bon.total_ht || 0) > 0 && Number(bon.tva_total || 0) > 0 && (
               <>
                 <div className="ticket80-row">
-                  <span>Total HT</span>
+                  <span>{translateStatic("Total HT")}</span>
                   <span>{fmtDA(bon.total_ht)}</span>
                 </div>
                 <div className="ticket80-row">
-                  <span>TVA</span>
+                  <span>{translateStatic("TVA")}</span>
                   <span>+{fmtDA(bon.tva_total)}</span>
                 </div>
               </>
@@ -180,38 +181,38 @@ export function Ticket80mmModal({ bon, profil, onClose }: Ticket80Props) {
 
             {remiseMontant > 0 && (
               <div className="ticket80-row">
-                <span>Remise globale HT</span>
+                <span>{translateStatic("Remise globale HT")}</span>
                 <span>-{fmtDA(remiseMontant)}</span>
               </div>
             )}
 
             <div className="ticket80-row ticket80-grand-total">
-              <span>TOTAL TTC</span>
+              <span>{translateStatic("TOTAL TTC")}</span>
               <span>{fmtDA(totalTTC)}</span>
             </div>
 
             <div className="ticket80-row">
-              <span>Montant reçu</span>
+              <span>{translateStatic("Montant reçu")}</span>
               <span>{fmtDA(montantRecu)}</span>
             </div>
 
             {renduMonnaie > 0 && (
               <div className="ticket80-row ticket80-change">
-                <span>RENDU MONNAIE</span>
+                <span>{translateStatic("RENDU MONNAIE")}</span>
                 <span>{fmtDA(renduMonnaie)}</span>
               </div>
             )}
 
             {montantRecu !== montantVerse && (
               <div className="ticket80-row ticket80-small">
-                <span>Encaissé net</span>
+                <span>{translateStatic("Encaissé net")}</span>
                 <span>{fmtDA(montantVerse)}</span>
               </div>
             )}
 
             {restePayer > 0 && (
               <div className="ticket80-row" style={{ fontWeight: 700 }}>
-                <span>Reste à payer</span>
+                <span>{translateStatic("Reste à payer")}</span>
                 <span>{fmtDA(restePayer)}</span>
               </div>
             )}
@@ -221,7 +222,7 @@ export function Ticket80mmModal({ bon, profil, onClose }: Ticket80Props) {
 
           <div className="ticket80-footer">
             <div>{profil?.pied_page || 'Merci pour votre visite !'}</div>
-            <div style={{ marginTop: 3 }}>À très bientôt</div>
+            <div style={{ marginTop: 3 }}>{translateStatic("À très bientôt")}</div>
           </div>
         </div>
 
@@ -240,11 +241,9 @@ export function Ticket80mmModal({ bon, profil, onClose }: Ticket80Props) {
             style={{ flex: 1, justifyContent: 'center' }}
             onClick={() => window.print()}
           >
-            <Printer size={14} strokeWidth={1.8} /> Imprimer Ticket 80 mm
-          </button>
+            <Printer size={14} strokeWidth={1.8} /> {" "}{translateStatic("Imprimer Ticket 80 mm")}</button>
           <button type="button" className="btn btn-muted" onClick={onClose}>
-            Fermer
-          </button>
+            {translateStatic("Fermer")}</button>
         </div>
       </div>
     </div>,
@@ -1234,20 +1233,16 @@ export function PosCaissePage({
               className="page-title"
               style={{ fontSize: isFullWindow ? 17 : 20, margin: 0 }}
             >
-              <Monitor size={20} strokeWidth={1.9} /> Vente au Comptoir (Caisse POS Plein Écran)
-            </h2>
+              <Monitor size={20} strokeWidth={1.9} /> {" "}{translateStatic("Vente au Comptoir (Caisse POS Plein Écran)")}</h2>
             <p className="page-subtitle" style={{ marginTop: 2 }}>
-              <strong>F2</strong> Recherche · <strong>Entrée</strong> Ajouter 1er
-              résultat · <strong>F4</strong> Montant reçu · <strong>F9</strong>{' '}
-              Valider · <strong>F11</strong> Plein écran
-            </p>
+              <strong>{translateStatic("F2")}</strong> {" "}{translateStatic("Recherche ·")}{" "}<strong>{translateStatic("Entrée")}</strong> {" "}{translateStatic("Ajouter 1er résultat ·")}{" "}<strong>{translateStatic("F4")}</strong> {" "}{translateStatic("Montant reçu ·")}{" "}<strong>{translateStatic("F9")}</strong>{' '}
+              {translateStatic("Valider ·")}{" "}<strong>{translateStatic("F11")}</strong> {" "}{translateStatic("Plein écran")}</p>
           </div>
           <span className="badge badge-blue">
-            Tarif client : {activeClientTier}
+            {translateStatic("Tarif client :")}{" "}{activeClientTier}
           </span>
           <span className="badge badge-green">
-            {filteredProducts.length} / {produits.length} produits
-          </span>
+            {filteredProducts.length} / {produits.length} {" "}{translateStatic("produits")}</span>
           {(() => {
             const activeCaisse = caisses.find((c) => c.id === caisseId);
             if (!activeCaisse) return null;
@@ -1257,16 +1252,14 @@ export function PosCaissePage({
                 className={`badge ${activeCaisse.session_ouverte ? 'badge-green' : 'badge-orange'}`}
                 style={{ border: 'none', cursor: 'pointer' }}
                 onClick={() => onNavigate('caisses')}
-                title="Gérer les sessions et la trésorerie des caisses"
+                title={translateStatic("Gérer les sessions et la trésorerie des caisses")}
               >
                 {activeCaisse.session_ouverte ? (
                   <span className="icon-inline">
-                    <LockOpen size={12} strokeWidth={1.9} /> {activeCaisse.nom} (Session ouverte)
-                  </span>
+                    <LockOpen size={12} strokeWidth={1.9} /> {activeCaisse.nom} {" "}{translateStatic("(Session ouverte)")}</span>
                 ) : (
                   <span className="icon-inline">
-                    <Lock size={12} strokeWidth={1.9} /> {activeCaisse.nom} (Hors session)
-                  </span>
+                    <Lock size={12} strokeWidth={1.9} /> {activeCaisse.nom} {" "}{translateStatic("(Hors session)")}</span>
                 )}
               </button>
             );
@@ -1279,43 +1272,39 @@ export function PosCaissePage({
             className="btn btn-muted"
             onClick={() => setShowRecentBons((v) => !v)}
           >
-            <Receipt size={15} strokeWidth={1.8} /> Tickets récents ({recentBons.length})
+            <Receipt size={15} strokeWidth={1.8} /> {" "}{translateStatic("Tickets récents (")}{recentBons.length})
           </button>
           <button
             type="button"
             className="btn btn-muted"
             onClick={() => onNavigate('bons_vente')}
           >
-            <Tag size={15} strokeWidth={1.8} /> Historique Bons
-          </button>
+            <Tag size={15} strokeWidth={1.8} /> {" "}{translateStatic("Historique Bons")}</button>
           <button
             type="button"
             className="btn btn-muted"
             onClick={loadPosData}
           >
-            <RefreshCw size={15} strokeWidth={1.8} /> Actualiser
-          </button>
+            <RefreshCw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Actualiser")}</button>
           <button
             type="button"
             className="btn btn-muted"
             onClick={() => setIsFullWindow((v) => !v)}
-            title="Basculer entre fenêtre plein écran et vue intégrée avec menu"
+            title={translateStatic("Basculer entre fenêtre plein écran et vue intégrée avec menu")}
           >
             {isFullWindow ? (
               <>
-                <Minimize2 size={15} strokeWidth={1.8} /> Vue avec menu
-              </>
+                <Minimize2 size={15} strokeWidth={1.8} /> {" "}{translateStatic("Vue avec menu")}</>
             ) : (
               <>
-                <Maximize2 size={15} strokeWidth={1.8} /> Pleine fenêtre
-              </>
+                <Maximize2 size={15} strokeWidth={1.8} /> {" "}{translateStatic("Pleine fenêtre")}</>
             )}
           </button>
           <button
             type="button"
             className="btn"
             onClick={toggleBrowserFullscreen}
-            title="Plein écran navigateur (F11)"
+            title={translateStatic("Plein écran navigateur (F11)")}
           >
             {isBrowserFullscreen ? '🗗 Quitter plein écran' : '⛶ Plein écran'}
           </button>
@@ -1324,8 +1313,7 @@ export function PosCaissePage({
             className="btn btn-red"
             onClick={exitPosToBureau}
           >
-            ← Quitter Caisse
-          </button>
+            {translateStatic("← Quitter Caisse")}</button>
         </div>
       </div>
 
@@ -1377,15 +1365,14 @@ export function PosCaissePage({
                 alignItems: 'center',
               }}
             >
-              <span>🧾 Derniers tickets / ventes comptoir</span>
+              <span>{translateStatic("🧾 Derniers tickets / ventes comptoir")}</span>
               <button
                 type="button"
                 className="btn btn-muted"
                 style={{ padding: '2px 8px', fontSize: 11 }}
                 onClick={() => setShowRecentBons(false)}
               >
-                Fermer
-              </button>
+                {translateStatic("Fermer")}</button>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {recentBons.map((b) => (
@@ -1395,7 +1382,7 @@ export function PosCaissePage({
                   className="btn btn-muted"
                   style={{ fontSize: 11, padding: '5px 9px' }}
                   onClick={() => setTicketBon(b)}
-                  title="Réimprimer le ticket 80 mm"
+                  title={translateStatic("Réimprimer le ticket 80 mm")}
                 >
                   🧾 {b.numero} · {b.client_nom} · <strong>{fmtDA(b.total)}</strong>
                 </button>
@@ -1407,8 +1394,7 @@ export function PosCaissePage({
 
       {loading ? (
         <div className="card" style={{ color: 'var(--muted)', margin: 16 }}>
-          Chargement du catalogue caisse...
-        </div>
+          {translateStatic("Chargement du catalogue caisse...")}</div>
       ) : (
         <div className="pos-layout">
           {/* COLONNE GAUCHE : SCANNER, FILTRES AVANCÉS & CATALOGUE DÉTAILLÉ */}
@@ -1433,7 +1419,7 @@ export function PosCaissePage({
                       padding: '9px 12px',
                       borderColor: 'var(--accent)',
                     }}
-                    placeholder="🔫 Scanner code-barres ou rechercher (désignation, code, marque, fournisseur, unité)..."
+                    placeholder={translateStatic("🔫 Scanner code-barres ou rechercher (désignation, code, marque, fournisseur, unité)...")}
                     value={scanQuery}
                     onChange={(e) => setScanQuery(e.target.value)}
                     onKeyDown={handleScannerKeyDown}
@@ -1446,7 +1432,7 @@ export function PosCaissePage({
                         setScanQuery('');
                         scannerRef.current?.focus();
                       }}
-                      title="Effacer la recherche"
+                      title={translateStatic("Effacer la recherche")}
                     >
                       ✕
                     </button>
@@ -1458,7 +1444,7 @@ export function PosCaissePage({
                   className={`btn ${showAdvancedFilters ? '' : 'btn-muted'}`}
                   onClick={() => setShowAdvancedFilters((v) => !v)}
                 >
-                  <SlidersHorizontal size={14} strokeWidth={1.8} /> Filtres{' '}
+                  <SlidersHorizontal size={14} strokeWidth={1.8} /> {" "}{translateStatic("Filtres")}{' '}
                   {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
                 </button>
 
@@ -1467,18 +1453,16 @@ export function PosCaissePage({
                     type="button"
                     className={`btn ${scanUnitMode === 'piece' ? '' : 'btn-muted'}`}
                     onClick={() => setScanUnitMode('piece')}
-                    title="Ajout au clic / scan en Pièces (pcs)"
+                    title={translateStatic("Ajout au clic / scan en Pièces (pcs)")}
                   >
-                    Pièce
-                  </button>
+                    {translateStatic("Pièce")}</button>
                   <button
                     type="button"
                     className={`btn ${scanUnitMode === 'colis' ? '' : 'btn-muted'}`}
                     onClick={() => setScanUnitMode('colis')}
-                    title="Ajout au clic / scan en Carton / Colis (si colisage > 1)"
+                    title={translateStatic("Ajout au clic / scan en Carton / Colis (si colisage > 1)")}
                   >
-                    <Package size={14} strokeWidth={1.8} /> Carton
-                  </button>
+                    <Package size={14} strokeWidth={1.8} /> {" "}{translateStatic("Carton")}</button>
                 </div>
 
                 <div style={{ display: 'flex', gap: 4 }}>
@@ -1486,18 +1470,16 @@ export function PosCaissePage({
                     type="button"
                     className={`btn ${viewMode === 'cards' ? '' : 'btn-muted'}`}
                     onClick={() => setViewMode('cards')}
-                    title="Vue cartes détaillées"
+                    title={translateStatic("Vue cartes détaillées")}
                   >
-                    <LayoutGrid size={14} strokeWidth={1.8} /> Cartes
-                  </button>
+                    <LayoutGrid size={14} strokeWidth={1.8} /> {" "}{translateStatic("Cartes")}</button>
                   <button
                     type="button"
                     className={`btn ${viewMode === 'table' ? '' : 'btn-muted'}`}
                     onClick={() => setViewMode('table')}
-                    title="Vue tableau détaillé"
+                    title={translateStatic("Vue tableau détaillé")}
                   >
-                    <List size={14} strokeWidth={1.8} /> Liste
-                  </button>
+                    <List size={14} strokeWidth={1.8} /> {" "}{translateStatic("Liste")}</button>
                 </div>
 
                 {(activeFilterCount > 0 || scanQuery) && (
@@ -1506,8 +1488,7 @@ export function PosCaissePage({
                     className="btn btn-orange"
                     onClick={resetFilters}
                   >
-                    ↺ Réinitialiser
-                  </button>
+                    {translateStatic("↺ Réinitialiser")}</button>
                 )}
               </div>
 
@@ -1515,7 +1496,7 @@ export function PosCaissePage({
               {showAdvancedFilters && (
                 <div className="pos-filter-grid">
                   <div className="form-field">
-                    <label>État du stock</label>
+                    <label>{translateStatic("État du stock")}</label>
                     <select
                       className="select"
                       value={stockFilter}
@@ -1523,23 +1504,23 @@ export function PosCaissePage({
                         setStockFilter(e.target.value as StockFilterMode)
                       }
                     >
-                      <option value="tous">Tous ({produits.length})</option>
-                      <option value="dispo">Disponibles (&gt; 0)</option>
-                      <option value="confort">Stock confortable (&gt; min)</option>
-                      <option value="alerte">Stock faible (≤ min)</option>
-                      <option value="rupture">En rupture (= 0)</option>
+                      <option value="tous">{translateStatic("Tous (")}{produits.length})</option>
+                      <option value="dispo">{translateStatic("Disponibles (> 0)")}</option>
+                      <option value="confort">{translateStatic("Stock confortable (> min)")}</option>
+                      <option value="alerte">{translateStatic("Stock faible (≤ min)")}</option>
+                      <option value="rupture">{translateStatic("En rupture (= 0)")}</option>
                     </select>
                   </div>
 
                   <div className="form-field">
-                    <label>Marque</label>
+                    <label>{translateStatic("Marque")}</label>
                     <select
                       className="select"
                       value={marqueFilter}
                       onChange={(e) => setMarqueFilter(e.target.value)}
                     >
-                      <option value="Toutes">Toutes marques</option>
-                      <option value="__none__">(Sans marque)</option>
+                      <option value="Toutes">{translateStatic("Toutes marques")}</option>
+                      <option value="__none__">{translateStatic("(Sans marque)")}</option>
                       {marques.map((m) => (
                         <option key={m} value={m}>
                           {m}
@@ -1549,14 +1530,14 @@ export function PosCaissePage({
                   </div>
 
                   <div className="form-field">
-                    <label>Fournisseur</label>
+                    <label>{translateStatic("Fournisseur")}</label>
                     <select
                       className="select"
                       value={fournisseurFilter}
                       onChange={(e) => setFournisseurFilter(e.target.value)}
                     >
-                      <option value="Tous">Tous fournisseurs</option>
-                      <option value="__none__">(Non renseigné)</option>
+                      <option value="Tous">{translateStatic("Tous fournisseurs")}</option>
+                      <option value="__none__">{translateStatic("(Non renseigné)")}</option>
                       {fournisseurs.map((f) => (
                         <option key={f} value={f}>
                           {f}
@@ -1566,13 +1547,13 @@ export function PosCaissePage({
                   </div>
 
                   <div className="form-field">
-                    <label>Unité / Conditionnement</label>
+                    <label>{translateStatic("Unité / Conditionnement")}</label>
                     <select
                       className="select"
                       value={uniteFilter}
                       onChange={(e) => setUniteFilter(e.target.value)}
                     >
-                      <option value="Toutes">Toutes unités</option>
+                      <option value="Toutes">{translateStatic("Toutes unités")}</option>
                       {unites.map((u) => (
                         <option key={u} value={u}>
                           {u}
@@ -1582,60 +1563,60 @@ export function PosCaissePage({
                   </div>
 
                   <div className="form-field">
-                    <label>TVA</label>
+                    <label>{translateStatic("TVA")}</label>
                     <select
                       className="select"
                       value={tvaFilter}
                       onChange={(e) => setTvaFilter(e.target.value)}
                     >
-                      <option value="Toutes">Toutes TVA</option>
+                      <option value="Toutes">{translateStatic("Toutes TVA")}</option>
                       {tvaRates.map((r) => (
                         <option key={r} value={String(r)}>
-                          TVA {r}%
+                          {translateStatic("TVA")}{" "}{r}%
                         </option>
                       ))}
                     </select>
                   </div>
 
                   <div className="form-field">
-                    <label>Prix client min (DA)</label>
+                    <label>{translateStatic("Prix client min (DA)")}</label>
                     <input
                       type="number"
                       min="0"
                       step="any"
                       className="input"
-                      placeholder="Ex: 100"
+                      placeholder={translateStatic("Ex: 100")}
                       value={prixMinStr}
                       onChange={(e) => setPrixMinStr(e.target.value)}
                     />
                   </div>
 
                   <div className="form-field">
-                    <label>Prix client max (DA)</label>
+                    <label>{translateStatic("Prix client max (DA)")}</label>
                     <input
                       type="number"
                       min="0"
                       step="any"
                       className="input"
-                      placeholder="Ex: 5000"
+                      placeholder={translateStatic("Ex: 5000")}
                       value={prixMaxStr}
                       onChange={(e) => setPrixMaxStr(e.target.value)}
                     />
                   </div>
 
                   <div className="form-field">
-                    <label>Trier par</label>
+                    <label>{translateStatic("Trier par")}</label>
                     <select
                       className="select"
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as SortMode)}
                     >
-                      <option value="pertinence">Pertinence / A → Z</option>
-                      <option value="nom_desc">Désignation Z → A</option>
-                      <option value="prix_asc">Prix croissant ↑</option>
-                      <option value="prix_desc">Prix décroissant ↓</option>
-                      <option value="stock_desc">Stock décroissant ↓</option>
-                      <option value="stock_asc">Stock croissant ↑</option>
+                      <option value="pertinence">{translateStatic("Pertinence / A → Z")}</option>
+                      <option value="nom_desc">{translateStatic("Désignation Z → A")}</option>
+                      <option value="prix_asc">{translateStatic("Prix croissant ↑")}</option>
+                      <option value="prix_desc">{translateStatic("Prix décroissant ↓")}</option>
+                      <option value="stock_desc">{translateStatic("Stock décroissant ↓")}</option>
+                      <option value="stock_asc">{translateStatic("Stock croissant ↑")}</option>
                     </select>
                   </div>
 
@@ -1663,8 +1644,7 @@ export function PosCaissePage({
                         checked={onlyWithPaliers}
                         onChange={(e) => setOnlyWithPaliers(e.target.checked)}
                       />
-                      Avec paliers quantité / prix spécial client
-                    </label>
+                      {translateStatic("Avec paliers quantité / prix spécial client")}</label>
                     <label
                       style={{
                         display: 'inline-flex',
@@ -1679,7 +1659,7 @@ export function PosCaissePage({
                         checked={onlyInCart}
                         onChange={(e) => setOnlyInCart(e.target.checked)}
                       />
-                      Déjà dans le panier ({cart.length})
+                      {translateStatic("Déjà dans le panier (")}{cart.length})
                     </label>
                   </div>
                 </div>
@@ -1693,7 +1673,7 @@ export function PosCaissePage({
                     color: 'var(--muted)',
                   }}
                 >
-                  Appuyez sur <strong>Entrée</strong> pour ajouter :{' '}
+                  {translateStatic("Appuyez sur")}{" "}<strong>{translateStatic("Entrée")}</strong> {" "}{translateStatic("pour ajouter :")}{' '}
                   <strong style={{ color: 'var(--text)' }}>
                     {filteredProducts[0].designation}
                   </strong>{' '}
@@ -1706,15 +1686,14 @@ export function PosCaissePage({
             <div className="pos-catalog-scroll">
               {filteredProducts.length === 0 ? (
                 <div className="card" style={{ color: 'var(--muted)' }}>
-                  Aucun produit ne correspond aux filtres actifs.{' '}
+                  {translateStatic("Aucun produit ne correspond aux filtres actifs.")}{' '}
                   <button
                     type="button"
                     className="btn btn-muted"
                     style={{ marginLeft: 8 }}
                     onClick={resetFilters}
                   >
-                    Réinitialiser les filtres
-                  </button>
+                    {translateStatic("Réinitialiser les filtres")}</button>
                 </div>
               ) : viewMode === 'cards' ? (
                 <div className="pos-catalog-grid">
@@ -1774,7 +1753,7 @@ export function PosCaissePage({
                                   fontFamily: 'monospace',
                                 }}
                               >
-                                CB: {p.barcode}
+                                {translateStatic("CB:")}{" "}{p.barcode}
                               </div>
                             )}
                           </div>
@@ -1789,8 +1768,7 @@ export function PosCaissePage({
                               }`}
                               style={{ fontSize: 10, padding: '2px 6px' }}
                             >
-                              {stockVal} pcs
-                            </span>
+                              {stockVal} {" "}{translateStatic("pcs")}</span>
                             <div
                               style={{
                                 fontSize: 9,
@@ -1798,7 +1776,7 @@ export function PosCaissePage({
                                 marginTop: 2,
                               }}
                             >
-                              Min: {stockMin}
+                              {translateStatic("Min:")}{" "}{stockMin}
                               {conv > 1
                                 ? ` · ${(stockVal / conv).toFixed(1)} col.`
                                 : ''}
@@ -1820,22 +1798,20 @@ export function PosCaissePage({
                             </span>
                           )}
                           <span className="pos-prod-chip">
-                            TVA {Number(p.tva ?? 0)}%
+                            {translateStatic("TVA")}{" "}{Number(p.tva ?? 0)}%
                           </span>
                           {conv > 1 && (
                             <span className="pos-prod-chip">
-                              📦 1 {p.unite} = {conv} pcs
-                            </span>
+                              📦 1 {p.unite} = {conv} {" "}{translateStatic("pcs")}</span>
                           )}
                           {paliersCount > 0 && (
                             <span className="badge badge-blue" style={{ fontSize: 9 }}>
-                              📊 {paliersCount} palier{paliersCount > 1 ? 's' : ''}
+                              📊 {paliersCount} {" "}{translateStatic("palier")}{paliersCount > 1 ? 's' : ''}
                             </span>
                           )}
                           {isSpecial && (
                             <span className="badge badge-orange" style={{ fontSize: 9 }}>
-                              ★ Prix spécial
-                            </span>
+                              {translateStatic("★ Prix spécial")}</span>
                           )}
                         </div>
 
@@ -1843,8 +1819,7 @@ export function PosCaissePage({
                         <div className="pos-prod-tiers">
                           <div>
                             <div style={{ color: 'var(--muted)', fontSize: 9 }}>
-                              Détail
-                            </div>
+                              {translateStatic("Détail")}</div>
                             <div
                               style={{
                                 fontWeight:
@@ -1860,8 +1835,7 @@ export function PosCaissePage({
                           </div>
                           <div>
                             <div style={{ color: 'var(--muted)', fontSize: 9 }}>
-                              Gros
-                            </div>
+                              {translateStatic("Gros")}</div>
                             <div
                               style={{
                                 fontWeight:
@@ -1877,8 +1851,7 @@ export function PosCaissePage({
                           </div>
                           <div>
                             <div style={{ color: 'var(--muted)', fontSize: 9 }}>
-                              S.Gros
-                            </div>
+                              {translateStatic("S.Gros")}</div>
                             <div
                               style={{
                                 fontWeight:
@@ -1914,8 +1887,7 @@ export function PosCaissePage({
                                 {fmtDA(priceInfo.prix)}
                               </strong>
                               <span style={{ fontSize: 10, color: 'var(--muted)' }}>
-                                /pc
-                              </span>
+                                {translateStatic("/pc")}</span>
                               {(() => {
                                 const totalPcsProd = cart
                                   .filter((l) => l.produit_id === p.id)
@@ -1925,8 +1897,7 @@ export function PosCaissePage({
                                     className="badge badge-blue"
                                     style={{ marginLeft: 6 }}
                                   >
-                                    ×{totalPcsProd} pcs
-                                  </span>
+                                    ×{totalPcsProd} {" "}{translateStatic("pcs")}</span>
                                 ) : null;
                               })()}
                             </div>
@@ -1957,7 +1928,7 @@ export function PosCaissePage({
                               className="btn btn-muted"
                               style={{ padding: '3px 7px', fontSize: 11 }}
                               onClick={() => addProductToCart(p, 5, 'piece')}
-                              title="Ajouter 5 pièces"
+                              title={translateStatic("Ajouter 5 pièces")}
                             >
                               +5
                             </button>
@@ -1966,7 +1937,7 @@ export function PosCaissePage({
                               className="btn btn-muted"
                               style={{ padding: '3px 7px', fontSize: 11 }}
                               onClick={(e) => openProductDetail(p, e)}
-                              title="Voir fiche détaillée du produit"
+                              title={translateStatic("Voir fiche détaillée du produit")}
                             >
                               ℹ
                             </button>
@@ -1981,14 +1952,14 @@ export function PosCaissePage({
                   <table>
                     <thead>
                       <tr>
-                        <th>Code / Code-barres</th>
-                        <th>Désignation & Détails</th>
-                        <th>Cond. / TVA</th>
-                        <th>Stock (Actuel / Min)</th>
-                        <th>Détail</th>
-                        <th>Gros / S.Gros</th>
-                        <th>Prix Client</th>
-                        <th>Actions</th>
+                        <th>{translateStatic("Code / Code-barres")}</th>
+                        <th>{translateStatic("Désignation & Détails")}</th>
+                        <th>{translateStatic("Cond. / TVA")}</th>
+                        <th>{translateStatic("Stock (Actuel / Min)")}</th>
+                        <th>{translateStatic("Détail")}</th>
+                        <th>{translateStatic("Gros / S.Gros")}</th>
+                        <th>{translateStatic("Prix Client")}</th>
+                        <th>{translateStatic("Actions")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2031,7 +2002,7 @@ export function PosCaissePage({
                                 {conv > 1 ? ` (×${conv})` : ''}
                               </div>
                               <div style={{ color: 'var(--muted)' }}>
-                                TVA {Number(p.tva ?? 0)}%
+                                {translateStatic("TVA")}{" "}{Number(p.tva ?? 0)}%
                               </div>
                             </td>
                             <td>
@@ -2044,8 +2015,7 @@ export function PosCaissePage({
                                     : 'badge-green'
                                 }`}
                               >
-                                {stockVal} pcs
-                              </span>
+                                {stockVal} {" "}{translateStatic("pcs")}</span>
                               <div
                                 style={{
                                   fontSize: 10,
@@ -2053,7 +2023,7 @@ export function PosCaissePage({
                                   marginTop: 2,
                                 }}
                               >
-                                Min : {stockMin}
+                                {translateStatic("Min :")}{" "}{stockMin}
                                 {conv > 1
                                   ? ` · ${(stockVal / conv).toFixed(1)} col.`
                                   : ''}
@@ -2061,9 +2031,9 @@ export function PosCaissePage({
                             </td>
                             <td>{fmtDA(p.prix_detail || p.prix_vente)}</td>
                             <td style={{ fontSize: 11 }}>
-                              <div>G: {fmtDA(p.prix_gros)}</div>
+                              <div>{translateStatic("G:")}{" "}{fmtDA(p.prix_gros)}</div>
                               <div style={{ color: 'var(--muted)' }}>
-                                SG: {fmtDA(p.prix_super_gros)}
+                                {translateStatic("SG:")}{" "}{fmtDA(p.prix_super_gros)}
                               </div>
                             </td>
                             <td>
@@ -2071,11 +2041,10 @@ export function PosCaissePage({
                                 {fmtDA(priceInfo.prix)}
                               </strong>
                               <span style={{ fontSize: 10, color: 'var(--muted)' }}>
-                                /pc
-                              </span>
+                                {translateStatic("/pc")}</span>
                               {conv > 1 && (
                                 <div style={{ fontSize: 10, color: 'var(--muted)' }}>
-                                  Colis : {fmtDA(priceInfo.prix * conv)}
+                                  {translateStatic("Colis :")}{" "}{fmtDA(priceInfo.prix * conv)}
                                 </div>
                               )}
                               {(() => {
@@ -2085,8 +2054,7 @@ export function PosCaissePage({
                                 return totalPcsProd > 0 ? (
                                   <div style={{ marginTop: 2 }}>
                                     <span className="badge badge-blue">
-                                      Panier ×{totalPcsProd} pcs
-                                    </span>
+                                      {translateStatic("Panier ×")}{totalPcsProd} {" "}{translateStatic("pcs")}</span>
                                   </div>
                                 ) : null;
                               })()}
@@ -2098,7 +2066,7 @@ export function PosCaissePage({
                                   className="btn"
                                   style={{ padding: '4px 8px', fontSize: 11 }}
                                   onClick={() => addProductToCart(p, 1, 'piece')}
-                                  title="Ajouter 1 pièce"
+                                  title={translateStatic("Ajouter 1 pièce")}
                                 >
                                   +1
                                 </button>
@@ -2118,7 +2086,7 @@ export function PosCaissePage({
                                   className="btn btn-muted"
                                   style={{ padding: '4px 8px', fontSize: 11 }}
                                   onClick={() => addProductToCart(p, 5, 'piece')}
-                                  title="Ajouter 5 pièces"
+                                  title={translateStatic("Ajouter 5 pièces")}
                                 >
                                   +5
                                 </button>
@@ -2127,7 +2095,7 @@ export function PosCaissePage({
                                   className="btn btn-muted"
                                   style={{ padding: '4px 8px', fontSize: 11 }}
                                   onClick={(e) => openProductDetail(p, e)}
-                                  title="Détails produit"
+                                  title={translateStatic("Détails produit")}
                                 >
                                   ℹ
                                 </button>
@@ -2154,8 +2122,7 @@ export function PosCaissePage({
               }}
             >
               <strong className="icon-inline" style={{ fontSize: 15 }}>
-                <ShoppingCart size={16} strokeWidth={1.9} /> Ticket en cours ({cart.length} lig. · {totalUnitesCart} pcs)
-              </strong>
+                <ShoppingCart size={16} strokeWidth={1.9} /> {" "}{translateStatic("Ticket en cours (")}{cart.length} {" "}{translateStatic("lig. ·")}{" "}{totalUnitesCart} {" "}{translateStatic("pcs)")}</strong>
               {cart.length > 0 && (
                 <button
                   type="button"
@@ -2163,8 +2130,7 @@ export function PosCaissePage({
                   style={{ padding: '4px 8px', fontSize: 11 }}
                   onClick={resetCart}
                 >
-                  <Trash2 size={13} strokeWidth={1.8} /> Vider
-                </button>
+                  <Trash2 size={13} strokeWidth={1.8} /> {" "}{translateStatic("Vider")}</button>
               )}
             </div>
 
@@ -2182,8 +2148,7 @@ export function PosCaissePage({
                 {depots.length > 0 && (
                   <div className="form-field">
                     <label className="icon-inline">
-                      <Warehouse size={12} strokeWidth={1.8} /> Dépôt
-                    </label>
+                      <Warehouse size={12} strokeWidth={1.8} /> {" "}{translateStatic("Dépôt")}</label>
                     <select
                       className="select"
                       value={depotId}
@@ -2200,8 +2165,7 @@ export function PosCaissePage({
                 {caisses.length > 0 && (
                   <div className="form-field">
                     <label className="icon-inline">
-                      <Landmark size={12} strokeWidth={1.8} /> Caisse
-                    </label>
+                      <Landmark size={12} strokeWidth={1.8} /> {" "}{translateStatic("Caisse")}</label>
                     <select
                       className="select"
                       value={caisseId}
@@ -2227,7 +2191,7 @@ export function PosCaissePage({
 
             {/* Client */}
             <div className="form-field" style={{ marginBottom: 10 }}>
-              <label>Client (Tarif : {activeClientTier})</label>
+              <label>{translateStatic("Client (Tarif :")}{" "}{activeClientTier})</label>
               <select
                 className="select"
                 value={clientId}
@@ -2250,10 +2214,7 @@ export function PosCaissePage({
                   className="alert-box alert-warn"
                   style={{ marginBottom: 10, fontSize: 11 }}
                 >
-                  Client COMPTOIR : le montant reçu est inférieur au Total TTC (
-                  {fmtDA(restePayer)} manquant). Saisissez le montant complet ou
-                  sélectionnez un client nominatif.
-                </div>
+                  {translateStatic("Client COMPTOIR : le montant reçu est inférieur au Total TTC (")}{fmtDA(restePayer)} {" "}{translateStatic("manquant). Saisissez le montant complet ou sélectionnez un client nominatif.")}</div>
               )}
 
             {creditAlert && (
@@ -2269,8 +2230,8 @@ export function PosCaissePage({
                     : '⚠️ Plafond de crédit dépassé'}
                 </div>
                 <div>
-                  Solde projeté :{' '}
-                  <strong>{fmtDA(creditAlert.soldeProjete)}</strong> / Plafond :{' '}
+                  {translateStatic("Solde projeté :")}{' '}
+                  <strong>{fmtDA(creditAlert.soldeProjete)}</strong> {" "}{translateStatic("/ Plafond :")}{' '}
                   <strong>{fmtDA(creditAlert.plafond)}</strong>
                 </div>
                 {creditAlert.bloquant && userRole === 'admin' && (
@@ -2288,8 +2249,7 @@ export function PosCaissePage({
                       checked={forcerPlafond}
                       onChange={(e) => setForcerPlafond(e.target.checked)}
                     />
-                    Forcer le dépassement (Admin)
-                  </label>
+                    {translateStatic("Forcer le dépassement (Admin)")}</label>
                 )}
               </div>
             )}
@@ -2306,8 +2266,7 @@ export function PosCaissePage({
                     borderRadius: 6,
                   }}
                 >
-                  Scannez un code-barres ou cliquez sur un produit à gauche.
-                </div>
+                  {translateStatic("Scannez un code-barres ou cliquez sur un produit à gauche.")}</div>
               ) : (
                 cart.map((line) => {
                   const fc = Math.max(1, Number(line.facteur_conversion || 1));
@@ -2348,8 +2307,8 @@ export function PosCaissePage({
                           </div>
                           <div style={{ fontSize: 10, color: 'var(--muted)' }}>
                             {line.code}
-                            {line.marque ? ` · ${line.marque}` : ''} · Stock :{' '}
-                            {liveStock} pcs · TVA {line.tva}%
+                            {line.marque ? ` · ${line.marque}` : ''} {" "}{translateStatic("· Stock :")}{' '}
+                            {liveStock} {" "}{translateStatic("pcs · TVA")}{" "}{line.tva}%
                           </div>
                           {line.source_prix && (
                             <div style={{ fontSize: 10, color: 'var(--accent)' }}>
@@ -2361,8 +2320,7 @@ export function PosCaissePage({
                           )}
                           {stockInsuff && (
                             <div style={{ fontSize: 10, color: 'var(--orange)', fontWeight: 600 }}>
-                              ⚠️ Stock dépôt insuffisant ({qtePieces} &gt; {liveStock} pcs)
-                            </div>
+                              {translateStatic("⚠️ Stock dépôt insuffisant (")}{qtePieces} &gt; {liveStock} {" "}{translateStatic("pcs)")}</div>
                           )}
                         </div>
                         <div style={{ display: 'flex', gap: 4 }}>
@@ -2372,7 +2330,7 @@ export function PosCaissePage({
                               className="btn btn-muted"
                               style={{ padding: '2px 6px', fontSize: 11 }}
                               onClick={(e) => openProductDetail(prodObj, e)}
-                              title="Détails produit"
+                              title={translateStatic("Détails produit")}
                             >
                               ℹ
                             </button>
@@ -2384,7 +2342,7 @@ export function PosCaissePage({
                             onClick={() =>
                               updateCartQty(line.produit_id, line.mode_unite, 0)
                             }
-                            title="Retirer du panier"
+                            title={translateStatic("Retirer du panier")}
                           >
                             ✕
                           </button>
@@ -2465,9 +2423,9 @@ export function PosCaissePage({
                                   e.target.value as 'piece' | 'colis'
                                 )
                               }
-                              title="Unité de vente"
+                              title={translateStatic("Unité de vente")}
                             >
-                              <option value="piece">Pièces (pcs)</option>
+                              <option value="piece">{translateStatic("Pièces (pcs)")}</option>
                               <option value="colis">
                                 {line.unite} (×{fc})
                               </option>
@@ -2495,7 +2453,7 @@ export function PosCaissePage({
                                 Number(e.target.value || 0)
                               )
                             }
-                            title="Prix unitaire HT par pièce (DA)"
+                            title={translateStatic("Prix unitaire HT par pièce (DA)")}
                           />
                           <strong
                             style={{
@@ -2526,7 +2484,7 @@ export function PosCaissePage({
               }}
             >
               <div className="form-field">
-                <label>Remise globale</label>
+                <label>{translateStatic("Remise globale")}</label>
                 <select
                   className="select"
                   value={remiseType}
@@ -2536,13 +2494,13 @@ export function PosCaissePage({
                     )
                   }
                 >
-                  <option value="aucune">Aucune remise</option>
-                  <option value="montant">Montant fixe (DA)</option>
-                  <option value="pourcentage">Pourcentage (%)</option>
+                  <option value="aucune">{translateStatic("Aucune remise")}</option>
+                  <option value="montant">{translateStatic("Montant fixe (DA)")}</option>
+                  <option value="pourcentage">{translateStatic("Pourcentage (%)")}</option>
                 </select>
               </div>
               <div className="form-field">
-                <label>Valeur</label>
+                <label>{translateStatic("Valeur")}</label>
                 <input
                   type="number"
                   step="any"
@@ -2568,9 +2526,9 @@ export function PosCaissePage({
                   gap: 6,
                 }}
               >
-                <span>Brut HT : {fmtDA(brutHT)}</span>
-                {remiseMontant > 0 && <span>Remise HT : −{fmtDA(remiseMontant)}</span>}
-                <span>TVA : +{fmtDA(totalTVA)}</span>
+                <span>{translateStatic("Brut HT :")}{" "}{fmtDA(brutHT)}</span>
+                {remiseMontant > 0 && <span>{translateStatic("Remise HT : −")}{fmtDA(remiseMontant)}</span>}
+                <span>{translateStatic("TVA : +")}{fmtDA(totalTVA)}</span>
               </div>
               <div
                 style={{
@@ -2580,8 +2538,7 @@ export function PosCaissePage({
                 }}
               >
                 <span style={{ fontWeight: 700, fontSize: 13 }}>
-                  TOTAL À PAYER
-                </span>
+                  {translateStatic("TOTAL À PAYER")}</span>
                 <strong style={{ fontSize: 22, color: 'var(--accent)' }}>
                   {fmtDA(totalTTC)}
                 </strong>
@@ -2598,20 +2555,20 @@ export function PosCaissePage({
               }}
             >
               <div className="form-field">
-                <label>Mode de règlement</label>
+                <label>{translateStatic("Mode de règlement")}</label>
                 <select
                   className="select"
                   value={modeReglement}
                   onChange={(e) => setModeReglement(e.target.value)}
                 >
-                  <option value="Espèces">💵 Espèces</option>
-                  <option value="Carte / TPE">💳 Carte / TPE</option>
-                  <option value="Chèque">📄 Chèque</option>
-                  <option value="Virement">🏦 Virement</option>
+                  <option value="Espèces">{translateStatic("💵 Espèces")}</option>
+                  <option value="Carte / TPE">{translateStatic("💳 Carte / TPE")}</option>
+                  <option value="Chèque">{translateStatic("📄 Chèque")}</option>
+                  <option value="Virement">{translateStatic("🏦 Virement")}</option>
                 </select>
               </div>
               <div className="form-field">
-                <label>Montant reçu (DA) [F4]</label>
+                <label>{translateStatic("Montant reçu (DA) [F4]")}</label>
                 <input
                   ref={recuRef}
                   type="number"
@@ -2646,8 +2603,7 @@ export function PosCaissePage({
                   setMontantRecuStr(String(totalTTC));
                 }}
               >
-                Exact
-              </button>
+                {translateStatic("Exact")}</button>
               {[500, 1000, 2000, 5000, 10000].map((billet) => (
                 <button
                   key={billet}
@@ -2672,8 +2628,7 @@ export function PosCaissePage({
                     setMontantRecuStr('0');
                   }}
                 >
-                  0 (Crédit)
-                </button>
+                  {translateStatic("0 (Crédit)")}</button>
               )}
             </div>
 
@@ -2700,8 +2655,7 @@ export function PosCaissePage({
                 }}
               >
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                  Rendu monnaie
-                </div>
+                  {translateStatic("Rendu monnaie")}</div>
                 <div
                   style={{
                     fontSize: 16,
@@ -2726,8 +2680,7 @@ export function PosCaissePage({
                 }}
               >
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                  Reste à payer
-                </div>
+                  {translateStatic("Reste à payer")}</div>
                 <div
                   style={{
                     fontSize: 16,
@@ -2741,12 +2694,12 @@ export function PosCaissePage({
             </div>
 
             <div className="form-field" style={{ marginTop: 8 }}>
-              <label>Note ticket (optionnel)</label>
+              <label>{translateStatic("Note ticket (optionnel)")}</label>
               <input
                 className="input"
                 value={observations}
                 onChange={(e) => setObservations(e.target.value)}
-                placeholder="Ex: Vente comptoir"
+                placeholder={translateStatic("Ex: Vente comptoir")}
               />
             </div>
 
@@ -2765,8 +2718,7 @@ export function PosCaissePage({
                 checked={autoPrintTicket}
                 onChange={(e) => setAutoPrintTicket(e.target.checked)}
               />
-              Ouvrir le ticket 80 mm automatiquement après validation
-            </label>
+              {translateStatic("Ouvrir le ticket 80 mm automatiquement après validation")}</label>
 
             <button
               type="button"
@@ -2786,7 +2738,7 @@ export function PosCaissePage({
                 'Validation en cours...'
               ) : (
                 <>
-                  <CheckCircle2 size={16} strokeWidth={1.9} /> Valider &amp; Encaisser ({fmtDA(totalTTC)})
+                  <CheckCircle2 size={16} strokeWidth={1.9} /> {" "}{translateStatic("Valider & Encaisser (")}{fmtDA(totalTTC)})
                 </>
               )}
             </button>
@@ -2866,8 +2818,7 @@ export function PosCaissePage({
                         className="btn btn-muted"
                         onClick={() => setDetailProd(null)}
                       >
-                        ✕ Fermer
-                      </button>
+                        {translateStatic("✕ Fermer")}</button>
                     </div>
 
                     <div
@@ -2880,8 +2831,7 @@ export function PosCaissePage({
                     >
                       <div className="pos-total-box" style={{ marginTop: 0 }}>
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                          Stock disponible
-                        </div>
+                          {translateStatic("Stock disponible")}</div>
                         <div
                           style={{
                             fontSize: 17,
@@ -2894,11 +2844,9 @@ export function PosCaissePage({
                                 : 'var(--green)',
                           }}
                         >
-                          {stockVal} pcs
-                        </div>
+                          {stockVal} {" "}{translateStatic("pcs")}</div>
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                          Seuil min : {stockMin} pcs
-                          {conv > 1
+                          {translateStatic("Seuil min :")}{" "}{stockMin} {" "}{translateStatic("pcs")}{conv > 1
                             ? ` · ${(stockVal / conv).toFixed(1)} ${detailProd.unite}`
                             : ''}
                         </div>
@@ -2906,20 +2854,17 @@ export function PosCaissePage({
 
                       <div className="pos-total-box" style={{ marginTop: 0 }}>
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                          Conditionnement & TVA
-                        </div>
+                          {translateStatic("Conditionnement & TVA")}</div>
                         <div style={{ fontSize: 15, fontWeight: 700 }}>
-                          1 {detailProd.unite} = {conv} pcs
-                        </div>
+                          1 {detailProd.unite} = {conv} {" "}{translateStatic("pcs")}</div>
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                          TVA : {Number(detailProd.tva ?? 0)}% · Retours :{' '}
-                          {Number(detailProd.stock_retours_pieces || 0)} pcs
-                        </div>
+                          {translateStatic("TVA :")}{" "}{Number(detailProd.tva ?? 0)}{translateStatic("% · Retours :")}{' '}
+                          {Number(detailProd.stock_retours_pieces || 0)} {" "}{translateStatic("pcs")}</div>
                       </div>
 
                       <div className="pos-total-box" style={{ marginTop: 0 }}>
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                          Prix client ({selectedClient?.nom || 'Comptoir'})
+                          {translateStatic("Prix client (")}{selectedClient?.nom || 'Comptoir'})
                         </div>
                         <div
                           style={{
@@ -2953,12 +2898,12 @@ export function PosCaissePage({
                         }}
                       >
                         <div>
-                          <span style={{ color: 'var(--muted)' }}>Marque : </span>
+                          <span style={{ color: 'var(--muted)' }}>{translateStatic("Marque :")}{" "}</span>
                           <strong>{detailProd.marque || '—'}</strong>
                         </div>
                         <div>
                           <span style={{ color: 'var(--muted)' }}>
-                            Fournisseur :{' '}
+                            {translateStatic("Fournisseur :")}{' '}
                           </span>
                           <strong>{detailProd.fournisseur || '—'}</strong>
                         </div>
@@ -2966,7 +2911,7 @@ export function PosCaissePage({
                           <>
                             <div>
                               <span style={{ color: 'var(--muted)' }}>
-                                Prix d'achat / PMP :{' '}
+                                {translateStatic("Prix d'achat / PMP :")}{' '}
                               </span>
                               <strong>
                                 {fmtDA(detailProd.prix_achat)} /{' '}
@@ -2975,7 +2920,7 @@ export function PosCaissePage({
                             </div>
                             <div>
                               <span style={{ color: 'var(--muted)' }}>
-                                Marge détail :{' '}
+                                {translateStatic("Marge détail :")}{' '}
                               </span>
                               <strong>
                                 {margeDetail !== null ? `+${margeDetail}%` : '—'}
@@ -2990,10 +2935,10 @@ export function PosCaissePage({
                       <table>
                         <thead>
                           <tr>
-                            <th>Tarif Détail</th>
-                            <th>Tarif Gros</th>
-                            <th>Tarif Super Gros</th>
-                            <th>Tarif Spécial</th>
+                            <th>{translateStatic("Tarif Détail")}</th>
+                            <th>{translateStatic("Tarif Gros")}</th>
+                            <th>{translateStatic("Tarif Super Gros")}</th>
+                            <th>{translateStatic("Tarif Spécial")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -3023,9 +2968,9 @@ export function PosCaissePage({
                           <table>
                             <thead>
                               <tr>
-                                <th>Niveau palier</th>
-                                <th>Qté minimum</th>
-                                <th>Prix palier</th>
+                                <th>{translateStatic("Niveau palier")}</th>
+                                <th>{translateStatic("Qté minimum")}</th>
+                                <th>{translateStatic("Prix palier")}</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -3057,8 +3002,7 @@ export function PosCaissePage({
                       }}
                     >
                       <label style={{ fontSize: 12, color: 'var(--muted)' }}>
-                        Quantité :
-                      </label>
+                        {translateStatic("Quantité :")}</label>
                       {conv > 1 && (
                         <select
                           className="select"
@@ -3070,7 +3014,7 @@ export function PosCaissePage({
                             )
                           }
                         >
-                          <option value="piece">Pièces (pcs)</option>
+                          <option value="piece">{translateStatic("Pièces (pcs)")}</option>
                           <option value="colis">
                             {detailProd.unite} (×{conv})
                           </option>
@@ -3094,8 +3038,7 @@ export function PosCaissePage({
                           setDetailProd(null);
                         }}
                       >
-                        + Ajouter au panier (
-                        {fmtDA(priceInfo.prix * qtyPiecesPreview)})
+                        {translateStatic("+ Ajouter au panier (")}{fmtDA(priceInfo.prix * qtyPiecesPreview)})
                       </button>
                     </div>
                   </>

@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useState } from 'react';
 import { Building2, Plus, ArrowRightLeft } from 'lucide-react';
 import { StoreData, TransfertDepot } from '../types';
@@ -47,15 +48,15 @@ export const DepotsView: React.FC<DepotsViewProps> = ({ data, onRefresh }) => {
     <div className="space-y-6 animate-in fade-in">
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-slate-900">Multi-Dépôts & Transferts Inter-Dépôts</h2>
-          <p className="text-sm text-slate-500 mt-1">Gestion des entrepôts régionaux et transferts de stock sécurisés.</p>
+          <h2 className="text-2xl font-black text-slate-900">{translateStatic("Multi-Dépôts & Transferts Inter-Dépôts")}</h2>
+          <p className="text-sm text-slate-500 mt-1">{translateStatic("Gestion des entrepôts régionaux et transferts de stock sécurisés.")}</p>
         </div>
         <button
           onClick={() => setShowModal(true)}
           className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all"
         >
           <ArrowRightLeft className="w-4 h-4" />
-          <span>Nouveau Transfert</span>
+          <span>{translateStatic("Nouveau Transfert")}</span>
         </button>
       </div>
 
@@ -65,7 +66,7 @@ export const DepotsView: React.FC<DepotsViewProps> = ({ data, onRefresh }) => {
           <div key={dep.id} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs font-bold bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full">{dep.code}</span>
-              {dep.est_principal && <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Principal</span>}
+              {dep.est_principal && <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">{translateStatic("Principal")}</span>}
             </div>
             <h3 className="font-black text-lg text-slate-900">{dep.nom}</h3>
             <p className="text-xs text-slate-500">{dep.adresse}</p>
@@ -75,22 +76,22 @@ export const DepotsView: React.FC<DepotsViewProps> = ({ data, onRefresh }) => {
 
       {/* Transferts history */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-slate-100 font-bold text-slate-800">Historique des Transferts Inter-Dépôts</div>
+        <div className="p-4 border-b border-slate-100 font-bold text-slate-800">{translateStatic("Historique des Transferts Inter-Dépôts")}</div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
-                <th className="p-4">N° Transfert</th>
-                <th className="p-4">Date</th>
-                <th className="p-4">De</th>
-                <th className="p-4">Vers</th>
-                <th className="p-4">Statut</th>
+                <th className="p-4">{translateStatic("N° Transfert")}</th>
+                <th className="p-4">{translateStatic("Date")}</th>
+                <th className="p-4">{translateStatic("De")}</th>
+                <th className="p-4">{translateStatic("Vers")}</th>
+                <th className="p-4">{translateStatic("Statut")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {data.transferts.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center text-slate-400 text-xs">Aucun transfert effectué.</td>
+                  <td colSpan={5} className="p-8 text-center text-slate-400 text-xs">{translateStatic("Aucun transfert effectué.")}</td>
                 </tr>
               ) : (
                 data.transferts.map(tr => (
@@ -116,11 +117,11 @@ export const DepotsView: React.FC<DepotsViewProps> = ({ data, onRefresh }) => {
       {showModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <h3 className="text-xl font-black text-slate-900">Effectuer un Transfert Inter-Dépôts</h3>
+            <h3 className="text-xl font-black text-slate-900">{translateStatic("Effectuer un Transfert Inter-Dépôts")}</h3>
             <form onSubmit={handleTransfert} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Dépôt Source</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Dépôt Source")}</label>
                   <select
                     value={sourceId}
                     onChange={e => setSourceId(e.target.value)}
@@ -132,7 +133,7 @@ export const DepotsView: React.FC<DepotsViewProps> = ({ data, onRefresh }) => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Dépôt Destination</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Dépôt Destination")}</label>
                   <select
                     value={destId}
                     onChange={e => setDestId(e.target.value)}
@@ -146,20 +147,20 @@ export const DepotsView: React.FC<DepotsViewProps> = ({ data, onRefresh }) => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Article</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Article")}</label>
                 <select
                   value={produitId}
                   onChange={e => setProduitId(e.target.value)}
                   className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
                 >
                   {data.produits.map(p => (
-                    <option key={p.id} value={p.id}>{p.nom} (Stock: {p.stock_actuel})</option>
+                    <option key={p.id} value={p.id}>{p.nom} {" "}{translateStatic("(Stock:")}{" "}{p.stock_actuel})</option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Quantité à Transférer</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Quantité à Transférer")}</label>
                 <input
                   type="number"
                   min={1}
@@ -176,14 +177,12 @@ export const DepotsView: React.FC<DepotsViewProps> = ({ data, onRefresh }) => {
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-md"
                 >
-                  Valider le Transfert
-                </button>
+                  {translateStatic("Valider le Transfert")}</button>
               </div>
             </form>
           </div>

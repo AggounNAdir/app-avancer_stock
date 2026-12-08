@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useState } from 'react';
 import {
   Award,
@@ -102,15 +103,12 @@ export function StatistiquesPage({ token }: { token: string }) {
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <BarChart3 size={20} strokeWidth={1.9} /> Statistiques &amp; Analyse Commerciale
-          </h2>
+            <BarChart3 size={20} strokeWidth={1.9} /> {" "}{translateStatic("Statistiques & Analyse Commerciale")}</h2>
           <p className="page-subtitle">
-            Synthèse globale, suivi commercial vendeurs, ventes/achats détaillés et analyse produits partenaire.
-          </p>
+            {translateStatic("Synthèse globale, suivi commercial vendeurs, ventes/achats détaillés et analyse produits partenaire.")}</p>
         </div>
         <button className="btn btn-muted" onClick={() => window.print()}>
-          <Printer size={15} strokeWidth={1.8} /> Imprimer
-        </button>
+          <Printer size={15} strokeWidth={1.8} /> {" "}{translateStatic("Imprimer")}</button>
       </div>
 
       <div className="tabs">
@@ -119,44 +117,39 @@ export function StatistiquesPage({ token }: { token: string }) {
           className={`tab-btn ${tab === 'global' ? 'active' : ''}`}
           onClick={() => setTab('global')}
         >
-          <TrendingUp size={15} strokeWidth={1.8} /> Synthèse &amp; Suivi Commercial
-        </button>
+          <TrendingUp size={15} strokeWidth={1.8} /> {" "}{translateStatic("Synthèse & Suivi Commercial")}</button>
         <button
           type="button"
           className={`tab-btn ${tab === 'ventes' ? 'active' : ''}`}
           onClick={() => setTab('ventes')}
         >
-          <Tag size={15} strokeWidth={1.8} /> Statistiques Ventes
-        </button>
+          <Tag size={15} strokeWidth={1.8} /> {" "}{translateStatic("Statistiques Ventes")}</button>
         <button
           type="button"
           className={`tab-btn ${tab === 'achats' ? 'active' : ''}`}
           onClick={() => setTab('achats')}
         >
-          <ShoppingCart size={15} strokeWidth={1.8} /> Statistiques Achats
-        </button>
+          <ShoppingCart size={15} strokeWidth={1.8} /> {" "}{translateStatic("Statistiques Achats")}</button>
         <button
           type="button"
           className={`tab-btn ${tab === 'analyse' ? 'active' : ''}`}
           onClick={() => setTab('analyse')}
         >
-          <FlaskConical size={15} strokeWidth={1.8} /> Analyse Produits &amp; Partenaire
-        </button>
+          <FlaskConical size={15} strokeWidth={1.8} /> {" "}{translateStatic("Analyse Produits & Partenaire")}</button>
       </div>
 
       {error && <div className="alert-box alert-error">{error}</div>}
 
       <div className="toolbar">
         <span className="icon-inline" style={{ color: 'var(--muted)', fontSize: 12 }}>
-          <Calendar size={14} strokeWidth={1.8} /> Du :
-        </span>
+          <Calendar size={14} strokeWidth={1.8} /> {" "}{translateStatic("Du :")}</span>
         <input
           type="date"
           className="input"
           value={du}
           onChange={(e) => setDu(e.target.value)}
         />
-        <span style={{ color: 'var(--muted)', fontSize: 12 }}>Au :</span>
+        <span style={{ color: 'var(--muted)', fontSize: 12 }}>{translateStatic("Au :")}</span>
         <input
           type="date"
           className="input"
@@ -164,8 +157,7 @@ export function StatistiquesPage({ token }: { token: string }) {
           onChange={(e) => setAu(e.target.value)}
         />
         <button className="btn" onClick={() => loadAll(du, au)}>
-          <BarChart3 size={15} strokeWidth={1.8} /> Appliquer
-        </button>
+          <BarChart3 size={15} strokeWidth={1.8} /> {" "}{translateStatic("Appliquer")}</button>
         <button
           className="btn btn-muted"
           onClick={() => {
@@ -174,27 +166,26 @@ export function StatistiquesPage({ token }: { token: string }) {
             loadAll('', '');
           }}
         >
-          <RefreshCw size={15} strokeWidth={1.8} /> Réinitialiser
-        </button>
+          <RefreshCw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Réinitialiser")}</button>
       </div>
 
       {tab === 'global' && overview && detail && (
         <>
           <div className="kpi-grid">
             <div className="card">
-              <div className="kpi-label">CA Total Ventes</div>
+              <div className="kpi-label">{translateStatic("CA Total Ventes")}</div>
               <div className="kpi-value" style={{ color: 'var(--green)' }}>
                 {fmtDA(overview.ca_total)}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">Total Achats</div>
+              <div className="kpi-label">{translateStatic("Total Achats")}</div>
               <div className="kpi-value" style={{ color: 'var(--orange)' }}>
                 {fmtDA(overview.achats_total)}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">Valeur Stock (PMP)</div>
+              <div className="kpi-label">{translateStatic("Valeur Stock (PMP)")}</div>
               <div className="kpi-value" style={{ color: 'var(--accent)' }}>
                 {fmtDA(overview.valeur_stock)}
               </div>
@@ -202,18 +193,17 @@ export function StatistiquesPage({ token }: { token: string }) {
           </div>
 
           <h3 className="icon-inline" style={{ margin: '12px 0 8px' }}>
-            <UserCheck size={17} strokeWidth={1.9} /> Suivi Commercial par Vendeur
-          </h3>
+            <UserCheck size={17} strokeWidth={1.9} /> {" "}{translateStatic("Suivi Commercial par Vendeur")}</h3>
           <div className="table-wrap" style={{ marginBottom: 16 }}>
             <table>
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Vendeur</th>
-                  <th>Nbr Ventes</th>
-                  <th>Chiffre d&apos;Affaires</th>
-                  <th>Espèces Encaissées</th>
-                  <th>Crédit Restant</th>
+                  <th>{translateStatic("Code")}</th>
+                  <th>{translateStatic("Vendeur")}</th>
+                  <th>{translateStatic("Nbr Ventes")}</th>
+                  <th>{translateStatic("Chiffre d'Affaires")}</th>
+                  <th>{translateStatic("Espèces Encaissées")}</th>
+                  <th>{translateStatic("Crédit Restant")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -234,16 +224,15 @@ export function StatistiquesPage({ token }: { token: string }) {
           </div>
 
           <h3 className="icon-inline" style={{ margin: '12px 0 8px' }}>
-            <Award size={17} strokeWidth={1.9} /> Top Produits Vendus
-          </h3>
+            <Award size={17} strokeWidth={1.9} /> {" "}{translateStatic("Top Produits Vendus")}</h3>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Produit</th>
-                  <th>Qté Vendue</th>
-                  <th>CA Généré</th>
+                  <th>{translateStatic("Code")}</th>
+                  <th>{translateStatic("Produit")}</th>
+                  <th>{translateStatic("Qté Vendue")}</th>
+                  <th>{translateStatic("CA Généré")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -274,8 +263,7 @@ export function StatistiquesPage({ token }: { token: string }) {
                 )
               }
             >
-              <Download size={15} strokeWidth={1.8} /> Exporter CSV
-            </button>
+              <Download size={15} strokeWidth={1.8} /> {" "}{translateStatic("Exporter CSV")}</button>
             <button
               className="btn btn-muted"
               onClick={() =>
@@ -291,22 +279,20 @@ export function StatistiquesPage({ token }: { token: string }) {
                 )
               }
             >
-              <FileCode2 size={15} strokeWidth={1.8} /> Exporter HTML
-            </button>
+              <FileCode2 size={15} strokeWidth={1.8} /> {" "}{translateStatic("Exporter HTML")}</button>
           </div>
           <div className="card" style={{ marginBottom: 14 }}>
-            Total Ventes sur la période : <strong>{fmtDA(detail.ventes_total)}</strong> ({detail.nb_ventes} bons)
-          </div>
+            {translateStatic("Total Ventes sur la période :")}{" "}<strong>{fmtDA(detail.ventes_total)}</strong> ({detail.nb_ventes} {" "}{translateStatic("bons)")}</div>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Client</th>
-                  <th>Nb Bons</th>
-                  <th>CA Total</th>
-                  <th>Versé</th>
-                  <th>Reste</th>
+                  <th>{translateStatic("Code")}</th>
+                  <th>{translateStatic("Client")}</th>
+                  <th>{translateStatic("Nb Bons")}</th>
+                  <th>{translateStatic("CA Total")}</th>
+                  <th>{translateStatic("Versé")}</th>
+                  <th>{translateStatic("Reste")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -341,8 +327,7 @@ export function StatistiquesPage({ token }: { token: string }) {
                 )
               }
             >
-              <Download size={15} strokeWidth={1.8} /> Exporter CSV
-            </button>
+              <Download size={15} strokeWidth={1.8} /> {" "}{translateStatic("Exporter CSV")}</button>
             <button
               className="btn btn-muted"
               onClick={() =>
@@ -358,20 +343,18 @@ export function StatistiquesPage({ token }: { token: string }) {
                 )
               }
             >
-              <FileCode2 size={15} strokeWidth={1.8} /> Exporter HTML
-            </button>
+              <FileCode2 size={15} strokeWidth={1.8} /> {" "}{translateStatic("Exporter HTML")}</button>
           </div>
           <div className="card" style={{ marginBottom: 14 }}>
-            Total Achats sur la période : <strong>{fmtDA(detail.achats_total)}</strong> ({detail.nb_achats} bons)
-          </div>
+            {translateStatic("Total Achats sur la période :")}{" "}<strong>{fmtDA(detail.achats_total)}</strong> ({detail.nb_achats} {" "}{translateStatic("bons)")}</div>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Fournisseur</th>
-                  <th>Nb Bons</th>
-                  <th>Total Achats</th>
+                  <th>{translateStatic("Code")}</th>
+                  <th>{translateStatic("Fournisseur")}</th>
+                  <th>{translateStatic("Nb Bons")}</th>
+                  <th>{translateStatic("Total Achats")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -395,7 +378,7 @@ export function StatistiquesPage({ token }: { token: string }) {
         <>
           <div className="card" style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
-              <strong>1. Sélectionner les produits à analyser ({selectedProdIds.length}/{produits.length})</strong>
+              <strong>{translateStatic("1. Sélectionner les produits à analyser (")}{selectedProdIds.length}/{produits.length})</strong>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 <button
                   type="button"
@@ -403,19 +386,16 @@ export function StatistiquesPage({ token }: { token: string }) {
                   style={{ padding: '4px 9px' }}
                   onClick={() => setSelectedProdIds(produits.map((p) => p.id))}
                 >
-                  <RefreshCw size={13} strokeWidth={1.8} /> Tout sélectionner
-                </button>
+                  <RefreshCw size={13} strokeWidth={1.8} /> {" "}{translateStatic("Tout sélectionner")}</button>
                 <button
                   type="button"
                   className="btn btn-muted"
                   style={{ padding: '4px 9px' }}
                   onClick={() => setSelectedProdIds([])}
                 >
-                  <RefreshCw size={13} strokeWidth={1.8} /> Tout désélectionner
-                </button>
+                  <RefreshCw size={13} strokeWidth={1.8} /> {" "}{translateStatic("Tout désélectionner")}</button>
                 <label style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  Part Partenaire (%) :
-                  <input
+                  {translateStatic("Part Partenaire (%) :")}<input
                     type="number"
                     className="input"
                     style={{ width: 70 }}
@@ -424,8 +404,7 @@ export function StatistiquesPage({ token }: { token: string }) {
                   />
                 </label>
                 <button type="button" className="btn btn-green" onClick={lancerAnalyse}>
-                  <CheckCircle2 size={15} strokeWidth={1.8} /> ANALYSER
-                </button>
+                  <CheckCircle2 size={15} strokeWidth={1.8} /> {" "}{translateStatic("ANALYSER")}</button>
               </div>
             </div>
             <div
@@ -480,26 +459,25 @@ export function StatistiquesPage({ token }: { token: string }) {
                     )
                   }
                 >
-                  📄 Exporter Rapport CSV
-                </button>
+                  {translateStatic("📄 Exporter Rapport CSV")}</button>
               </div>
 
               <div className="kpi-grid" style={{ marginBottom: 14 }}>
                 <div className="card">
-                  <div className="kpi-label">CA Ventes Sélection</div>
+                  <div className="kpi-label">{translateStatic("CA Ventes Sélection")}</div>
                   <div className="kpi-value" style={{ color: 'var(--accent)' }}>
                     {fmtDA(analyseResult.totaux.ca_ventes)}
                   </div>
                 </div>
                 <div className="card">
-                  <div className="kpi-label">Bénéfice Estimé</div>
+                  <div className="kpi-label">{translateStatic("Bénéfice Estimé")}</div>
                   <div className="kpi-value" style={{ color: 'var(--green)' }}>
                     {fmtDA(analyseResult.totaux.benefice_estime)}
                   </div>
                 </div>
                 <div className="card">
                   <div className="kpi-label">
-                    Calcul Partenaire ({analyseResult.totaux.taux_partenaire}%)
+                    {translateStatic("Calcul Partenaire (")}{analyseResult.totaux.taux_partenaire}%)
                   </div>
                   <div className="kpi-value" style={{ color: 'var(--orange)' }}>
                     {fmtDA(analyseResult.totaux.part_partenaire)}
@@ -511,14 +489,14 @@ export function StatistiquesPage({ token }: { token: string }) {
                 <table>
                   <thead>
                     <tr>
-                      <th>Produit</th>
-                      <th>Stock</th>
-                      <th>Val. Stock</th>
-                      <th>Qté Achetée</th>
-                      <th>Qté Vendue</th>
-                      <th>CA Ventes</th>
-                      <th>Bénéfice</th>
-                      <th>Part Partenaire</th>
+                      <th>{translateStatic("Produit")}</th>
+                      <th>{translateStatic("Stock")}</th>
+                      <th>{translateStatic("Val. Stock")}</th>
+                      <th>{translateStatic("Qté Achetée")}</th>
+                      <th>{translateStatic("Qté Vendue")}</th>
+                      <th>{translateStatic("CA Ventes")}</th>
+                      <th>{translateStatic("Bénéfice")}</th>
+                      <th>{translateStatic("Part Partenaire")}</th>
                     </tr>
                   </thead>
                   <tbody>

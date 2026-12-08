@@ -41,6 +41,19 @@ body,
   display: none;
 }
 
+.mobile-topbar-options,
+.login-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.login-language-select {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
 .mobile-menu-btn,
 .sidebar-close-btn {
   background: transparent;
@@ -619,6 +632,12 @@ tr:hover td {
     flex: 1;
   }
 
+  .mobile-topbar-options .select {
+    max-width: 105px;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+
   .mobile-topbar-title {
     font-size: 14px;
     font-weight: 700;
@@ -649,6 +668,17 @@ tr:hover td {
   .sidebar.open {
     transform: translateX(0);
     box-shadow: 8px 0 28px rgba(0, 0, 0, 0.45);
+  }
+
+  html[dir='rtl'] .sidebar {
+    right: 0;
+    left: auto;
+    transform: translateX(100%);
+  }
+
+  html[dir='rtl'] .sidebar.open {
+    transform: translateX(0);
+    box-shadow: -8px 0 28px rgba(0, 0, 0, 0.45);
   }
 
   .sidebar-close-btn {
@@ -692,6 +722,16 @@ tr:hover td {
   .compta-resultat-grid {
     grid-template-columns: 1fr;
   }
+}
+
+html[dir='rtl'] .sidebar {
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+
+html[dir='rtl'] .nav-section-btn,
+html[dir='rtl'] .nav-item-btn {
+  text-align: right;
 }
 
 @media (max-width: 640px) {

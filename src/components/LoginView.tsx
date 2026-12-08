@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { apiFetch } from '../api.ts';
+import { LanguageSelector, useLanguage } from '../i18n.tsx';
 import { PWAInstallButton } from './PWAComponents.tsx';
 
 export type SessionState =
@@ -76,6 +77,7 @@ export function LoginView({
   portalMode?: PortalEntryMode;
   initialPending?: PendingPasswordChange | null;
 }) {
+  const { t } = useLanguage();
   const isBureauOnly = portalMode === 'bureau';
   const [ident, setIdent] = useState('');
   const [password, setPassword] = useState('');
@@ -192,30 +194,33 @@ export function LoginView({
   };
   const HeaderIcon = isBureauOnly ? Building2 : Globe;
   const headerTitle = isBureauOnly
-    ? 'Espace Bureau & Gestion'
-    : 'Portail Client';
+    ? t('Espace Bureau & Gestion')
+    : t('Portail Client');
 
   const headerSubtitle = isBureauOnly
-    ? 'Connexion sécurisée — Administration, Comptabilité & Caisse'
-    : 'Suivi de vos commandes, factures et situation client';
+    ? t('Connexion sécurisée — Administration, Comptabilité & Caisse')
+    : t('Suivi de vos commandes, factures et situation client');
 
   if (pending) {
     return (
       <div className="login-screen">
         <div className="login-card">
+          <div className="login-language-select">
+            <LanguageSelector />
+          </div>
           <h3 className="icon-inline" style={{ marginTop: 0 }}>
             <KeyRound size={18} />
-            <span>Changement de mot de passe obligatoire</span>
+            <span>{t('Changement de mot de passe obligatoire')}</span>
           </h3>
           <p className="page-subtitle" style={{ marginBottom: 14 }}>
-            Bonjour {pending.nom_complet}, choisissez un nouveau mot de passe (12 caractères minimum).
+            {t('Bonjour')} {pending.nom_complet}, {t('choisissez un nouveau mot de passe (12 caractères minimum).')}
           </p>
           <form onSubmit={handleChangerMdp} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {!ancienMdp && (
               <input
                 type="password"
                 className="input"
-                placeholder="Mot de passe actuel"
+                placeholder={t('Mot de passe actuel')}
                 value={ancienMdp}
                 onChange={(e) => setAncienMdp(e.target.value)}
                 autoComplete="current-password"
@@ -225,7 +230,7 @@ export function LoginView({
             <input
               type="password"
               className="input"
-              placeholder="Nouveau mot de passe"
+              placeholder={t('Nouveau mot de passe')}
               value={nouveauMdp}
               onChange={(e) => setNouveauMdp(e.target.value)}
               autoComplete="new-password"
@@ -234,7 +239,7 @@ export function LoginView({
             <input
               type="password"
               className="input"
-              placeholder="Confirmer"
+              placeholder={t('Confirmer')}
               value={confirmation}
               onChange={(e) => setConfirmation(e.target.value)}
               autoComplete="new-password"
@@ -242,7 +247,7 @@ export function LoginView({
             />
             {error && <div className="alert-box alert-error">{error}</div>}
             <button type="submit" className="btn" style={{ justifyContent: 'center' }} disabled={loading}>
-              Valider
+              {t('Valider')}
             </button>
             <button
               type="button"
@@ -261,7 +266,7 @@ export function LoginView({
                 setError(null);
               }}
             >
-              Annuler et revenir à la connexion
+              {t('Annuler et revenir à la connexion')}
             </button>
           </form>
         </div>
@@ -288,7 +293,10 @@ export function LoginView({
             </h1>
             <p className="page-subtitle">{headerSubtitle}</p>
           </div>
-          <PWAInstallButton />
+          <div className="login-header-actions">
+            <LanguageSelector />
+            <PWAInstallButton />
+          </div>
         </div>
 
         {error && <div className="alert-box alert-error">{error}</div>}
@@ -296,7 +304,7 @@ export function LoginView({
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {isBureauOnly && (
             <div className="form-field">
-              <label>Sélection du Rôle / Profil Bureau</label>
+              <label>{t('Sélection du Rôle / Profil Bureau')}</label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
                 {BUREAU_ROLE_OPTIONS.map((opt) => {
                   const OptIcon = opt.icon;
@@ -309,7 +317,7 @@ export function LoginView({
                       onClick={() => setSelectedAdminRole(opt.value)}
                     >
                       <OptIcon size={14} />
-                      <span>{opt.label}</span>
+                      <span>{t(opt.label)}</span>
                     </button>
                   );
                 })}
@@ -319,7 +327,7 @@ export function LoginView({
 
           <div className="form-field">
             <label>
-              {isBureauOnly ? "Nom d'utilisateur" : 'Code Client'}
+              {isBureauOnly ? t("Nom d'utilisateur") : t('Code Client')}
             </label>
             <input
               className="input"
@@ -327,7 +335,7 @@ export function LoginView({
               onChange={(e) => setIdent(e.target.value)}
               placeholder={
                 isBureauOnly
-                  ? 'Ex: admin, comptable, gestionnaire...'
+                  ? t('Ex: admin, comptable, gestionnaire...')
                   : 'Ex: CLT-0001'
               }
               autoComplete="username"
@@ -336,14 +344,14 @@ export function LoginView({
           </div>
 
           <div className="form-field">
-            <label>Mot de passe</label>
+            <label>{t('Mot de passe')}</label>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <input
                 type={showPassword ? 'text' : 'password'}
                 className="input"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Saisissez votre mot de passe"
+                placeholder={t('Saisissez votre mot de passe')}
                 autoComplete="current-password"
                 required
                 style={{ width: '100%', paddingRight: 40 }}
@@ -362,8 +370,8 @@ export function LoginView({
                   alignItems: 'center',
                   padding: 4,
                 }}
-                aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-                title={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                aria-label={t(showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe')}
+                title={t(showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe')}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
@@ -376,7 +384,7 @@ export function LoginView({
             disabled={loading}
             style={{ justifyContent: 'center', padding: '10px 14px' }}
           >
-            {loading ? 'Connexion...' : 'Se connecter'}
+            {loading ? t('Connexion...') : t('Se connecter')}
           </button>
         </form>
       </div>

@@ -38,6 +38,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { applyTheme, apiFetch, THEMES } from './api.ts';
 import type { ThemeKey } from './api.ts';
+import { LanguageSelector, useLanguage } from './i18n.tsx';
 import { detectPortalEntryMode, LoginView } from './components/LoginView.tsx';
 import type {
   PendingPasswordChange,
@@ -159,6 +160,7 @@ function clearLegacyStoredSessions(): void {
 }
 
 export default function App() {
+  const { t } = useLanguage();
   const [portalMode, setPortalMode] = useState<PortalEntryMode>(() => detectPortalEntryMode());
   // Session authentifiée via cookie HttpOnly côté serveur (aucun jeton JWT en JS/localStorage)
   const [session, setSession] = useState<SessionState | null>(null);
@@ -297,10 +299,10 @@ export default function App() {
   const activeItemLabel = useMemo(() => {
     for (const g of NAV_GROUPS) {
       const found = g.items.find((i) => i.key === activePage);
-      if (found) return found.label;
+      if (found) return t(found.label);
     }
-    return 'Gestion Stock';
-  }, [activePage]);
+    return t('Gestion Stock');
+  }, [activePage, t]);
 
   const handleLogin = (nextSession: SessionState) => {
     clearLegacyStoredSessions();
@@ -369,7 +371,7 @@ export default function App() {
       <div className="login-screen">
         <div className="login-card" style={{ textAlign: 'center', maxWidth: 360 }}>
           <p className="page-subtitle" style={{ margin: 0 }}>
-            Vérification de la session en cours...
+            {t('Vérification de la session en cours...')}
           </p>
         </div>
       </div>
@@ -420,25 +422,28 @@ export default function App() {
             type="button"
             className="mobile-menu-btn"
             onClick={() => setMobileMenuOpen(true)}
-            aria-label="Ouvrir le menu de navigation"
+            aria-label={t('Ouvrir le menu de navigation')}
           >
             <Menu size={20} />
           </button>
           <span className="mobile-topbar-title">{activeItemLabel}</span>
         </div>
-        <select
-          className="select"
-          style={{ padding: '4px 8px', fontSize: 11 }}
-          value={themeKey}
-          onChange={(e) => setThemeKey(e.target.value as ThemeKey)}
-          aria-label="Thème d'affichage"
-        >
-          {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
-            <option key={k} value={k}>
-              {THEMES[k].name}
-            </option>
-          ))}
-        </select>
+        <div className="mobile-topbar-options">
+          <LanguageSelector />
+          <select
+            className="select"
+            style={{ padding: '4px 8px', fontSize: 11 }}
+            value={themeKey}
+            onChange={(e) => setThemeKey(e.target.value as ThemeKey)}
+            aria-label={t("Thème d'affichage")}
+          >
+            {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
+              <option key={k} value={k}>
+                {THEMES[k].name}
+              </option>
+            ))}
+          </select>
+        </div>
       </header>
 
       {mobileMenuOpen && (
@@ -461,7 +466,7 @@ export default function App() {
               style={{ padding: '3px 6px', fontSize: 11 }}
               value={themeKey}
               onChange={(e) => setThemeKey(e.target.value as ThemeKey)}
-              title="Changer le thème"
+              title={t('Changer le thème')}
             >
               {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
                 <option key={k} value={k}>
@@ -469,11 +474,12 @@ export default function App() {
                 </option>
               ))}
             </select>
+            <LanguageSelector />
             <button
               type="button"
               className="sidebar-close-btn"
               onClick={() => setMobileMenuOpen(false)}
-              aria-label="Fermer le menu"
+              aria-label={t('Fermer le menu')}
             >
               <X size={18} />
             </button>
@@ -495,7 +501,7 @@ export default function App() {
                   onClick={() => toggleGroup(group.section)}
                 >
                   {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                  <span>{group.section}</span>
+                  <span>{t(group.section)}</span>
                 </button>
                 {isOpen &&
                   visibleItems.map((item) => {
@@ -511,7 +517,7 @@ export default function App() {
                       >
                         <span className="nav-item-label">
                           <IconComp size={15} strokeWidth={2} style={{ flexShrink: 0 }} />
-                          <span>{item.label}</span>
+                          <span>{t(item.label)}</span>
                         </span>
                       </button>
                     );
@@ -527,7 +533,7 @@ export default function App() {
             <span>{session.nom_complet}</span>
           </div>
           <div style={{ color: 'var(--muted)', marginBottom: 8 }}>
-            Rôle : {session.role}
+            {t('Rôle :')} {t(session.role)}
           </div>
           <div style={{ marginBottom: 8 }}>
             <PWAInstallButton compact />
@@ -539,7 +545,7 @@ export default function App() {
             onClick={handleLogout}
           >
             <LogOut size={14} />
-            <span>Déconnexion</span>
+            <span>{t('Déconnexion')}</span>
           </button>
         </div>
       </aside>

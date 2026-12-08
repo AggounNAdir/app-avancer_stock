@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, fmtDA } from '../api.ts';
 import type { ThemeKey } from '../api.ts';
+import { useLanguage } from '../i18n.tsx';
 import { RetoursPage, RetoursVendeursPage } from './RetoursPages.tsx';
 import { VendeursPage, ChargementsPage } from './VendeursEtChargements.tsx';
 import {
@@ -111,6 +112,7 @@ export function BureauPageContent({
   themeKey?: ThemeKey;
   onChangeTheme?: (k: ThemeKey) => void;
 }) {
+  const { t: translate } = useLanguage();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1167,7 +1169,7 @@ export function BureauPageContent({
     <div>
       {error && <div className="alert-box alert-error">{error}</div>}
       {message && <div className="alert-box alert-success">{message}</div>}
-      {loading && <div className="page-subtitle">Chargement...</div>}
+      {loading && <div className="page-subtitle">{translate("Chargement...")}</div>}
 
       {/* ── DASHBOARD ── */}
       {pageKey === 'dashboard' && data?.kpis && (
@@ -1175,70 +1177,66 @@ export function BureauPageContent({
           <div className="page-header">
             <div>
               <h2 className="page-title">
-                <Home size={20} strokeWidth={1.9} /> Tableau de Bord
-              </h2>
-              <p className="page-subtitle">Vue d'ensemble de votre activité</p>
+                <Home size={20} strokeWidth={1.9} /> {" "}{translate("Tableau de Bord")}</h2>
+              <p className="page-subtitle">{translate("Vue d'ensemble de votre activité")}</p>
             </div>
             <button className="btn" onClick={() => loadPage()}>
-              <RefreshCw size={15} strokeWidth={1.8} /> Actualiser
-            </button>
+              <RefreshCw size={15} strokeWidth={1.8} /> {" "}{translate("Actualiser")}</button>
           </div>
 
           <div className="kpi-grid">
             <div className="card">
               <div className="kpi-label">
-                <Package size={14} strokeWidth={1.8} /> Produits
-              </div>
+                <Package size={14} strokeWidth={1.8} /> {" "}{translate("Produits")}</div>
               <div className="kpi-value" style={{ color: 'var(--accent)' }}>
                 {data.kpis.nb_produits}
               </div>
             </div>
             <div className="card">
               <div className="kpi-label">
-                <Users size={14} strokeWidth={1.8} /> Clients
-              </div>
+                <Users size={14} strokeWidth={1.8} /> {" "}{translate("Clients")}</div>
               <div className="kpi-value" style={{ color: 'var(--green)' }}>
                 {data.kpis.nb_clients}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">🏭 Fournisseurs</div>
+              <div className="kpi-label">{translate("🏭 Fournisseurs")}</div>
               <div className="kpi-value" style={{ color: 'var(--orange)' }}>
                 {data.kpis.nb_fournisseurs}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">🛒 Bons d'Achat</div>
+              <div className="kpi-label">{translate("🛒 Bons d'Achat")}</div>
               <div className="kpi-value" style={{ color: 'var(--accent)' }}>
                 {data.kpis.nb_bons_achat}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">🏷️ Bons de Vente</div>
+              <div className="kpi-label">{translate("🏷️ Bons de Vente")}</div>
               <div className="kpi-value" style={{ color: 'var(--green)' }}>
                 {data.kpis.nb_bons_vente}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">🧾 Factures</div>
+              <div className="kpi-label">{translate("🧾 Factures")}</div>
               <div className="kpi-value" style={{ color: 'var(--accent)' }}>
                 {data.kpis.nb_factures}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">💰 CA Ventes</div>
+              <div className="kpi-label">{translate("💰 CA Ventes")}</div>
               <div className="kpi-value" style={{ color: 'var(--green)' }}>
                 {fmtDA(data.kpis.ca_ventes)}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">📥 Total Achats</div>
+              <div className="kpi-label">{translate("📥 Total Achats")}</div>
               <div className="kpi-value" style={{ color: 'var(--orange)' }}>
                 {fmtDA(data.kpis.total_achats)}
               </div>
             </div>
             <div className="card">
-              <div className="kpi-label">⚠️ Alertes Stock</div>
+              <div className="kpi-label">{translate("⚠️ Alertes Stock")}</div>
               <div className="kpi-value" style={{ color: 'var(--red)' }}>
                 {data.kpis.stock_alerte}
               </div>
@@ -1246,8 +1244,7 @@ export function BureauPageContent({
           </div>
 
           <h3 style={{ color: 'var(--orange)', marginBottom: 10 }}>
-            ⚠️ Alertes &amp; Notifications
-          </h3>
+            {translate("⚠️ Alertes & Notifications")}</h3>
           {data.alertes?.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {data.alertes.map((a: any) => {
@@ -1262,17 +1259,15 @@ export function BureauPageContent({
                       fontWeight: 600,
                     }}
                   >
-                    📦 {a.designation} ({a.code}) — Stock:{' '}
-                    {(a.stock_actuel / f).toFixed(1)} ({a.stock_actuel} pcs) / Min:{' '}
-                    {(a.stock_min / f).toFixed(1)} ({a.stock_min} pcs)
-                  </div>
+                    📦 {a.designation} ({a.code}{translate(") — Stock:")}{' '}
+                    {(a.stock_actuel / f).toFixed(1)} ({a.stock_actuel} {" "}{translate("pcs) / Min:")}{' '}
+                    {(a.stock_min / f).toFixed(1)} ({a.stock_min} {" "}{translate("pcs)")}</div>
                 );
               })}
             </div>
           ) : (
             <div className="card" style={{ color: 'var(--green)' }}>
-              ✅ Aucune alerte — Tous les stocks sont suffisants
-            </div>
+              {translate("✅ Aucune alerte — Tous les stocks sont suffisants")}</div>
           )}
         </>
       )}
@@ -1331,15 +1326,14 @@ export function BureauPageContent({
         <>
           <div className="page-header">
             <h2 className="page-title">
-              <Package size={20} strokeWidth={1.9} /> Gestion des Produits {showArchived ? '(Archivés)' : ''}
+              <Package size={20} strokeWidth={1.9} /> {" "}{translate("Gestion des Produits")}{" "}{showArchived ? '(Archivés)' : ''}
             </h2>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button
                 className="btn btn-muted"
                 onClick={() => exportProduitsCsv(produitsAffiches)}
               >
-                <FileSpreadsheet size={15} strokeWidth={1.8} /> Export CSV
-              </button>
+                <FileSpreadsheet size={15} strokeWidth={1.8} /> {" "}{translate("Export CSV")}</button>
               <button
                 className="btn btn-muted"
                 onClick={() => {
@@ -1356,14 +1350,12 @@ export function BureauPageContent({
                   );
                 }}
               >
-                <FileCode2 size={15} strokeWidth={1.8} /> Export HTML
-              </button>
+                <FileCode2 size={15} strokeWidth={1.8} /> {" "}{translate("Export HTML")}</button>
               <button
                 className="btn btn-muted"
                 onClick={() => window.print()}
               >
-                <Printer size={15} strokeWidth={1.8} /> Imprimer
-              </button>
+                <Printer size={15} strokeWidth={1.8} /> {" "}{translate("Imprimer")}</button>
               <button
                 className={`btn ${showArchived ? 'btn-orange' : 'btn-muted'}`}
                 onClick={() => {
@@ -1379,12 +1371,10 @@ export function BureauPageContent({
                   className="btn"
                   onClick={() => setShowImportProdModal(true)}
                 >
-                  <Upload size={15} strokeWidth={1.8} /> Importer Excel/CSV
-                </button>
+                  <Upload size={15} strokeWidth={1.8} /> {" "}{translate("Importer Excel/CSV")}</button>
               )}
               <button className="btn btn-green" onClick={openNewProduit}>
-                + Nouveau Produit
-              </button>
+                {translate("+ Nouveau Produit")}</button>
             </div>
           </div>
 
@@ -1392,19 +1382,18 @@ export function BureauPageContent({
             <input
               className="input"
               style={{ width: 250 }}
-              placeholder="Rechercher code, barre, désignation, marque..."
+              placeholder={translate("Rechercher code, barre, désignation, marque...")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
             <label style={{ color: 'var(--muted)', fontSize: 12 }}>
-              Filtrer unité :
-            </label>
+              {translate("Filtrer unité :")}</label>
             <select
               className="select"
               value={unitFilter}
               onChange={(e) => setUnitFilter(e.target.value)}
             >
-              <option value="Tous">Tous</option>
+              <option value="Tous">{translate("Tous")}</option>
               {unitesList.map((u) => (
                 <option key={u} value={u}>
                   {u}
@@ -1412,42 +1401,40 @@ export function BureauPageContent({
               ))}
             </select>
             <label style={{ color: 'var(--muted)', fontSize: 12 }}>
-              Trier par :
-            </label>
+              {translate("Trier par :")}</label>
             <select
               className="select"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
             >
-              <option value="Désignation">Désignation</option>
-              <option value="Stock">Stock (croissant)</option>
-              <option value="Prix Achat">Prix Achat</option>
-              <option value="Prix Vente">Prix Vente</option>
+              <option value="Désignation">{translate("Désignation")}</option>
+              <option value="Stock">{translate("Stock (croissant)")}</option>
+              <option value="Prix Achat">{translate("Prix Achat")}</option>
+              <option value="Prix Vente">{translate("Prix Vente")}</option>
             </select>
             <span style={{ color: 'var(--muted)' }}>
-              {produitsAffiches.length} produit(s)
-            </span>
+              {produitsAffiches.length} {" "}{translate("produit(s)")}</span>
           </div>
 
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Code Barre</th>
-                  <th>Désignation</th>
-                  <th>Marque</th>
-                  <th>Unité</th>
-                  <th>Facteur</th>
-                  <th>P. Achat</th>
-                  <th>PMP</th>
-                  <th>S. Gros</th>
-                  <th>Gros</th>
-                  <th>Détail</th>
-                  <th>TVA</th>
-                  <th>Stock</th>
-                  <th>Min</th>
-                  <th>Actions</th>
+                  <th>{translate("Code")}</th>
+                  <th>{translate("Code Barre")}</th>
+                  <th>{translate("Désignation")}</th>
+                  <th>{translate("Marque")}</th>
+                  <th>{translate("Unité")}</th>
+                  <th>{translate("Facteur")}</th>
+                  <th>{translate("P. Achat")}</th>
+                  <th>{translate("PMP")}</th>
+                  <th>{translate("S. Gros")}</th>
+                  <th>{translate("Gros")}</th>
+                  <th>{translate("Détail")}</th>
+                  <th>{translate("TVA")}</th>
+                  <th>{translate("Stock")}</th>
+                  <th>{translate("Min")}</th>
+                  <th>{translate("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1458,7 +1445,7 @@ export function BureauPageContent({
                     <td style={{ fontWeight: 600 }}>{p.designation}</td>
                     <td>{p.marque || '—'}</td>
                     <td>{p.unite}</td>
-                    <td>x{p.facteur_conversion}</td>
+                    <td>{translate("x")}{p.facteur_conversion}</td>
                     <td>{fmtDA(p.prix_achat)}</td>
                     <td>{fmtDA(p.prix_moyen_pondere)}</td>
                     <td>{fmtDA(p.prix_super_gros)}</td>
@@ -1474,8 +1461,7 @@ export function BureauPageContent({
                             : 'var(--green)',
                       }}
                     >
-                      {p.stock_actuel} pcs
-                      {Array.isArray(p.stocks_par_depot) && p.stocks_par_depot.length > 1 && (
+                      {p.stock_actuel} {" "}{translate("pcs")}{Array.isArray(p.stocks_par_depot) && p.stocks_par_depot.length > 1 && (
                         <div style={{ fontSize: 10, fontWeight: 400, color: 'var(--muted)', marginTop: 2 }}>
                           {p.stocks_par_depot
                             .map((sd: any) => `${sd.depot_code || sd.depot_nom}: ${sd.quantite}`)
@@ -1488,7 +1474,7 @@ export function BureauPageContent({
                       <button
                         className="btn"
                         style={{ padding: '4px 7px', fontSize: 11 }}
-                        title="Modifier"
+                        title={translate("Modifier")}
                         onClick={() => openEditProduit(p)}
                       >
                         ✏
@@ -1496,7 +1482,7 @@ export function BureauPageContent({
                       <button
                         className="btn btn-orange"
                         style={{ padding: '4px 7px', fontSize: 11 }}
-                        title="Ajuster Stock"
+                        title={translate("Ajuster Stock")}
                         onClick={() => {
                           const defDep = depotsList.find((d) => d.est_principal === 1) || depotsList[0];
                           const targetDepId = defDep ? defDep.id : ajustDepotId;
@@ -1511,7 +1497,7 @@ export function BureauPageContent({
                       <button
                         className="btn btn-muted"
                         style={{ padding: '4px 7px', fontSize: 11 }}
-                        title="Mouvements de stock"
+                        title={translate("Mouvements de stock")}
                         onClick={() => {
                           setMvtProdFilter(p.id);
                           onNavigate('mouvements_stock');
@@ -1523,7 +1509,7 @@ export function BureauPageContent({
                         <button
                           className="btn btn-red"
                           style={{ padding: '4px 7px', fontSize: 11 }}
-                          title="Archiver"
+                          title={translate("Archiver")}
                           onClick={async () => {
                             await apiFetch(`/api/bureau/produits/${p.id}`, {
                               method: 'DELETE',
@@ -1540,7 +1526,7 @@ export function BureauPageContent({
                           <button
                             className="btn btn-green"
                             style={{ padding: '4px 7px', fontSize: 11 }}
-                            title="Restaurer"
+                            title={translate("Restaurer")}
                             onClick={async () => {
                               await apiFetch(`/api/bureau/produits/${p.id}`, {
                                 method: 'PUT',
@@ -1568,21 +1554,19 @@ export function BureauPageContent({
                                   loadPage();
                                 }}
                               >
-                                Confirmer
-                              </button>
+                                {translate("Confirmer")}</button>
                               <button
                                 className="btn btn-muted"
                                 style={{ padding: '4px 7px', fontSize: 11 }}
                                 onClick={() => setConfirmKey(null)}
                               >
-                                Non
-                              </button>
+                                {translate("Non")}</button>
                             </>
                           ) : (
                             <button
                               className="btn btn-red"
                               style={{ padding: '4px 7px', fontSize: 11 }}
-                              title="Supprimer définitivement"
+                              title={translate("Supprimer définitivement")}
                               onClick={() => setConfirmKey(`prod-def-${p.id}`)}
                             >
                               ⚠️
@@ -1604,14 +1588,12 @@ export function BureauPageContent({
         <>
           <div className="page-header">
             <h2 className="page-title">
-              <DollarSign size={20} strokeWidth={1.9} /> Grille des Prix, Paliers &amp; Prix Spéciaux
-            </h2>
+              <DollarSign size={20} strokeWidth={1.9} /> {" "}{translate("Grille des Prix, Paliers & Prix Spéciaux")}</h2>
           </div>
 
           <div className="card" style={{ marginBottom: 16 }}>
             <h4 style={{ margin: '0 0 10px' }}>
-              ★ Attribuer un Prix Spécial Client
-            </h4>
+              {translate("★ Attribuer un Prix Spécial Client")}</h4>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -1633,7 +1615,7 @@ export function BureauPageContent({
                 }
                 required
               >
-                <option value={0}>Client...</option>
+                <option value={0}>{translate("Client...")}</option>
                 {data.cls.map((c: any) => (
                   <option key={c.id} value={c.id}>
                     {c.nom} ({c.code})
@@ -1648,7 +1630,7 @@ export function BureauPageContent({
                 }
                 required
               >
-                <option value={0}>Produit...</option>
+                <option value={0}>{translate("Produit...")}</option>
                 {data.prods.map((p: any) => (
                   <option key={p.id} value={p.id}>
                     {p.designation}
@@ -1658,7 +1640,7 @@ export function BureauPageContent({
               <input
                 type="number"
                 className="input"
-                placeholder="Prix spécial (DA)"
+                placeholder={translate("Prix spécial (DA)")}
                 value={psForm.prix_special}
                 onChange={(e) =>
                   setPsForm({ ...psForm, prix_special: e.target.value })
@@ -1666,8 +1648,7 @@ export function BureauPageContent({
                 required
               />
               <button className="btn btn-green" type="submit">
-                + Enregistrer
-              </button>
+                {translate("+ Enregistrer")}</button>
             </form>
           </div>
 
@@ -1675,11 +1656,11 @@ export function BureauPageContent({
             <table>
               <thead>
                 <tr>
-                  <th>Client</th>
-                  <th>Produit</th>
-                  <th>Prix Standard</th>
-                  <th>Prix Spécial</th>
-                  <th>Action</th>
+                  <th>{translate("Client")}</th>
+                  <th>{translate("Produit")}</th>
+                  <th>{translate("Prix Standard")}</th>
+                  <th>{translate("Prix Spécial")}</th>
+                  <th>{translate("Action")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1702,8 +1683,7 @@ export function BureauPageContent({
                           loadPage();
                         }}
                       >
-                        Supprimer
-                      </button>
+                        {translate("Supprimer")}</button>
                     </td>
                   </tr>
                 ))}
@@ -1712,7 +1692,7 @@ export function BureauPageContent({
           </div>
 
           <div className="card" style={{ marginBottom: 12 }}>
-            <h4 style={{ margin: '0 0 10px' }}>📊 Paliers de Quantité</h4>
+            <h4 style={{ margin: '0 0 10px' }}>{translate("📊 Paliers de Quantité")}</h4>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -1739,7 +1719,7 @@ export function BureauPageContent({
                 }
                 required
               >
-                <option value={0}>Produit...</option>
+                <option value={0}>{translate("Produit...")}</option>
                 {data.prods.map((p: any) => (
                   <option key={p.id} value={p.id}>
                     {p.designation}
@@ -1753,15 +1733,15 @@ export function BureauPageContent({
                   setPalForm({ ...palForm, niveau: e.target.value })
                 }
               >
-                <option value="super_gros">Super Gros</option>
-                <option value="gros">Gros</option>
-                <option value="detail">Détail</option>
-                <option value="special">Spécial</option>
+                <option value="super_gros">{translate("Super Gros")}</option>
+                <option value="gros">{translate("Gros")}</option>
+                <option value="detail">{translate("Détail")}</option>
+                <option value="special">{translate("Spécial")}</option>
               </select>
               <input
                 type="number"
                 className="input"
-                placeholder="Qté min (pièces)"
+                placeholder={translate("Qté min (pièces)")}
                 value={palForm.qte_min}
                 onChange={(e) =>
                   setPalForm({ ...palForm, qte_min: e.target.value })
@@ -1771,7 +1751,7 @@ export function BureauPageContent({
               <input
                 type="number"
                 className="input"
-                placeholder="Prix palier (DA)"
+                placeholder={translate("Prix palier (DA)")}
                 value={palForm.prix}
                 onChange={(e) =>
                   setPalForm({ ...palForm, prix: e.target.value })
@@ -1779,17 +1759,16 @@ export function BureauPageContent({
                 required
               />
               <button className="btn" type="submit">
-                + Ajouter Palier
-              </button>
+                {translate("+ Ajouter Palier")}</button>
             </form>
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Produit</th>
-                    <th>Niveau</th>
-                    <th>À partir de</th>
-                    <th>Prix</th>
+                    <th>{translate("Produit")}</th>
+                    <th>{translate("Niveau")}</th>
+                    <th>{translate("À partir de")}</th>
+                    <th>{translate("Prix")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1797,7 +1776,7 @@ export function BureauPageContent({
                     <tr key={p.id}>
                       <td>{p.produit_designation}</td>
                       <td>{p.niveau.toUpperCase()}</td>
-                      <td>{p.qte_min} pcs</td>
+                      <td>{p.qte_min} {" "}{translate("pcs")}</td>
                       <td style={{ fontWeight: 700 }}>{fmtDA(p.prix)}</td>
                     </tr>
                   ))}
@@ -1816,12 +1795,10 @@ export function BureauPageContent({
               <h2 className="page-title">
                 {pageKey === 'clients' ? (
                   <>
-                    <Users size={20} strokeWidth={1.9} /> Clients
-                  </>
+                    <Users size={20} strokeWidth={1.9} /> {" "}{translate("Clients")}</>
                 ) : (
                   <>
-                    <Factory size={20} strokeWidth={1.9} /> Fournisseurs
-                  </>
+                    <Factory size={20} strokeWidth={1.9} /> {" "}{translate("Fournisseurs")}</>
                 )}
               </h2>
               <button
@@ -1845,7 +1822,7 @@ export function BureauPageContent({
                   setShowTiersModal(true);
                 }}
               >
-                + Nouveau {pageKey === 'clients' ? 'Client' : 'Fournisseur'}
+                {translate("+ Nouveau")}{" "}{pageKey === 'clients' ? 'Client' : 'Fournisseur'}
               </button>
             </div>
             {pageKey === 'clients' && (() => {
@@ -1855,8 +1832,7 @@ export function BureauPageContent({
               return nbDepasse > 0 ? (
                 <div className="alert-box alert-warn" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <span>
-                    🚨 <strong>{nbDepasse} client(s)</strong> dépassent actuellement leur plafond de crédit autorisé.
-                  </span>
+                    🚨 <strong>{nbDepasse} {" "}{translate("client(s)")}</strong> {" "}{translate("dépassent actuellement leur plafond de crédit autorisé.")}</span>
                   <button
                     type="button"
                     className="btn btn-muted"
@@ -1872,7 +1848,7 @@ export function BureauPageContent({
               <input
                 className="input"
                 style={{ width: 260 }}
-                placeholder="Rechercher par nom, code, tél..."
+                placeholder={translate("Rechercher par nom, code, tél...")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -1883,23 +1859,22 @@ export function BureauPageContent({
                     checked={clientsDepasseOnly}
                     onChange={(e) => setClientsDepasseOnly(e.target.checked)}
                   />
-                  En dépassement de plafond uniquement
-                </label>
+                  {translate("En dépassement de plafond uniquement")}</label>
               )}
             </div>
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Code</th>
-                    <th>Nom</th>
-                    <th>Téléphone</th>
-                    <th>Adresse</th>
-                    {pageKey === 'clients' && <th>Niveau Tarif</th>}
-                    {pageKey === 'clients' && <th>Portail</th>}
-                    <th>Solde</th>
-                    {pageKey === 'clients' && <th>Plafond / Crédit</th>}
-                    <th>Actions</th>
+                    <th>{translate("Code")}</th>
+                    <th>{translate("Nom")}</th>
+                    <th>{translate("Téléphone")}</th>
+                    <th>{translate("Adresse")}</th>
+                    {pageKey === 'clients' && <th>{translate("Niveau Tarif")}</th>}
+                    {pageKey === 'clients' && <th>{translate("Portail")}</th>}
+                    <th>{translate("Solde")}</th>
+                    {pageKey === 'clients' && <th>{translate("Plafond / Crédit")}</th>}
+                    <th>{translate("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1940,8 +1915,7 @@ export function BureauPageContent({
                               rel="noreferrer"
                               style={{ marginLeft: 6, fontSize: 11, color: 'var(--accent)' }}
                             >
-                              📍 Maps
-                            </a>
+                              {translate("📍 Maps")}</a>
                           )}
                         </td>
                         {pageKey === 'clients' && (
@@ -1954,9 +1928,9 @@ export function BureauPageContent({
                         {pageKey === 'clients' && (
                           <td>
                             {t.portail_actif ? (
-                              <span className="badge badge-green">Actif</span>
+                              <span className="badge badge-green">{translate("Actif")}</span>
                             ) : (
-                              <span className="badge badge-orange">Inactif</span>
+                              <span className="badge badge-orange">{translate("Inactif")}</span>
                             )}
                           </td>
                         )}
@@ -2009,14 +1983,13 @@ export function BureauPageContent({
                                 </div>
                                 {Boolean(t.bloquer_si_depasse) && (
                                   <div style={{ fontSize: 10, color: isOver ? 'var(--red)' : 'var(--muted)', marginTop: 2 }}>
-                                    🔒 Blocage auto {isOver ? '(Actif)' : 'si dépassé'}
+                                    {translate("🔒 Blocage auto")}{" "}{isOver ? '(Actif)' : 'si dépassé'}
                                   </div>
                                 )}
                               </div>
                             ) : (
                               <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-                                Illimité
-                              </span>
+                                {translate("Illimité")}</span>
                             )}
                           </td>
                         )}
@@ -2048,7 +2021,7 @@ export function BureauPageContent({
                           <button
                             className="btn btn-orange"
                             style={{ padding: '4px 7px', fontSize: 11 }}
-                            title="Dette / Solde Initial"
+                            title={translate("Dette / Solde Initial")}
                             onClick={() => {
                               setDetteTiers({
                                 kind: pageKey === 'clients' ? 'client' : 'fournisseur',
@@ -2062,20 +2035,18 @@ export function BureauPageContent({
                               });
                             }}
                           >
-                            💵 Dette
-                          </button>
+                            {translate("💵 Dette")}</button>
                           {pageKey === 'clients' && (
                             <button
                               className="btn btn-muted"
                               style={{ padding: '4px 7px', fontSize: 11 }}
-                              title="Prix Spéciaux Client"
+                              title={translate("Prix Spéciaux Client")}
                               onClick={() => {
                                 setPsForm({ ...psForm, client_id: t.id });
                                 onNavigate('grille_prix');
                               }}
                             >
-                              ★ Prix
-                            </button>
+                              {translate("★ Prix")}</button>
                           )}
                           <button
                             className="btn btn-muted"
@@ -2086,8 +2057,7 @@ export function BureauPageContent({
                               onNavigate('situations');
                             }}
                           >
-                            📊 Situation
-                          </button>
+                            {translate("📊 Situation")}</button>
                           {t.code !== 'CLT-COMPTOIR' &&
                             (confirmKey === `tiers-${t.id}` ? (
                               <>
@@ -2106,15 +2076,13 @@ export function BureauPageContent({
                                     loadPage();
                                   }}
                                 >
-                                  Confirmer
-                                </button>
+                                  {translate("Confirmer")}</button>
                                 <button
                                   className="btn btn-muted"
                                   style={{ padding: '4px 7px', fontSize: 11 }}
                                   onClick={() => setConfirmKey(null)}
                                 >
-                                  Non
-                                </button>
+                                  {translate("Non")}</button>
                               </>
                             ) : (
                               <button
@@ -2171,8 +2139,7 @@ export function BureauPageContent({
           <>
             <div className="page-header">
               <h2 className="page-title">
-                <Tag size={20} strokeWidth={1.9} /> Bons de Vente &amp; Comptoir
-              </h2>
+                <Tag size={20} strokeWidth={1.9} /> {" "}{translate("Bons de Vente & Comptoir")}</h2>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   className="btn btn-muted"
@@ -2210,49 +2177,45 @@ export function BureauPageContent({
                     );
                   }}
                 >
-                  📊 Export CSV ({filteredBons.length})
+                  {translate("📊 Export CSV (")}{filteredBons.length})
                 </button>
                 <button className="btn btn-muted" onClick={() => window.print()}>
-                  🖨 Imprimer
-                </button>
+                  {translate("🖨 Imprimer")}</button>
                 {!readOnly && (
                   <>
                     <button className="btn btn-green" onClick={() => openNewVente(false)}>
-                      + Nouveau Bon
-                    </button>
+                      {translate("+ Nouveau Bon")}</button>
                     <button className="btn btn-orange" onClick={() => openNewVente(true)}>
-                      🛒 Vente Comptoir
-                    </button>
+                      {translate("🛒 Vente Comptoir")}</button>
                   </>
                 )}
                 <button className="btn" onClick={() => onNavigate('pos_caisse')}>
-                  🖥️ Mode Caisse POS
-                </button>
+                  {translate("🖥️ Mode Caisse POS")}</button>
               </div>
             </div>
 
             <div className="kpi-grid" style={{ marginBottom: 14 }}>
               <div className="kpi-card">
-                <div className="kpi-label">Bons affichés</div>
+                <div className="kpi-label">{translate("Bons affichés")}</div>
                 <div className="kpi-val">{filteredBons.length}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                  {bonsValides.length} validés{bonsAnnules > 0 ? ` • ${bonsAnnules} annulés` : ''}
+                  {bonsValides.length} {" "}{translate("validés")}{bonsAnnules > 0 ? ` • ${bonsAnnules} annulés` : ''}
                 </div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">Total Ventes (Validés)</div>
+                <div className="kpi-label">{translate("Total Ventes (Validés)")}</div>
                 <div className="kpi-val" style={{ color: 'var(--accent)' }}>
                   {fmtDA(totalVentes)}
                 </div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">Total Encaissé</div>
+                <div className="kpi-label">{translate("Total Encaissé")}</div>
                 <div className="kpi-val" style={{ color: 'var(--green)' }}>
                   {fmtDA(totalEncaisse)}
                 </div>
               </div>
               <div className="kpi-card">
-                <div className="kpi-label">Reste à Recouvrer</div>
+                <div className="kpi-label">{translate("Reste à Recouvrer")}</div>
                 <div
                   className="kpi-val"
                   style={{ color: totalReste > 0 ? 'var(--orange)' : 'var(--muted)' }}
@@ -2266,36 +2229,36 @@ export function BureauPageContent({
               <input
                 className="input"
                 style={{ width: 220 }}
-                placeholder="Rechercher N°, client, note..."
+                placeholder={translate("Rechercher N°, client, note...")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <label style={{ color: 'var(--muted)', fontSize: 12 }}>Client :</label>
+              <label style={{ color: 'var(--muted)', fontSize: 12 }}>{translate("Client :")}</label>
               <select
                 className="select"
                 value={bvClientFilter}
                 onChange={(e) => setBvClientFilter(e.target.value)}
               >
-                <option value="Tous">Tous</option>
+                <option value="Tous">{translate("Tous")}</option>
                 {Array.from(new Set(data.map((b: any) => b.client_nom))).map((cn: any) => (
                   <option key={cn} value={cn}>
                     {cn}
                   </option>
                 ))}
               </select>
-              <label style={{ color: 'var(--muted)', fontSize: 12 }}>Statut :</label>
+              <label style={{ color: 'var(--muted)', fontSize: 12 }}>{translate("Statut :")}</label>
               <select
                 className="select"
                 value={bvStatutFilter}
                 onChange={(e) => setBvStatutFilter(e.target.value as any)}
               >
-                <option value="Tous">Tous</option>
-                <option value="Validé">Validés</option>
-                <option value="Payé">Payés (Soldés)</option>
-                <option value="Crédit">À crédit (Reste &gt; 0)</option>
-                <option value="Annulé">Annulés</option>
+                <option value="Tous">{translate("Tous")}</option>
+                <option value="Validé">{translate("Validés")}</option>
+                <option value="Payé">{translate("Payés (Soldés)")}</option>
+                <option value="Crédit">{translate("À crédit (Reste > 0)")}</option>
+                <option value="Annulé">{translate("Annulés")}</option>
               </select>
-              <label style={{ color: 'var(--muted)', fontSize: 12 }}>Du :</label>
+              <label style={{ color: 'var(--muted)', fontSize: 12 }}>{translate("Du :")}</label>
               <input
                 type="date"
                 className="input"
@@ -2303,7 +2266,7 @@ export function BureauPageContent({
                 value={bvDateStart}
                 onChange={(e) => setBvDateStart(e.target.value)}
               />
-              <label style={{ color: 'var(--muted)', fontSize: 12 }}>Au :</label>
+              <label style={{ color: 'var(--muted)', fontSize: 12 }}>{translate("Au :")}</label>
               <input
                 type="date"
                 className="input"
@@ -2328,8 +2291,7 @@ export function BureauPageContent({
                     setBvDateEnd('');
                   }}
                 >
-                  ↺ Réinitialiser
-                </button>
+                  {translate("↺ Réinitialiser")}</button>
               )}
             </div>
 
@@ -2337,24 +2299,23 @@ export function BureauPageContent({
               <table>
                 <thead>
                   <tr>
-                    <th>Numéro</th>
-                    <th>Date</th>
-                    <th>Client</th>
-                    <th>Lignes / Cartons</th>
-                    <th>Total</th>
-                    <th>Versé</th>
-                    <th>Reste</th>
-                    <th>Statut</th>
-                    <th>Facturé</th>
-                    <th>Actions</th>
+                    <th>{translate("Numéro")}</th>
+                    <th>{translate("Date")}</th>
+                    <th>{translate("Client")}</th>
+                    <th>{translate("Lignes / Cartons")}</th>
+                    <th>{translate("Total")}</th>
+                    <th>{translate("Versé")}</th>
+                    <th>{translate("Reste")}</th>
+                    <th>{translate("Statut")}</th>
+                    <th>{translate("Facturé")}</th>
+                    <th>{translate("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredBons.length === 0 && (
                     <tr>
                       <td colSpan={10} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>
-                        Aucun bon de vente ne correspond aux filtres sélectionnés.
-                      </td>
+                        {translate("Aucun bon de vente ne correspond aux filtres sélectionnés.")}</td>
                     </tr>
                   )}
                   {filteredBons.map((b: any) => {
@@ -2378,14 +2339,13 @@ export function BureauPageContent({
                           )}
                           {b.date_echeance && (
                             <div style={{ fontSize: 10, color: 'var(--muted)' }}>
-                              Éch. {b.date_echeance}
+                              {translate("Éch.")}{" "}{b.date_echeance}
                             </div>
                           )}
                         </td>
                         <td>{b.client_nom}</td>
                         <td>
-                          {(b.lignes || []).length} art. • <strong>{b.total_cartons}</strong> col.
-                        </td>
+                          {(b.lignes || []).length} {" "}{translate("art. •")}{" "}<strong>{b.total_cartons}</strong> {" "}{translate("col.")}</td>
                         <td style={{ fontWeight: 700 }}>{fmtDA(b.total)}</td>
                         <td>
                           {fmtDA(b.montant_verse)}
@@ -2403,7 +2363,7 @@ export function BureauPageContent({
                               {fmtDA(resteVal)}
                             </span>
                           ) : (
-                            <span className="badge badge-green">Soldé</span>
+                            <span className="badge badge-green">{translate("Soldé")}</span>
                           )}
                         </td>
                         <td>
@@ -2421,7 +2381,7 @@ export function BureauPageContent({
                             className="btn btn-muted"
                             style={{ padding: '4px 7px', fontSize: 11 }}
                             onClick={() => setDetailBon(b)}
-                            title="Détail complet"
+                            title={translate("Détail complet")}
                           >
                             👁
                           </button>
@@ -2429,24 +2389,22 @@ export function BureauPageContent({
                             className="btn btn-green"
                             style={{ padding: '4px 7px', fontSize: 11 }}
                             onClick={() => setPrintBon({ bon: b, kind: 'vente' })}
-                            title="Imprimer A4 / A5 Pro"
+                            title={translate("Imprimer A4 / A5 Pro")}
                           >
-                            🖨 A4
-                          </button>
+                            {translate("🖨 A4")}</button>
                           <button
                             className="btn btn-muted"
                             style={{ padding: '4px 7px', fontSize: 11 }}
                             onClick={() => setTicketBon(b)}
-                            title="Ticket de Caisse 80mm"
+                            title={translate("Ticket de Caisse 80mm")}
                           >
-                            🧾 Ticket
-                          </button>
+                            {translate("🧾 Ticket")}</button>
                           {!readOnly && b.statut !== 'Annulé' && (
                             <button
                               className="btn"
                               style={{ padding: '4px 7px', fontSize: 11 }}
                               onClick={() => openEditVente(b)}
-                              title="Modifier"
+                              title={translate("Modifier")}
                             >
                               ✏
                             </button>
@@ -2465,8 +2423,7 @@ export function BureauPageContent({
                                 loadPage();
                               }}
                             >
-                              Facturer
-                            </button>
+                              {translate("Facturer")}</button>
                           )}
                           {!readOnly && b.statut !== 'Annulé' && (
                             <button
@@ -2481,8 +2438,7 @@ export function BureauPageContent({
                                 loadPage();
                               }}
                             >
-                              Annuler
-                            </button>
+                              {translate("Annuler")}</button>
                           )}
                           {!readOnly &&
                             (confirmKey === `bv-${b.id}` ? (
@@ -2500,22 +2456,20 @@ export function BureauPageContent({
                                     loadPage();
                                   }}
                                 >
-                                  Confirmer
-                                </button>
+                                  {translate("Confirmer")}</button>
                                 <button
                                   className="btn btn-muted"
                                   style={{ padding: '4px 7px', fontSize: 11 }}
                                   onClick={() => setConfirmKey(null)}
                                 >
-                                  Non
-                                </button>
+                                  {translate("Non")}</button>
                               </>
                             ) : (
                               <button
                                 className="btn btn-red"
                                 style={{ padding: '4px 7px', fontSize: 11 }}
                                 onClick={() => setConfirmKey(`bv-${b.id}`)}
-                                title="Supprimer"
+                                title={translate("Supprimer")}
                               >
                                 🗑
                               </button>
@@ -2536,8 +2490,7 @@ export function BureauPageContent({
         <>
           <div className="page-header">
             <h2 className="page-title">
-              <ShoppingCart size={20} strokeWidth={1.9} /> Bons d'Achat
-            </h2>
+              <ShoppingCart size={20} strokeWidth={1.9} /> {" "}{translate("Bons d'Achat")}</h2>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button
                 className="btn btn-muted"
@@ -2557,28 +2510,25 @@ export function BureauPageContent({
                   downloadTextFile([header, ...lines].join('\n'), `bons_achat_${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8;');
                 }}
               >
-                <Download size={15} strokeWidth={1.8} /> Export CSV
-              </button>
+                <Download size={15} strokeWidth={1.8} /> {" "}{translate("Export CSV")}</button>
               <button className="btn btn-muted" onClick={() => window.print()}>
-                <Printer size={15} strokeWidth={1.8} /> Imprimer
-              </button>
+                <Printer size={15} strokeWidth={1.8} /> {" "}{translate("Imprimer")}</button>
               <button className="btn btn-green" onClick={openNewAchat}>
-                + Nouveau Bon d'Achat
-              </button>
+                {translate("+ Nouveau Bon d'Achat")}</button>
             </div>
           </div>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Numéro</th>
-                  <th>Date</th>
-                  <th>Fournisseur</th>
-                  <th>Total HT</th>
-                  <th>TVA</th>
-                  <th>Total TTC</th>
-                  <th>Statut</th>
-                  <th>Actions</th>
+                  <th>{translate("Numéro")}</th>
+                  <th>{translate("Date")}</th>
+                  <th>{translate("Fournisseur")}</th>
+                  <th>{translate("Total HT")}</th>
+                  <th>{translate("TVA")}</th>
+                  <th>{translate("Total TTC")}</th>
+                  <th>{translate("Statut")}</th>
+                  <th>{translate("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2613,18 +2563,16 @@ export function BureauPageContent({
                         className="btn btn-muted"
                         style={{ padding: '4px 7px', fontSize: 11 }}
                         onClick={() => setDetailBon(ba)}
-                        title="Détail complet"
+                        title={translate("Détail complet")}
                       >
-                        👁 Détail
-                      </button>
+                        {translate("👁 Détail")}</button>
                       <button
                         className="btn btn-green"
                         style={{ padding: '4px 7px', fontSize: 11 }}
                         onClick={() => setPrintBon({ bon: ba, kind: 'achat' })}
-                        title="Imprimer Bon d'Achat A4 / A5 Pro"
+                        title={translate("Imprimer Bon d'Achat A4 / A5 Pro")}
                       >
-                        🖨 A4
-                      </button>
+                        {translate("🖨 A4")}</button>
                       {ba.statut !== 'Annulé' && (
                         <>
                           <button
@@ -2646,8 +2594,7 @@ export function BureauPageContent({
                               loadPage();
                             }}
                           >
-                            Annuler
-                          </button>
+                            {translate("Annuler")}</button>
                         </>
                       )}
                       {confirmKey === `ba-${ba.id}` ? (
@@ -2665,15 +2612,13 @@ export function BureauPageContent({
                               loadPage();
                             }}
                           >
-                            Confirmer
-                          </button>
+                            {translate("Confirmer")}</button>
                           <button
                             className="btn btn-muted"
                             style={{ padding: '4px 7px', fontSize: 11 }}
                             onClick={() => setConfirmKey(null)}
                           >
-                            Non
-                          </button>
+                            {translate("Non")}</button>
                         </>
                       ) : (
                         <button
@@ -2698,8 +2643,7 @@ export function BureauPageContent({
         <>
           <div className="page-header">
             <h2 className="page-title">
-              <Receipt size={20} strokeWidth={1.9} /> Factures &amp; Échéancier
-            </h2>
+              <Receipt size={20} strokeWidth={1.9} /> {" "}{translate("Factures & Échéancier")}</h2>
             {facturesTab === 'liste' && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
@@ -2712,11 +2656,9 @@ export function BureauPageContent({
                     downloadTextFile([header, ...lines].join('\n'), `factures_${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8;');
                   }}
                 >
-                  <Download size={15} strokeWidth={1.8} /> Export CSV
-                </button>
+                  <Download size={15} strokeWidth={1.8} /> {" "}{translate("Export CSV")}</button>
                 <button className="btn btn-muted" onClick={() => window.print()}>
-                  <Printer size={15} strokeWidth={1.8} /> Imprimer
-                </button>
+                  <Printer size={15} strokeWidth={1.8} /> {" "}{translate("Imprimer")}</button>
                 <button
                   className="btn btn-green"
                   onClick={async () => {
@@ -2733,8 +2675,7 @@ export function BureauPageContent({
                     setShowNewFacModal(true);
                   }}
                 >
-                  + Nouvelle Facture
-                </button>
+                  {translate("+ Nouvelle Facture")}</button>
               </div>
             )}
           </div>
@@ -2745,15 +2686,14 @@ export function BureauPageContent({
               className={`tab-btn ${facturesTab === 'liste' ? 'active' : ''}`}
               onClick={() => setFacturesTab('liste')}
             >
-              <Receipt size={15} strokeWidth={1.8} /> Factures ({data.length})
+              <Receipt size={15} strokeWidth={1.8} /> {" "}{translate("Factures (")}{data.length})
             </button>
             <button
               type="button"
               className={`tab-btn ${facturesTab === 'echeancier' ? 'active' : ''}`}
               onClick={() => setFacturesTab('echeancier')}
             >
-              <CalendarClock size={15} strokeWidth={1.8} /> Échéancier &amp; Relances
-            </button>
+              <CalendarClock size={15} strokeWidth={1.8} /> {" "}{translate("Échéancier & Relances")}</button>
           </div>
 
           {facturesTab === 'echeancier' ? (
@@ -2763,15 +2703,15 @@ export function BureauPageContent({
             <table>
               <thead>
                 <tr>
-                  <th>Numéro</th>
-                  <th>Date</th>
-                  <th>Client</th>
-                  <th>Bon de Vente</th>
-                  <th>HT</th>
-                  <th>TVA</th>
-                  <th>Total TTC</th>
-                  <th>Statut</th>
-                  <th>Actions</th>
+                  <th>{translate("Numéro")}</th>
+                  <th>{translate("Date")}</th>
+                  <th>{translate("Client")}</th>
+                  <th>{translate("Bon de Vente")}</th>
+                  <th>{translate("HT")}</th>
+                  <th>{translate("TVA")}</th>
+                  <th>{translate("Total TTC")}</th>
+                  <th>{translate("Statut")}</th>
+                  <th>{translate("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2793,7 +2733,7 @@ export function BureauPageContent({
                         {f.numero}
                         {estAvoir && (
                           <div style={{ fontSize: 10, color: 'var(--red)' }}>
-                            AVOIR sur {f.facture_origine_numero || `#${f.facture_origine_id}`}
+                            {translate("AVOIR sur")}{" "}{f.facture_origine_numero || `#${f.facture_origine_id}`}
                           </div>
                         )}
                       </td>
@@ -2814,8 +2754,7 @@ export function BureauPageContent({
                           style={{ padding: '4px 7px', fontSize: 11 }}
                           onClick={() => setDetailFacture(f)}
                         >
-                          👁 Détail
-                        </button>
+                          {translate("👁 Détail")}</button>
                         {!estAvoir && !estAnnuleeParAvoir && (
                           <button
                             className="btn"
@@ -2839,7 +2778,7 @@ export function BureauPageContent({
                           <button
                             className="btn btn-red"
                             style={{ padding: '4px 7px', fontSize: 11 }}
-                            title="Émettre une facture d'avoir"
+                            title={translate("Émettre une facture d'avoir")}
                             onClick={() => {
                               setAvoirFacture(f);
                               setAvoirForm({
@@ -2849,8 +2788,7 @@ export function BureauPageContent({
                               });
                             }}
                           >
-                            ↩ Avoir
-                          </button>
+                            {translate("↩ Avoir")}</button>
                         )}
                         {estBrouillon && (
                           confirmKey === `fac-${f.id}` ? (
@@ -2868,15 +2806,13 @@ export function BureauPageContent({
                                   loadPage();
                                 }}
                               >
-                                Confirmer
-                              </button>
+                                {translate("Confirmer")}</button>
                               <button
                                 className="btn btn-muted"
                                 style={{ padding: '4px 7px', fontSize: 11 }}
                                 onClick={() => setConfirmKey(null)}
                               >
-                                Non
-                              </button>
+                                {translate("Non")}</button>
                             </>
                           ) : (
                             <button
@@ -2904,12 +2840,11 @@ export function BureauPageContent({
         <>
           <div className="page-header">
             <h2 className="page-title">
-              <Inbox size={20} strokeWidth={1.9} /> Commandes Portail Client
-            </h2>
+              <Inbox size={20} strokeWidth={1.9} /> {" "}{translate("Commandes Portail Client")}</h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               {depotsList.length > 0 && (
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-                  <span style={{ color: 'var(--muted)' }}>Dépôt d&apos;expédition :</span>
+                  <span style={{ color: 'var(--muted)' }}>{translate("Dépôt d'expédition :")}</span>
                   <select
                     className="select"
                     value={cmdDepotId}
@@ -2930,8 +2865,7 @@ export function BureauPageContent({
                     checked={cmdForcerPlafond}
                     onChange={(e) => setCmdForcerPlafond(e.target.checked)}
                   />
-                  🔓 Forcer validation même si plafond crédit dépassé (Admin)
-                </label>
+                  {translate("🔓 Forcer validation même si plafond crédit dépassé (Admin)")}</label>
               )}
             </div>
           </div>
@@ -2939,13 +2873,13 @@ export function BureauPageContent({
             <table>
               <thead>
                 <tr>
-                  <th>Numéro</th>
-                  <th>Date</th>
-                  <th>Client</th>
-                  <th>Montant Total</th>
-                  <th>Statut</th>
-                  <th>Observations</th>
-                  <th>Action</th>
+                  <th>{translate("Numéro")}</th>
+                  <th>{translate("Date")}</th>
+                  <th>{translate("Client")}</th>
+                  <th>{translate("Montant Total")}</th>
+                  <th>{translate("Statut")}</th>
+                  <th>{translate("Observations")}</th>
+                  <th>{translate("Action")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2977,8 +2911,7 @@ export function BureauPageContent({
                         style={{ padding: '4px 8px', fontSize: 11 }}
                         onClick={() => setDetailCmd(c)}
                       >
-                        👁 Détail
-                      </button>
+                        {translate("👁 Détail")}</button>
                       {c.statut === 'En attente' && (
                         <>
                           <button
@@ -3015,12 +2948,11 @@ export function BureauPageContent({
                               }
                             }}
                           >
-                            ✔ Valider → BL
-                          </button>
+                            {translate("✔ Valider → BL")}</button>
                           <button
                             className="btn btn-orange"
                             style={{ padding: '4px 8px', fontSize: 11 }}
-                            title="Limiter automatiquement aux quantités disponibles en stock"
+                            title={translate("Limiter automatiquement aux quantités disponibles en stock")}
                             onClick={async () => {
                               setError(null);
                               try {
@@ -3052,8 +2984,7 @@ export function BureauPageContent({
                               }
                             }}
                           >
-                            ⚡ Valider Ajusté
-                          </button>
+                            {translate("⚡ Valider Ajusté")}</button>
                           <button
                             className="btn btn-red"
                             style={{ padding: '4px 8px', fontSize: 11 }}
@@ -3065,8 +2996,7 @@ export function BureauPageContent({
                               loadPage();
                             }}
                           >
-                            ✕ Refuser
-                          </button>
+                            {translate("✕ Refuser")}</button>
                         </>
                       )}
                     </td>
@@ -3083,14 +3013,13 @@ export function BureauPageContent({
         <>
           <div className="page-header">
             <h2 className="page-title">
-              <Target size={20} strokeWidth={1.9} /> Prospects Vendeurs Terrain
-            </h2>
+              <Target size={20} strokeWidth={1.9} /> {" "}{translate("Prospects Vendeurs Terrain")}</h2>
           </div>
           <div className="toolbar">
             <input
               className="input"
               style={{ width: 240 }}
-              placeholder="Rechercher nom, code, tél, wilaya..."
+              placeholder={translate("Rechercher nom, code, tél, wilaya...")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -3099,25 +3028,25 @@ export function BureauPageContent({
               value={prospectStatutFilter}
               onChange={(e) => setProspectStatutFilter(e.target.value)}
             >
-              <option value="Tous">Tous statuts</option>
-              <option value="Nouveau">Nouveau</option>
-              <option value="Visité">Visité</option>
-              <option value="À relancer">À relancer</option>
-              <option value="Converti">Converti</option>
+              <option value="Tous">{translate("Tous statuts")}</option>
+              <option value="Nouveau">{translate("Nouveau")}</option>
+              <option value="Visité">{translate("Visité")}</option>
+              <option value="À relancer">{translate("À relancer")}</option>
+              <option value="Converti">{translate("Converti")}</option>
             </select>
           </div>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Nom</th>
-                  <th>Téléphone</th>
-                  <th>Wilaya / GPS</th>
-                  <th>Vendeur</th>
-                  <th>Solde</th>
-                  <th>Statut</th>
-                  <th>Actions</th>
+                  <th>{translate("Code")}</th>
+                  <th>{translate("Nom")}</th>
+                  <th>{translate("Téléphone")}</th>
+                  <th>{translate("Wilaya / GPS")}</th>
+                  <th>{translate("Vendeur")}</th>
+                  <th>{translate("Solde")}</th>
+                  <th>{translate("Statut")}</th>
+                  <th>{translate("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -3147,8 +3076,7 @@ export function BureauPageContent({
                             rel="noreferrer"
                             style={{ marginLeft: 6, fontSize: 11, color: 'var(--accent)' }}
                           >
-                            📍 Maps
-                          </a>
+                            {translate("📍 Maps")}</a>
                         )}
                       </td>
                       <td>{p.vendeur_nom || '—'}</td>
@@ -3178,8 +3106,7 @@ export function BureauPageContent({
                               loadPage();
                             }}
                           >
-                            ➕ Convertir Client
-                          </button>
+                            {translate("➕ Convertir Client")}</button>
                         )}
                         {confirmKey === `prosp-${p.id}` ? (
                           <>
@@ -3196,15 +3123,13 @@ export function BureauPageContent({
                                 loadPage();
                               }}
                             >
-                              Confirmer
-                            </button>
+                              {translate("Confirmer")}</button>
                             <button
                               className="btn btn-muted"
                               style={{ padding: '4px 7px', fontSize: 11 }}
                               onClick={() => setConfirmKey(null)}
                             >
-                              Non
-                            </button>
+                              {translate("Non")}</button>
                           </>
                         ) : (
                           <button
@@ -3229,8 +3154,7 @@ export function BureauPageContent({
         <>
           <div className="page-header">
             <h2 className="page-title">
-              <Globe size={20} strokeWidth={1.9} /> Suivi Portail &amp; Tournées Terrain
-            </h2>
+              <Globe size={20} strokeWidth={1.9} /> {" "}{translate("Suivi Portail & Tournées Terrain")}</h2>
           </div>
 
           <div className="tabs">
@@ -3238,13 +3162,13 @@ export function BureauPageContent({
               className={`tab-btn ${suiviTab === 'commandes' ? 'active' : ''}`}
               onClick={() => setSuiviTab('commandes')}
             >
-              <ShoppingCart size={15} strokeWidth={1.8} /> Commandes Prospects ({(data.commandes || []).length})
+              <ShoppingCart size={15} strokeWidth={1.8} /> {" "}{translate("Commandes Prospects (")}{(data.commandes || []).length})
             </button>
             <button
               className={`tab-btn ${suiviTab === 'tournee' ? 'active' : ''}`}
               onClick={() => setSuiviTab('tournee')}
             >
-              <MapPin size={15} strokeWidth={1.8} /> Tournée Terrain GPS ({(data.pointages || []).length})
+              <MapPin size={15} strokeWidth={1.8} /> {" "}{translate("Tournée Terrain GPS (")}{(data.pointages || []).length})
             </button>
           </div>
 
@@ -3253,13 +3177,13 @@ export function BureauPageContent({
               <table>
                 <thead>
                   <tr>
-                    <th>Numéro</th>
-                    <th>Date</th>
-                    <th>Prospect</th>
-                    <th>Vendeur</th>
-                    <th>Montant</th>
-                    <th>Statut</th>
-                    <th>Actions</th>
+                    <th>{translate("Numéro")}</th>
+                    <th>{translate("Date")}</th>
+                    <th>{translate("Prospect")}</th>
+                    <th>{translate("Vendeur")}</th>
+                    <th>{translate("Montant")}</th>
+                    <th>{translate("Statut")}</th>
+                    <th>{translate("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3291,8 +3215,7 @@ export function BureauPageContent({
                             setDetailCmd({ ...c, client_nom: c.prospect_nom })
                           }
                         >
-                          👁 Détail
-                        </button>
+                          {translate("👁 Détail")}</button>
                         {c.statut === 'En attente' && (
                           <>
                             <button
@@ -3307,8 +3230,7 @@ export function BureauPageContent({
                                 loadPage();
                               }}
                             >
-                              ✅ Valider
-                            </button>
+                              {translate("✅ Valider")}</button>
                             <button
                               className="btn btn-red"
                               style={{ padding: '4px 7px', fontSize: 11 }}
@@ -3321,8 +3243,7 @@ export function BureauPageContent({
                                 loadPage();
                               }}
                             >
-                              ❌ Rejeter
-                            </button>
+                              {translate("❌ Rejeter")}</button>
                           </>
                         )}
                       </td>
@@ -3331,8 +3252,7 @@ export function BureauPageContent({
                   {(data.commandes || []).length === 0 && (
                     <tr>
                       <td colSpan={7} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                        Aucune commande prospect.
-                      </td>
+                        {translate("Aucune commande prospect.")}</td>
                     </tr>
                   )}
                 </tbody>
@@ -3345,11 +3265,11 @@ export function BureauPageContent({
               <table>
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>Vendeur</th>
-                    <th>Client / Prospect</th>
-                    <th>Coordonnées GPS</th>
-                    <th>Observations</th>
+                    <th>{translate("Date")}</th>
+                    <th>{translate("Vendeur")}</th>
+                    <th>{translate("Client / Prospect")}</th>
+                    <th>{translate("Coordonnées GPS")}</th>
+                    <th>{translate("Observations")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3408,19 +3328,15 @@ export function BureauPageContent({
             <div className="page-header">
               <div>
                 <h2 className="page-title">
-                  <Building2 size={20} strokeWidth={1.9} /> Profils Entreprise
-                </h2>
+                  <Building2 size={20} strokeWidth={1.9} /> {" "}{translate("Profils Entreprise")}</h2>
                 <p className="page-subtitle">
-                  Paramètres société, coordonnées fiscales (NIF / NIS / NRC / AI), banque, logo et profil actif des documents.
-                </p>
+                  {translate("Paramètres société, coordonnées fiscales (NIF / NIS / NRC / AI), banque, logo et profil actif des documents.")}</p>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button className="btn btn-green" onClick={openNewProfil}>
-                  + Nouveau Profil
-                </button>
+                  {translate("+ Nouveau Profil")}</button>
                 <button className="btn btn-muted" onClick={() => window.print()}>
-                  <Printer size={15} strokeWidth={1.8} /> Imprimer Fiche
-                </button>
+                  <Printer size={15} strokeWidth={1.8} /> {" "}{translate("Imprimer Fiche")}</button>
               </div>
             </div>
 
@@ -3441,7 +3357,7 @@ export function BureauPageContent({
                   {profilActifCourant.logo_data && (
                     <img
                       src={profilActifCourant.logo_data}
-                      alt="Logo"
+                      alt={translate("Logo")}
                       style={{
                         width: 68,
                         height: 68,
@@ -3455,7 +3371,7 @@ export function BureauPageContent({
                   )}
                   <div>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 4 }}>
-                      <span className="badge badge-green">★ Profil Actif</span>
+                      <span className="badge badge-green">{translate("★ Profil Actif")}</span>
                       <span className="badge badge-blue">
                         {typeLibelle(profilActifCourant.type_profil)}
                       </span>
@@ -3492,16 +3408,16 @@ export function BureauPageContent({
                         {profilActifCourant.site_web ? ` | 🌐 ${profilActifCourant.site_web}` : ''}
                       </div>
                       <div>
-                        NIF : {profilActifCourant.nif || '—'} | NIS :{' '}
-                        {profilActifCourant.nis || '—'} | NRC :{' '}
-                        {profilActifCourant.nrc || '—'} | AI :{' '}
+                        {translate("NIF :")}{" "}{profilActifCourant.nif || '—'} {" "}{translate("| NIS :")}{' '}
+                        {profilActifCourant.nis || '—'} {" "}{translate("| NRC :")}{' '}
+                        {profilActifCourant.nrc || '—'} {" "}{translate("| AI :")}{' '}
                         {profilActifCourant.art_imp || '—'}
                       </div>
                       <div>
-                        🏦 {profilActifCourant.banque || '—'} | RIB :{' '}
-                        {profilActifCourant.rib || '—'} | Devise :{' '}
-                        {profilActifCourant.devise || 'DA'} | TVA défaut :{' '}
-                        {profilActifCourant.tva_defaut ?? 19}% | Préfixes :{' '}
+                        🏦 {profilActifCourant.banque || '—'} {" "}{translate("| RIB :")}{' '}
+                        {profilActifCourant.rib || '—'} {" "}{translate("| Devise :")}{' '}
+                        {profilActifCourant.devise || 'DA'} {" "}{translate("| TVA défaut :")}{' '}
+                        {profilActifCourant.tva_defaut ?? 19}{translate("% | Préfixes :")}{' '}
                         {profilActifCourant.prefixe_bv || 'BV'} /{' '}
                         {profilActifCourant.prefixe_facture || 'FAC'}
                       </div>
@@ -3512,8 +3428,7 @@ export function BureauPageContent({
                   className="btn"
                   onClick={() => openEditProfil(profilActifCourant)}
                 >
-                  ✏ Modifier le profil actif
-                </button>
+                  {translate("✏ Modifier le profil actif")}</button>
               </div>
             )}
 
@@ -3521,7 +3436,7 @@ export function BureauPageContent({
               <input
                 className="input"
                 style={{ minWidth: 240 }}
-                placeholder="Rechercher nom, code, ville, NIF..."
+                placeholder={translate("Rechercher nom, code, ville, NIF...")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -3529,9 +3444,9 @@ export function BureauPageContent({
                 className="select"
                 value={profilTypeFilter}
                 onChange={(e) => setProfilTypeFilter(e.target.value)}
-                title="Filtrer par type de profil"
+                title={translate("Filtrer par type de profil")}
               >
-                <option value="Tous">Type de profil : Tous</option>
+                <option value="Tous">{translate("Type de profil : Tous")}</option>
                 {TYPES_PROFIL.map((t) => (
                   <option key={t.value} value={t.value}>
                     {t.label}
@@ -3542,11 +3457,11 @@ export function BureauPageContent({
                 className="select"
                 value={profilStatutFilter}
                 onChange={(e) => setProfilStatutFilter(e.target.value)}
-                title="Filtrer par statut"
+                title={translate("Filtrer par statut")}
               >
-                <option value="Tous">Statut : Tous</option>
-                <option value="Actifs">Actifs uniquement</option>
-                <option value="Inactifs">Désactivés uniquement</option>
+                <option value="Tous">{translate("Statut : Tous")}</option>
+                <option value="Actifs">{translate("Actifs uniquement")}</option>
+                <option value="Inactifs">{translate("Désactivés uniquement")}</option>
               </select>
             </div>
 
@@ -3580,7 +3495,7 @@ export function BureauPageContent({
                           {pr.nom} ({pr.code})
                         </strong>
                         {pr.est_defaut === 1 && (
-                          <span className="badge badge-green">★ Par défaut</span>
+                          <span className="badge badge-green">{translate("★ Par défaut")}</span>
                         )}
                         <span className="badge badge-blue">
                           {typeLibelle(pr.type_profil)}
@@ -3591,22 +3506,22 @@ export function BureauPageContent({
                           </span>
                         )}
                         {pr.actif === 0 && (
-                          <span className="badge badge-red">Désactivé</span>
+                          <span className="badge badge-red">{translate("Désactivé")}</span>
                         )}
                       </div>
                       <div style={{ color: 'var(--muted)', lineHeight: 1.65, fontSize: 12 }}>
                         <div>
-                          Adresse : {pr.adresse || '—'}
-                          {pr.ville ? `, ${pr.ville}` : ''} | Tél :{' '}
-                          {pr.telephone || '—'} | Email : {pr.email || '—'}
+                          {translate("Adresse :")}{" "}{pr.adresse || '—'}
+                          {pr.ville ? `, ${pr.ville}` : ''} {" "}{translate("| Tél :")}{' '}
+                          {pr.telephone || '—'} {" "}{translate("| Email :")}{" "}{pr.email || '—'}
                         </div>
                         <div>
-                          NIF : {pr.nif || '—'} | NIS : {pr.nis || '—'} | NRC :{' '}
-                          {pr.nrc || '—'} | Art. Imp. : {pr.art_imp || '—'}
+                          {translate("NIF :")}{" "}{pr.nif || '—'} {" "}{translate("| NIS :")}{" "}{pr.nis || '—'} {" "}{translate("| NRC :")}{' '}
+                          {pr.nrc || '—'} {" "}{translate("| Art. Imp. :")}{" "}{pr.art_imp || '—'}
                         </div>
                         {(pr.banque || pr.rib) && (
                           <div>
-                            Banque : {pr.banque || '—'} | RIB : {pr.rib || '—'}
+                            {translate("Banque :")}{" "}{pr.banque || '—'} {" "}{translate("| RIB :")}{" "}{pr.rib || '—'}
                           </div>
                         )}
                       </div>
@@ -3619,23 +3534,20 @@ export function BureauPageContent({
                           style={{ padding: '5px 10px' }}
                           onClick={() => activerProfilDefaut(pr)}
                         >
-                          ★ Activer par défaut
-                        </button>
+                          {translate("★ Activer par défaut")}</button>
                       )}
                       <button
                         className="btn btn-muted"
                         style={{ padding: '5px 10px' }}
                         onClick={() => openEditProfil(pr)}
                       >
-                        ✏ Modifier
-                      </button>
+                        {translate("✏ Modifier")}</button>
                       <button
                         className="btn btn-muted"
                         style={{ padding: '5px 10px' }}
                         onClick={() => dupliquerProfil(pr)}
                       >
-                        📋 Dupliquer
-                      </button>
+                        {translate("📋 Dupliquer")}</button>
                       {pr.est_defaut !== 1 && (
                         <button
                           className="btn btn-orange"
@@ -3653,15 +3565,13 @@ export function BureauPageContent({
                               style={{ padding: '5px 9px' }}
                               onClick={() => supprimerProfil(pr.id)}
                             >
-                              Confirmer
-                            </button>
+                              {translate("Confirmer")}</button>
                             <button
                               className="btn btn-muted"
                               style={{ padding: '5px 9px' }}
                               onClick={() => setConfirmDeleteProfilId(null)}
                             >
-                              Non
-                            </button>
+                              {translate("Non")}</button>
                           </span>
                         ) : (
                           <button
@@ -3669,8 +3579,7 @@ export function BureauPageContent({
                             style={{ padding: '5px 10px' }}
                             onClick={() => setConfirmDeleteProfilId(pr.id)}
                           >
-                            🗑 Supprimer
-                          </button>
+                            {translate("🗑 Supprimer")}</button>
                         ))}
                     </div>
                   </div>
@@ -3678,8 +3587,7 @@ export function BureauPageContent({
               ))}
               {profilsFiltres.length === 0 && (
                 <div className="card" style={{ color: 'var(--muted)' }}>
-                  Aucun profil entreprise ne correspond aux filtres.
-                </div>
+                  {translate("Aucun profil entreprise ne correspond aux filtres.")}</div>
               )}
             </div>
 
@@ -3718,7 +3626,7 @@ export function BureauPageContent({
             </h3>
             <form onSubmit={submitProduit} className="form-grid">
               <div className="form-field">
-                <label>Code (auto si vide)</label>
+                <label>{translate("Code (auto si vide)")}</label>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <input
                     className="input"
@@ -3733,7 +3641,7 @@ export function BureauPageContent({
                     <button
                       type="button"
                       className="btn btn-muted"
-                      title="Régénérer code"
+                      title={translate("Régénérer code")}
                       onClick={() =>
                         setProdForm({
                           ...prodForm,
@@ -3747,7 +3655,7 @@ export function BureauPageContent({
                 </div>
               </div>
               <div className="form-field">
-                <label>Code Barre (EAN)</label>
+                <label>{translate("Code Barre (EAN)")}</label>
                 <input
                   className="input"
                   value={prodForm.barcode}
@@ -3757,7 +3665,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>Désignation *</label>
+                <label>{translate("Désignation *")}</label>
                 <input
                   className="input"
                   value={prodForm.designation}
@@ -3768,7 +3676,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>Marque</label>
+                <label>{translate("Marque")}</label>
                 <div style={{ display: 'flex', gap: 4 }}>
                   <input
                     className="input"
@@ -3787,7 +3695,7 @@ export function BureauPageContent({
                   <button
                     type="button"
                     className="btn btn-muted"
-                    title="Ajouter / gérer les marques"
+                    title={translate("Ajouter / gérer les marques")}
                     onClick={() => {
                       setMarqueMsg(null);
                       setNouvelleMarque(prodForm.marque.trim());
@@ -3813,7 +3721,7 @@ export function BureauPageContent({
                         className="input"
                         style={{ flex: 1 }}
                         autoFocus
-                        placeholder="Nom de la nouvelle marque"
+                        placeholder={translate("Nom de la nouvelle marque")}
                         value={nouvelleMarque}
                         onChange={(e) => setNouvelleMarque(e.target.value)}
                       />
@@ -3846,15 +3754,13 @@ export function BureauPageContent({
                           }
                         }}
                       >
-                        Enregistrer
-                      </button>
+                        {translate("Enregistrer")}</button>
                       <button
                         type="button"
                         className="btn btn-muted"
                         onClick={() => setPanneauMarque(false)}
                       >
-                        Fermer
-                      </button>
+                        {translate("Fermer")}</button>
                     </div>
                     {marqueMsg && (
                       <small style={{ display: 'block', marginTop: 4 }}>{marqueMsg}</small>
@@ -3897,26 +3803,24 @@ export function BureauPageContent({
                                   }
                                 }}
                               >
-                                OK
-                              </button>
+                                {translate("OK")}</button>
                               <button
                                 type="button"
                                 className="btn btn-muted"
                                 onClick={() => setRenomId(null)}
                               >
-                                Annuler
-                              </button>
+                                {translate("Annuler")}</button>
                             </>
                           ) : (
                             <>
                               <span style={{ flex: 1 }}>
                                 {m.nom}{' '}
-                                <small style={{ opacity: 0.6 }}>({m.nb_produits} produit(s))</small>
+                                <small style={{ opacity: 0.6 }}>({m.nb_produits} {" "}{translate("produit(s))")}</small>
                               </span>
                               <button
                                 type="button"
                                 className="btn btn-muted"
-                                title="Renommer"
+                                title={translate("Renommer")}
                                 onClick={() => {
                                   setRenomId(m.id);
                                   setRenomVal(m.nom);
@@ -3928,7 +3832,7 @@ export function BureauPageContent({
                               <button
                                 type="button"
                                 className="btn btn-muted"
-                                title="Supprimer"
+                                title={translate("Supprimer")}
                                 onClick={async () => {
                                   if (!window.confirm(`Supprimer la marque "${m.nom}" ?`)) return;
                                   try {
@@ -3957,7 +3861,7 @@ export function BureauPageContent({
               </div>
 
               <div className="form-field">
-                <label>Type d'Unité *</label>
+                <label>{translate("Type d'Unité *")}</label>
                 <select
                   className="select"
                   value={uniteChoice}
@@ -3968,14 +3872,14 @@ export function BureauPageContent({
                       {u}
                     </option>
                   ))}
-                  <option value="Autre...">Autre (personnalisée)...</option>
+                  <option value="Autre...">{translate("Autre (personnalisée)...")}</option>
                 </select>
                 {uniteChoice === 'Autre...' && (
                   <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
                     <input
                       className="input"
                       style={{ flex: 1 }}
-                      placeholder="Saisir l'unité..."
+                      placeholder={translate("Saisir l'unité...")}
                       value={uniteCustom}
                       onChange={(e) => setUniteCustom(e.target.value)}
                       required
@@ -3983,7 +3887,7 @@ export function BureauPageContent({
                     <button
                       type="button"
                       className="btn btn-muted"
-                      title="Enregistrer cette unité"
+                      title={translate("Enregistrer cette unité")}
                       onClick={async () => {
                         const nom = uniteCustom.trim();
                         if (!nom) return;
@@ -4007,7 +3911,7 @@ export function BureauPageContent({
               </div>
 
               <div className="form-field">
-                <label>Facteur conversion (pcs / unité)</label>
+                <label>{translate("Facteur conversion (pcs / unité)")}</label>
                 <input
                   type="number"
                   min={1}
@@ -4023,7 +3927,7 @@ export function BureauPageContent({
               </div>
 
               <div className="form-field">
-                <label>Fournisseur principal</label>
+                <label>{translate("Fournisseur principal")}</label>
                 <select
                   className="select"
                   value={prodForm.fournisseur}
@@ -4031,7 +3935,7 @@ export function BureauPageContent({
                     setProdForm({ ...prodForm, fournisseur: e.target.value })
                   }
                 >
-                  <option value="">— Aucun —</option>
+                  <option value="">{translate("— Aucun —")}</option>
                   {fournisseursList.map((f) => (
                     <option key={f.id} value={f.nom}>
                       {f.nom}
@@ -4041,7 +3945,7 @@ export function BureauPageContent({
               </div>
 
               <div className="form-field">
-                <label>TVA (%)</label>
+                <label>{translate("TVA (%)")}</label>
                 <select
                   className="select"
                   value={prodForm.tva}
@@ -4049,14 +3953,14 @@ export function BureauPageContent({
                     setProdForm({ ...prodForm, tva: e.target.value })
                   }
                 >
-                  <option value="0">0 % (Exonéré)</option>
-                  <option value="9">9 % (Réduit)</option>
-                  <option value="19">19 % (Normal)</option>
+                  <option value="0">{translate("0 % (Exonéré)")}</option>
+                  <option value="9">{translate("9 % (Réduit)")}</option>
+                  <option value="19">{translate("19 % (Normal)")}</option>
                 </select>
               </div>
 
               <div className="form-field">
-                <label>Prix d'Achat (DA)</label>
+                <label>{translate("Prix d'Achat (DA)")}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -4069,7 +3973,7 @@ export function BureauPageContent({
               </div>
 
               <div className="form-field">
-                <label>Calcul rapide par Marge (%)</label>
+                <label>{translate("Calcul rapide par Marge (%)")}</label>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <input
                     type="number"
@@ -4083,13 +3987,12 @@ export function BureauPageContent({
                     className="btn btn-muted"
                     onClick={appliquerMargeSurPrixAchat}
                   >
-                    Appliquer %
-                  </button>
+                    {translate("Appliquer %")}</button>
                 </div>
               </div>
 
               <div className="form-field">
-                <label>Prix Détail (DA)</label>
+                <label>{translate("Prix Détail (DA)")}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -4101,7 +4004,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>Prix Gros (DA)</label>
+                <label>{translate("Prix Gros (DA)")}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -4113,7 +4016,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>Prix Super Gros (DA)</label>
+                <label>{translate("Prix Super Gros (DA)")}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -4128,7 +4031,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>Prix Spécial (DA)</label>
+                <label>{translate("Prix Spécial (DA)")}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -4143,7 +4046,7 @@ export function BureauPageContent({
               {!editingProdId && (
                 <>
                   <div className="form-field">
-                    <label>Stock Initial (pcs)</label>
+                    <label>{translate("Stock Initial (pcs)")}</label>
                     <input
                       type="number"
                       className="input"
@@ -4155,7 +4058,7 @@ export function BureauPageContent({
                   </div>
                   {depotsList.length > 0 && (
                     <div className="form-field">
-                      <label>Dépôt du Stock Initial</label>
+                      <label>{translate("Dépôt du Stock Initial")}</label>
                       <select
                         className="select"
                         value={prodDepotId}
@@ -4172,7 +4075,7 @@ export function BureauPageContent({
                 </>
               )}
               <div className="form-field">
-                <label>Stock Minimum Alerte (pcs)</label>
+                <label>{translate("Stock Minimum Alerte (pcs)")}</label>
                 <input
                   type="number"
                   className="input"
@@ -4202,16 +4105,14 @@ export function BureauPageContent({
                     onNavigate('grille_prix');
                   }}
                 >
-                  📊 Gérer Paliers
-                </button>
+                  {translate("📊 Gérer Paliers")}</button>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     type="button"
                     className="btn btn-muted"
                     onClick={() => setShowProdModal(false)}
                   >
-                    Annuler
-                  </button>
+                    {translate("Annuler")}</button>
                   <button type="submit" className="btn btn-green">
                     {editingProdId ? 'Mettre à jour' : 'Enregistrer'}
                   </button>
@@ -4227,7 +4128,7 @@ export function BureauPageContent({
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 440 }}>
             <h3 style={{ marginTop: 0 }}>
-              ⚙ Ajustement de Stock — {ajustProd.designation}
+              {translate("⚙ Ajustement de Stock —")}{" "}{ajustProd.designation}
             </h3>
             <form
               onSubmit={async (e) => {
@@ -4252,7 +4153,7 @@ export function BureauPageContent({
             >
               {depotsList.length > 0 && (
                 <div className="form-field">
-                  <label>Dépôt concerné</label>
+                  <label>{translate("Dépôt concerné")}</label>
                   <select
                     className="select"
                     value={ajustDepotId}
@@ -4264,16 +4165,14 @@ export function BureauPageContent({
                   >
                     {depotsList.map((d) => (
                       <option key={d.id} value={d.id}>
-                        {d.nom} ({d.code}) — Stock: {getStockInDepot(ajustProd, d.id)} pcs
-                      </option>
+                        {d.nom} ({d.code}{translate(") — Stock:")}{" "}{getStockInDepot(ajustProd, d.id)} {" "}{translate("pcs")}</option>
                     ))}
                   </select>
                 </div>
               )}
               <div className="form-field">
                 <label>
-                  Stock actuel (dépôt) : {getStockInDepot(ajustProd, ajustDepotId)} pcs (Global : {ajustProd.stock_actuel} pcs)
-                </label>
+                  {translate("Stock actuel (dépôt) :")}{" "}{getStockInDepot(ajustProd, ajustDepotId)} {" "}{translate("pcs (Global :")}{" "}{ajustProd.stock_actuel} {" "}{translate("pcs)")}</label>
                 <input
                   type="number"
                   className="input"
@@ -4283,7 +4182,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>Motif de l'ajustement</label>
+                <label>{translate("Motif de l'ajustement")}</label>
                 <input
                   className="input"
                   value={ajustMotif}
@@ -4297,11 +4196,9 @@ export function BureauPageContent({
                   className="btn btn-muted"
                   onClick={() => setAjustProd(null)}
                 >
-                  Annuler
-                </button>
+                  {translate("Annuler")}</button>
                 <button type="submit" className="btn btn-orange">
-                  Valider Ajustement
-                </button>
+                  {translate("Valider Ajustement")}</button>
               </div>
             </form>
           </div>
@@ -4318,7 +4215,7 @@ export function BureauPageContent({
             </h3>
             <form onSubmit={submitTiers} className="form-grid">
               <div className="form-field">
-                <label>Code (auto si vide)</label>
+                <label>{translate("Code (auto si vide)")}</label>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <input
                     className="input"
@@ -4333,7 +4230,7 @@ export function BureauPageContent({
                     <button
                       type="button"
                       className="btn btn-muted"
-                      title="Régénérer code"
+                      title={translate("Régénérer code")}
                       onClick={() =>
                         setTiersForm({
                           ...tiersForm,
@@ -4347,7 +4244,7 @@ export function BureauPageContent({
                 </div>
               </div>
               <div className="form-field">
-                <label>Nom *</label>
+                <label>{translate("Nom *")}</label>
                 <input
                   className="input"
                   value={tiersForm.nom}
@@ -4358,7 +4255,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>Téléphone</label>
+                <label>{translate("Téléphone")}</label>
                 <input
                   className="input"
                   value={tiersForm.tel}
@@ -4368,7 +4265,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>Adresse</label>
+                <label>{translate("Adresse")}</label>
                 <input
                   className="input"
                   value={tiersForm.adresse}
@@ -4378,7 +4275,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>Email</label>
+                <label>{translate("Email")}</label>
                 <input
                   className="input"
                   value={tiersForm.email}
@@ -4390,7 +4287,7 @@ export function BureauPageContent({
               {pageKey === 'clients' ? (
                 <>
                   <div className="form-field">
-                    <label>Niveau de Prix</label>
+                    <label>{translate("Niveau de Prix")}</label>
                     <select
                       className="select"
                       value={tiersForm.niveau_prix}
@@ -4401,14 +4298,14 @@ export function BureauPageContent({
                         })
                       }
                     >
-                      <option value="detail">Détail</option>
-                      <option value="gros">Gros</option>
-                      <option value="super_gros">Super Gros</option>
-                      <option value="special">Spécial</option>
+                      <option value="detail">{translate("Détail")}</option>
+                      <option value="gros">{translate("Gros")}</option>
+                      <option value="super_gros">{translate("Super Gros")}</option>
+                      <option value="special">{translate("Spécial")}</option>
                     </select>
                   </div>
                   <div className="form-field">
-                    <label>Mot de passe portail (laisser vide = inchangé)</label>
+                    <label>{translate("Mot de passe portail (laisser vide = inchangé)")}</label>
                     <input
                       type="password"
                       className="input"
@@ -4419,7 +4316,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Plafond Crédit (DA, 0 = illimité)</label>
+                    <label>{translate("Plafond Crédit (DA, 0 = illimité)")}</label>
                     <input
                       type="number"
                       min="0"
@@ -4446,8 +4343,7 @@ export function BureauPageContent({
                           })
                         }
                       />
-                      Bloquer ventes/commandes si plafond dépassé
-                    </label>
+                      {translate("Bloquer ventes/commandes si plafond dépassé")}</label>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
                       <input
                         type="checkbox"
@@ -4459,13 +4355,12 @@ export function BureauPageContent({
                           })
                         }
                       />
-                      Accès Portail Client activé
-                    </label>
+                      {translate("Accès Portail Client activé")}</label>
                   </div>
                 </>
               ) : (
                 <div className="form-field">
-                  <label>NIF</label>
+                  <label>{translate("NIF")}</label>
                   <input
                     className="input"
                     value={tiersForm.nif}
@@ -4489,11 +4384,9 @@ export function BureauPageContent({
                   className="btn btn-muted"
                   onClick={() => setShowTiersModal(false)}
                 >
-                  Annuler
-                </button>
+                  {translate("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  Enregistrer
-                </button>
+                  {translate("Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -4505,10 +4398,10 @@ export function BureauPageContent({
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 460 }}>
             <h3 style={{ marginTop: 0 }}>
-              💵 Dette / Solde Initial — {detteTiers.item.nom}
+              {translate("💵 Dette / Solde Initial —")}{" "}{detteTiers.item.nom}
             </h3>
             <p style={{ color: 'var(--muted)', fontSize: 12 }}>
-              Solde actuel : <strong style={{ color: 'var(--orange)' }}>{fmtDA(detteTiers.item.solde)}</strong>
+              {translate("Solde actuel :")}{" "}<strong style={{ color: 'var(--orange)' }}>{fmtDA(detteTiers.item.solde)}</strong>
               {Number(detteTiers.item.solde_initial || 0) > 0 &&
                 ` (dont solde initial : ${fmtDA(detteTiers.item.solde_initial)})`}
             </p>
@@ -4532,7 +4425,7 @@ export function BureauPageContent({
               style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
             >
               <div className="form-field">
-                <label>Opération</label>
+                <label>{translate("Opération")}</label>
                 <select
                   className="select"
                   value={detteForm.mode}
@@ -4540,12 +4433,12 @@ export function BureauPageContent({
                     setDetteForm({ ...detteForm, mode: e.target.value as any })
                   }
                 >
-                  <option value="solde_initial">Définir Solde Initial (report dette)</option>
-                  <option value="remboursement">Remboursement rapide</option>
+                  <option value="solde_initial">{translate("Définir Solde Initial (report dette)")}</option>
+                  <option value="remboursement">{translate("Remboursement rapide")}</option>
                 </select>
               </div>
               <div className="form-field">
-                <label>Montant (DA)</label>
+                <label>{translate("Montant (DA)")}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -4559,7 +4452,7 @@ export function BureauPageContent({
               {detteForm.mode === 'remboursement' && (
                 <>
                   <div className="form-field">
-                    <label>Mode de règlement</label>
+                    <label>{translate("Mode de règlement")}</label>
                     <select
                       className="select"
                       value={detteForm.mode_reglement}
@@ -4567,14 +4460,14 @@ export function BureauPageContent({
                         setDetteForm({ ...detteForm, mode_reglement: e.target.value })
                       }
                     >
-                      <option value="Espèces">Espèces</option>
-                      <option value="Chèque">Chèque</option>
-                      <option value="Virement">Virement</option>
+                      <option value="Espèces">{translate("Espèces")}</option>
+                      <option value="Chèque">{translate("Chèque")}</option>
+                      <option value="Virement">{translate("Virement")}</option>
                     </select>
                   </div>
                   {caissesList.length > 0 && (
                     <div className="form-field">
-                      <label>Caisse / Trésorerie</label>
+                      <label>{translate("Caisse / Trésorerie")}</label>
                       <select
                         className="select"
                         value={detteCaisseId}
@@ -4591,7 +4484,7 @@ export function BureauPageContent({
                 </>
               )}
               <div className="form-field">
-                <label>Motif / Référence</label>
+                <label>{translate("Motif / Référence")}</label>
                 <input
                   className="input"
                   value={detteForm.motif}
@@ -4614,18 +4507,15 @@ export function BureauPageContent({
                       loadPage();
                     }}
                   >
-                    🗑 Effacer Solde Init.
-                  </button>
+                    {translate("🗑 Effacer Solde Init.")}</button>
                 ) : (
                   <span />
                 )}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button type="button" className="btn btn-muted" onClick={() => setDetteTiers(null)}>
-                    Annuler
-                  </button>
+                    {translate("Annuler")}</button>
                   <button type="submit" className="btn btn-green">
-                    Valider
-                  </button>
+                    {translate("Valider")}</button>
                 </div>
               </div>
             </form>
@@ -4748,7 +4638,7 @@ export function BureauPageContent({
               >
                 <div className="form-grid">
                   <div className="form-field">
-                    <label>Client</label>
+                    <label>{translate("Client")}</label>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <select
                         className="select"
@@ -4780,18 +4670,17 @@ export function BureauPageContent({
                       <button
                         type="button"
                         className="btn btn-muted"
-                        title="Créer client rapide"
+                        title={translate("Créer client rapide")}
                         onClick={() => setShowQuickClient(!showQuickClient)}
                       >
-                        + Client
-                      </button>
+                        {translate("+ Client")}</button>
                     </div>
                     {selectedClient && (
                       <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
-                        Tarif : <strong>{(selectedClient.niveau_prix || 'detail').toUpperCase()}</strong>
+                        {translate("Tarif :")}{" "}<strong>{(selectedClient.niveau_prix || 'detail').toUpperCase()}</strong>
                         {selectedClient.code !== 'CLT-COMPTOIR' && (
                           <>
-                            {' • '}Solde actuel :{' '}
+                            {' • '}{translate("Solde actuel :")}{' '}
                             <strong
                               style={{
                                 color:
@@ -4803,7 +4692,7 @@ export function BureauPageContent({
                               {fmtDA(selectedClient.solde || 0)}
                             </strong>
                             {Number(selectedClient.plafond_credit || 0) > 0 && (
-                              <> / Plafond {fmtDA(selectedClient.plafond_credit)}</>
+                              <> {" "}{translate("/ Plafond")}{" "}{fmtDA(selectedClient.plafond_credit)}</>
                             )}
                           </>
                         )}
@@ -4811,7 +4700,7 @@ export function BureauPageContent({
                     )}
                   </div>
                   <div className="form-field">
-                    <label>Date du bon</label>
+                    <label>{translate("Date du bon")}</label>
                     <input
                       type="date"
                       className="input"
@@ -4820,7 +4709,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Date d&apos;échéance (optionnelle)</label>
+                    <label>{translate("Date d'échéance (optionnelle)")}</label>
                     <input
                       type="date"
                       className="input"
@@ -4830,7 +4719,7 @@ export function BureauPageContent({
                   </div>
                   {depotsList.length > 0 && (
                     <div className="form-field">
-                      <label>Dépôt de sortie stock</label>
+                      <label>{translate("Dépôt de sortie stock")}</label>
                       <select
                         className="select"
                         value={venteDepotId}
@@ -4853,13 +4742,13 @@ export function BureauPageContent({
                   >
                     <input
                       className="input"
-                      placeholder="Nom client *"
+                      placeholder={translate("Nom client *")}
                       value={quickClientForm.nom}
                       onChange={(e) => setQuickClientForm({ ...quickClientForm, nom: e.target.value })}
                     />
                     <input
                       className="input"
-                      placeholder="Téléphone"
+                      placeholder={translate("Téléphone")}
                       value={quickClientForm.tel}
                       onChange={(e) => setQuickClientForm({ ...quickClientForm, tel: e.target.value })}
                     />
@@ -4889,8 +4778,7 @@ export function BureauPageContent({
                         }
                       }}
                     >
-                      Créer &amp; Sélectionner
-                    </button>
+                      {translate("Créer & Sélectionner")}</button>
                   </div>
                 )}
 
@@ -4899,7 +4787,7 @@ export function BureauPageContent({
                     <input
                       className="input"
                       style={{ flex: 1 }}
-                      placeholder="🔎 Scanner code-barres, saisir code ou rechercher un produit par nom..."
+                      placeholder={translate("🔎 Scanner code-barres, saisir code ou rechercher un produit par nom...")}
                       value={venteBarcode}
                       onChange={(e) => {
                         setVenteBarcode(e.target.value);
@@ -4913,8 +4801,7 @@ export function BureauPageContent({
                       }}
                     />
                     <button type="button" className="btn btn-muted" onClick={addByBarcode}>
-                      Ajouter Code
-                    </button>
+                      {translate("Ajouter Code")}</button>
                   </div>
                   {quickMatches.length > 0 && (
                     <div
@@ -4936,8 +4823,7 @@ export function BureauPageContent({
                           + {p.designation} •{' '}
                           <strong>{fmtDA(prixPourClientEtProduit(venteClientId, p))}</strong>{' '}
                           <span style={{ color: 'var(--muted)' }}>
-                            ({getStockInDepot(p, venteDepotId)} pcs)
-                          </span>
+                            ({getStockInDepot(p, venteDepotId)} {" "}{translate("pcs)")}</span>
                         </button>
                       ))}
                     </div>
@@ -4956,13 +4842,13 @@ export function BureauPageContent({
                     padding: '0 8px',
                   }}
                 >
-                  <span>Produit</span>
-                  <span>Tarif</span>
-                  <span>Unité saisie</span>
-                  <span>Qté</span>
-                  <span>P.U. HT / pc</span>
-                  <span>Remise (DA)</span>
-                  <span style={{ textAlign: 'right' }}>Total HT</span>
+                  <span>{translate("Produit")}</span>
+                  <span>{translate("Tarif")}</span>
+                  <span>{translate("Unité saisie")}</span>
+                  <span>{translate("Qté")}</span>
+                  <span>{translate("P.U. HT / pc")}</span>
+                  <span>{translate("Remise (DA)")}</span>
+                  <span style={{ textAlign: 'right' }}>{translate("Total HT")}</span>
                   <span />
                 </div>
 
@@ -5039,7 +4925,7 @@ export function BureauPageContent({
                           >
                             {venteProduits.map((p) => (
                               <option key={p.id} value={p.id}>
-                                {p.designation} (Stock dépôt: {getStockInDepot(p, venteDepotId)}
+                                {p.designation} {" "}{translate("(Stock dépôt:")}{" "}{getStockInDepot(p, venteDepotId)}
                                 {Number(p.facteur_conversion || 1) > 1
                                   ? ` | 1 ${p.unite}=${p.facteur_conversion}`
                                   : ''}
@@ -5051,7 +4937,7 @@ export function BureauPageContent({
                           <select
                             className="select"
                             style={{ width: '100%', minWidth: 0 }}
-                            title="Niveau de Prix"
+                            title={translate("Niveau de Prix")}
                             value={l.niveau_prix || 'client'}
                             onChange={(e) => {
                               const niv = e.target.value;
@@ -5066,11 +4952,11 @@ export function BureauPageContent({
                               setVenteLignes(copy);
                             }}
                           >
-                            <option value="client">Tarif client</option>
-                            <option value="detail">Détail</option>
-                            <option value="gros">Gros</option>
-                            <option value="super_gros">Super Gros</option>
-                            <option value="special">Spécial</option>
+                            <option value="client">{translate("Tarif client")}</option>
+                            <option value="detail">{translate("Détail")}</option>
+                            <option value="gros">{translate("Gros")}</option>
+                            <option value="super_gros">{translate("Super Gros")}</option>
+                            <option value="special">{translate("Spécial")}</option>
                           </select>
 
                           <select
@@ -5086,7 +4972,7 @@ export function BureauPageContent({
                               setVenteLignes(copy);
                             }}
                           >
-                            <option value="piece">Pièces (pcs)</option>
+                            <option value="piece">{translate("Pièces (pcs)")}</option>
                             {facteur > 1 && (
                               <option value="colis">
                                 {pr?.unite || 'Carton'} (×{facteur})
@@ -5100,7 +4986,7 @@ export function BureauPageContent({
                             step="any"
                             className="input"
                             style={{ width: '100%', minWidth: 0 }}
-                            title="Quantité"
+                            title={translate("Quantité")}
                             value={l.quantite}
                             onChange={(e) => {
                               const copy = [...venteLignes];
@@ -5115,7 +5001,7 @@ export function BureauPageContent({
                             step="any"
                             className="input"
                             style={{ width: '100%', minWidth: 0 }}
-                            title="Prix Unitaire par pièce"
+                            title={translate("Prix Unitaire par pièce")}
                             value={l.prix_unitaire}
                             onChange={(e) => {
                               const copy = [...venteLignes];
@@ -5133,7 +5019,7 @@ export function BureauPageContent({
                             step="any"
                             className="input"
                             style={{ width: '100%', minWidth: 0 }}
-                            title="Remise ligne (DA)"
+                            title={translate("Remise ligne (DA)")}
                             placeholder="0"
                             value={l.remise || 0}
                             onChange={(e) => {
@@ -5184,30 +5070,28 @@ export function BureauPageContent({
                           <span>
                             {modeUnite === 'colis' && facteur > 1 ? (
                               <>
-                                Conversion : <strong>{l.quantite || 0}</strong>{' '}
+                                {translate("Conversion :")}{" "}<strong>{l.quantite || 0}</strong>{' '}
                                 {pr?.unite || 'carton'} × {facteur} ={' '}
                                 <strong style={{ color: 'var(--accent)' }}>
-                                  {qtePieces} pcs
-                                </strong>{' '}
-                                • HT : <strong>{fmtDA(lineHT)}</strong>
+                                  {qtePieces} {" "}{translate("pcs")}</strong>{' '}
+                                {translate("• HT :")}{" "}<strong>{fmtDA(lineHT)}</strong>
                               </>
                             ) : (
                               <>
-                                Stock dispo : <strong>{stockDispo} pcs</strong>
+                                {translate("Stock dispo :")}{" "}<strong>{stockDispo} {" "}{translate("pcs")}</strong>
                                 {facteur > 1
                                   ? ` (${(stockDispo / facteur).toFixed(1)} ${pr?.unite || 'colis'})`
                                   : ''}
                               </>
                             )}
                             {' • '}
-                            TVA {tvaTaux}% : <strong>+{fmtDA(lineTVA)}</strong> → TTC :{' '}
+                            {translate("TVA")}{" "}{tvaTaux}% : <strong>+{fmtDA(lineTVA)}</strong> {" "}{translate("→ TTC :")}{' '}
                             <strong style={{ color: 'var(--text)' }}>{fmtDA(lineTTC)}</strong>
                           </span>
                           {stockInsuffisant && (
                             <span style={{ color: 'var(--orange)', fontWeight: 600 }}>
-                              ⚠️ Stock insuffisant : demandé {qtePieces} pcs &gt; dispo{' '}
-                              {stockDispo} pcs
-                            </span>
+                              {translate("⚠️ Stock insuffisant : demandé")}{" "}{qtePieces} {" "}{translate("pcs > dispo")}{' '}
+                              {stockDispo} {" "}{translate("pcs")}</span>
                           )}
                         </div>
                       </div>
@@ -5245,17 +5129,16 @@ export function BureauPageContent({
                       ])
                     }
                   >
-                    + Ajouter Ligne
-                  </button>
+                    {translate("+ Ajouter Ligne")}</button>
                   <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-                    {venteLignes.length} ligne(s) • Total quantité :{' '}
-                    <strong>{totalPiecesBon} pièces</strong>
+                    {venteLignes.length} {" "}{translate("ligne(s) • Total quantité :")}{' '}
+                    <strong>{totalPiecesBon} {" "}{translate("pièces")}</strong>
                   </span>
                 </div>
 
                 <div className="form-grid">
                   <div className="form-field">
-                    <label>Remise Globale</label>
+                    <label>{translate("Remise Globale")}</label>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <select
                         className="select"
@@ -5263,9 +5146,9 @@ export function BureauPageContent({
                         value={venteRemiseType}
                         onChange={(e) => setVenteRemiseType(e.target.value as any)}
                       >
-                        <option value="aucune">Aucune</option>
-                        <option value="montant">Montant (DA)</option>
-                        <option value="pourcentage">Pourcentage (%)</option>
+                        <option value="aucune">{translate("Aucune")}</option>
+                        <option value="montant">{translate("Montant (DA)")}</option>
+                        <option value="pourcentage">{translate("Pourcentage (%)")}</option>
                       </select>
                       {venteRemiseType !== 'aucune' && (
                         <input
@@ -5285,21 +5168,21 @@ export function BureauPageContent({
                         style={{ marginTop: 6 }}
                         value={venteRemiseMotif}
                         onChange={(e) => setVenteRemiseMotif(e.target.value)}
-                        placeholder="Motif de la remise..."
+                        placeholder={translate("Motif de la remise...")}
                       />
                     )}
                   </div>
                   <div className="form-field">
-                    <label>Observations</label>
+                    <label>{translate("Observations")}</label>
                     <input
                       className="input"
                       value={venteObs}
                       onChange={(e) => setVenteObs(e.target.value)}
-                      placeholder="Livraison, référence client, note..."
+                      placeholder={translate("Livraison, référence client, note...")}
                     />
                   </div>
                   <div className="form-field">
-                    <label>Montant Reçu / Versé (DA)</label>
+                    <label>{translate("Montant Reçu / Versé (DA)")}</label>
                     <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                       <input
                         type="number"
@@ -5315,39 +5198,37 @@ export function BureauPageContent({
                         className="btn btn-muted"
                         style={{ padding: '6px 9px', fontSize: 11, whiteSpace: 'nowrap' }}
                         onClick={() => setVenteVerse(String(netAPayer))}
-                        title="Régler exactement le Net à payer"
+                        title={translate("Régler exactement le Net à payer")}
                       >
-                        Exact
-                      </button>
+                        {translate("Exact")}</button>
                       {selectedClient?.code !== 'CLT-COMPTOIR' && (
                         <button
                           type="button"
                           className="btn btn-muted"
                           style={{ padding: '6px 9px', fontSize: 11, whiteSpace: 'nowrap' }}
                           onClick={() => setVenteVerse('0')}
-                          title="Mettre tout le bon à crédit"
+                          title={translate("Mettre tout le bon à crédit")}
                         >
-                          Crédit
-                        </button>
+                          {translate("Crédit")}</button>
                       )}
                     </div>
                   </div>
                   <div className="form-field">
-                    <label>Mode de Règlement</label>
+                    <label>{translate("Mode de Règlement")}</label>
                     <select
                       className="select"
                       value={venteModeRegl}
                       onChange={(e) => setVenteModeRegl(e.target.value)}
                     >
-                      <option value="Espèces">Espèces</option>
-                      <option value="Chèque">Chèque</option>
-                      <option value="Virement">Virement</option>
-                      <option value="Carte">Carte / TPE</option>
+                      <option value="Espèces">{translate("Espèces")}</option>
+                      <option value="Chèque">{translate("Chèque")}</option>
+                      <option value="Virement">{translate("Virement")}</option>
+                      <option value="Carte">{translate("Carte / TPE")}</option>
                     </select>
                   </div>
                   {caissesList.length > 0 && (
                     <div className="form-field">
-                      <label>Caisse d&apos;encaissement</label>
+                      <label>{translate("Caisse d'encaissement")}</label>
                       <select
                         className="select"
                         value={venteCaisseId}
@@ -5375,35 +5256,35 @@ export function BureauPageContent({
                   }}
                 >
                   <span>
-                    Brut HT : <strong>{fmtDA(sousTotalHT)}</strong>
+                    {translate("Brut HT :")}{" "}<strong>{fmtDA(sousTotalHT)}</strong>
                   </span>
                   {remMontant > 0 && (
                     <>
                       <span style={{ color: 'var(--orange)' }}>
-                        Remise HT : <strong>-{fmtDA(remMontant)}</strong>
+                        {translate("Remise HT :")}{" "}<strong>-{fmtDA(remMontant)}</strong>
                       </span>
                       <span>
-                        Net HT : <strong>{fmtDA(htFinal)}</strong>
+                        {translate("Net HT :")}{" "}<strong>{fmtDA(htFinal)}</strong>
                       </span>
                     </>
                   )}
                   <span style={{ color: 'var(--muted)' }}>
-                    TVA : <strong>+{fmtDA(tvaFinale)}</strong>
+                    {translate("TVA :")}{" "}<strong>+{fmtDA(tvaFinale)}</strong>
                   </span>
                   <span>
-                    Total TTC (Net à payer) :{' '}
+                    {translate("Total TTC (Net à payer) :")}{' '}
                     <strong style={{ color: 'var(--accent)', fontSize: 15 }}>
                       {fmtDA(netAPayer)}
                     </strong>
                   </span>
                   {monnaieARendre > 0 && (
                     <span style={{ color: 'var(--green)' }}>
-                      Monnaie à rendre : <strong>{fmtDA(monnaieARendre)}</strong>
+                      {translate("Monnaie à rendre :")}{" "}<strong>{fmtDA(monnaieARendre)}</strong>
                     </span>
                   )}
                   {resteCredit > 0 && (
                     <span style={{ color: 'var(--orange)' }}>
-                      Reste à crédit : <strong>{fmtDA(resteCredit)}</strong>
+                      {translate("Reste à crédit :")}{" "}<strong>{fmtDA(resteCredit)}</strong>
                     </span>
                   )}
                 </div>
@@ -5423,8 +5304,8 @@ export function BureauPageContent({
                   if (!depasse) {
                     return (
                       <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                        💳 Crédit client : solde projeté{' '}
-                        <strong>{fmtDA(soldeProjete)}</strong> / plafond{' '}
+                        {translate("💳 Crédit client : solde projeté")}{' '}
+                        <strong>{fmtDA(soldeProjete)}</strong> {" "}{translate("/ plafond")}{' '}
                         <strong>{fmtDA(plafond)}</strong> (
                         {Math.round((soldeProjete / plafond) * 100)}%)
                       </div>
@@ -5443,10 +5324,10 @@ export function BureauPageContent({
                           : '⚠️ Avertissement : Plafond de crédit dépassé'}
                       </div>
                       <div style={{ fontSize: 12 }}>
-                        Solde actuel : <strong>{fmtDA(soldeBase)}</strong> + Reste à crédit :{' '}
-                        <strong>{fmtDA(resteCredit)}</strong> = Solde projeté :{' '}
-                        <strong>{fmtDA(soldeProjete)}</strong> (Plafond :{' '}
-                        <strong>{fmtDA(plafond)}</strong>, dépassement :{' '}
+                        {translate("Solde actuel :")}{" "}<strong>{fmtDA(soldeBase)}</strong> {" "}{translate("+ Reste à crédit :")}{' '}
+                        <strong>{fmtDA(resteCredit)}</strong> {" "}{translate("= Solde projeté :")}{' '}
+                        <strong>{fmtDA(soldeProjete)}</strong> {" "}{translate("(Plafond :")}{' '}
+                        <strong>{fmtDA(plafond)}</strong>{translate(", dépassement :")}{' '}
                         <strong>+{fmtDA(depassement)}</strong>)
                       </div>
                       {bloquant && (
@@ -5466,12 +5347,10 @@ export function BureauPageContent({
                                 checked={venteForcerPlafond}
                                 onChange={(e) => setVenteForcerPlafond(e.target.checked)}
                               />
-                              🔓 Forcer la validation malgré le dépassement (Administrateur)
-                            </label>
+                              {translate("🔓 Forcer la validation malgré le dépassement (Administrateur)")}</label>
                           ) : (
                             <span style={{ fontSize: 11 }}>
-                              Augmentez le montant versé ou demandez à un administrateur de forcer la validation.
-                            </span>
+                              {translate("Augmentez le montant versé ou demandez à un administrateur de forcer la validation.")}</span>
                           )}
                         </div>
                       )}
@@ -5505,8 +5384,7 @@ export function BureauPageContent({
                           checked={ventePrintAfterSave}
                           onChange={(e) => setVentePrintAfterSave(e.target.checked)}
                         />
-                        🧾 Ouvrir le ticket 80 mm après validation
-                      </label>
+                        {translate("🧾 Ouvrir le ticket 80 mm après validation")}</label>
                     )}
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -5515,8 +5393,7 @@ export function BureauPageContent({
                       className="btn btn-muted"
                       onClick={() => setShowVenteModal(false)}
                     >
-                      Annuler
-                    </button>
+                      {translate("Annuler")}</button>
                     <button type="submit" className="btn btn-green">
                       {editingVenteId
                         ? 'Enregistrer Modifications'
@@ -5545,7 +5422,7 @@ export function BureauPageContent({
             >
               <div className="form-grid">
                 <div className="form-field">
-                  <label>Fournisseur</label>
+                  <label>{translate("Fournisseur")}</label>
                   <select
                     className="select"
                     value={achatFournId}
@@ -5559,7 +5436,7 @@ export function BureauPageContent({
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>Date du bon</label>
+                  <label>{translate("Date du bon")}</label>
                   <input
                     type="date"
                     className="input"
@@ -5569,7 +5446,7 @@ export function BureauPageContent({
                 </div>
                 {depotsList.length > 0 && (
                   <div className="form-field">
-                    <label>Dépôt de réception</label>
+                    <label>{translate("Dépôt de réception")}</label>
                     <select
                       className="select"
                       value={achatDepotId}
@@ -5596,11 +5473,11 @@ export function BureauPageContent({
                   padding: '0 8px',
                 }}
               >
-                <span>Produit</span>
-                <span>Unité saisie</span>
-                <span>Quantité</span>
-                <span>P. Achat HT / pc</span>
-                <span style={{ textAlign: 'right' }}>Total HT</span>
+                <span>{translate("Produit")}</span>
+                <span>{translate("Unité saisie")}</span>
+                <span>{translate("Quantité")}</span>
+                <span>{translate("P. Achat HT / pc")}</span>
+                <span style={{ textAlign: 'right' }}>{translate("Total HT")}</span>
                 <span />
               </div>
 
@@ -5685,7 +5562,7 @@ export function BureauPageContent({
                           setAchatLignes(copy);
                         }}
                       >
-                        <option value="piece">Pièces (pcs)</option>
+                        <option value="piece">{translate("Pièces (pcs)")}</option>
                         {facteur > 1 && (
                           <option value="colis">
                             {pr?.unite || 'Carton'} (×{facteur})
@@ -5760,16 +5637,15 @@ export function BureauPageContent({
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>
                       {modeUnite === 'colis' && facteur > 1 && (
                         <>
-                          Conversion auto : <strong>{l.quantite || 0}</strong>{' '}
+                          {translate("Conversion auto :")}{" "}<strong>{l.quantite || 0}</strong>{' '}
                           {pr?.unite || 'carton'} × {facteur} ={' '}
                           <strong style={{ color: 'var(--green)' }}>
-                            {qtePieces} pièces
-                          </strong>{' '}
-                          ajoutées au stock •{' '}
+                            {qtePieces} {" "}{translate("pièces")}</strong>{' '}
+                          {translate("ajoutées au stock •")}{' '}
                         </>
                       )}
-                      HT : <strong>{fmtDA(lineHT)}</strong> • TVA {tvaTaux}% :{' '}
-                      <strong>+{fmtDA(lineTVA)}</strong> → TTC :{' '}
+                      {translate("HT :")}{" "}<strong>{fmtDA(lineHT)}</strong> {" "}{translate("• TVA")}{" "}{tvaTaux}% :{' '}
+                      <strong>+{fmtDA(lineTVA)}</strong> {" "}{translate("→ TTC :")}{' '}
                       <strong style={{ color: 'var(--text)' }}>{fmtDA(lineTTC)}</strong>
                     </div>
                   </div>
@@ -5824,8 +5700,7 @@ export function BureauPageContent({
                         ])
                       }
                     >
-                      + Ajouter Ligne
-                    </button>
+                      {translate("+ Ajouter Ligne")}</button>
 
                     <div
                       style={{
@@ -5837,10 +5712,10 @@ export function BureauPageContent({
                       }}
                     >
                       <span>
-                        Total HT : <strong>{fmtDA(achatTotals.ht)}</strong>
+                        {translate("Total HT :")}{" "}<strong>{fmtDA(achatTotals.ht)}</strong>
                       </span>
                       <span style={{ color: 'var(--muted)' }}>
-                        TVA : <strong>+{fmtDA(achatTotals.tva)}</strong>
+                        {translate("TVA :")}{" "}<strong>+{fmtDA(achatTotals.tva)}</strong>
                       </span>
                       <span
                         style={{
@@ -5849,7 +5724,7 @@ export function BureauPageContent({
                           color: 'var(--accent)',
                         }}
                       >
-                        Total TTC : {fmtDA(achatTotals.ttc)}
+                        {translate("Total TTC :")}{" "}{fmtDA(achatTotals.ttc)}
                       </span>
                     </div>
                   </div>
@@ -5857,7 +5732,7 @@ export function BureauPageContent({
               })()}
 
               <div className="form-field">
-                <label>Observations</label>
+                <label>{translate("Observations")}</label>
                 <input
                   className="input"
                   value={achatObs}
@@ -5871,8 +5746,7 @@ export function BureauPageContent({
                   className="btn btn-muted"
                   onClick={() => setShowAchatModal(false)}
                 >
-                  Annuler
-                </button>
+                  {translate("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
                   {editingAchatId
                     ? 'Enregistrer Modifications'
@@ -6006,16 +5880,16 @@ export function BureauPageContent({
                     {detailBon.numero}
                   </h3>
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                    Date : <strong style={{ color: 'var(--text)' }}>{detailBon.date_bon}</strong>
+                    {translate("Date :")}{" "}<strong style={{ color: 'var(--text)' }}>{detailBon.date_bon}</strong>
                     {detailBon.date_echeance && (
                       <>
-                        {' · '}Échéance :{' '}
+                        {' · '}{translate("Échéance :")}{' '}
                         <strong style={{ color: 'var(--text)' }}>{detailBon.date_echeance}</strong>
                       </>
                     )}
                     {detailBon.facture_numero && (
                       <>
-                        {' · '}Facture :{' '}
+                        {' · '}{translate("Facture :")}{' '}
                         <strong style={{ color: 'var(--green)' }}>{detailBon.facture_numero}</strong>
                       </>
                     )}
@@ -6032,8 +5906,7 @@ export function BureauPageContent({
                       setPrintBon({ bon, kind: isVente ? 'vente' : 'achat' });
                     }}
                   >
-                    🖨 Imprimer A4 Pro
-                  </button>
+                    {translate("🖨 Imprimer A4 Pro")}</button>
                   {isVente && (
                     <button
                       type="button"
@@ -6044,8 +5917,7 @@ export function BureauPageContent({
                         setTicketBon(bon);
                       }}
                     >
-                      🧾 Ticket 80 mm
-                    </button>
+                      {translate("🧾 Ticket 80 mm")}</button>
                   )}
                   <button
                     type="button"
@@ -6057,8 +5929,7 @@ export function BureauPageContent({
                       onNavigate('situations');
                     }}
                   >
-                    📊 Situation Tiers
-                  </button>
+                    {translate("📊 Situation Tiers")}</button>
                   {!readOnly && detailBon.statut !== 'Annulé' && (
                     <button
                       type="button"
@@ -6073,8 +5944,7 @@ export function BureauPageContent({
                         }
                       }}
                     >
-                      ✏ Modifier
-                    </button>
+                      {translate("✏ Modifier")}</button>
                   )}
                   {isVente && !readOnly && !detailBon.facture_numero && detailBon.statut !== 'Annulé' && (
                     <button
@@ -6091,16 +5961,14 @@ export function BureauPageContent({
                         loadPage();
                       }}
                     >
-                      🧾 Facturer
-                    </button>
+                      {translate("🧾 Facturer")}</button>
                   )}
                   <button
                     type="button"
                     className="btn btn-muted"
                     onClick={() => setDetailBon(null)}
                   >
-                    ✕ Fermer
-                  </button>
+                    {translate("✕ Fermer")}</button>
                 </div>
               </div>
 
@@ -6145,10 +6013,10 @@ export function BureauPageContent({
                         {tiersEmail ? ` · ${tiersEmail}` : ''}
                       </div>
                     )}
-                    {tiersNif && <div>NIF : {tiersNif}</div>}
+                    {tiersNif && <div>{translate("NIF :")}{" "}{tiersNif}</div>}
                     {tiersSolde !== undefined && tiersCode !== 'CLT-COMPTOIR' && (
                       <div style={{ marginTop: 3, color: 'var(--text)' }}>
-                        Solde compte actuel :{' '}
+                        {translate("Solde compte actuel :")}{' '}
                         <strong style={{ color: Number(tiersSolde) > 0 ? 'var(--orange)' : 'var(--green)' }}>
                           {fmtDA(tiersSolde)}
                         </strong>
@@ -6166,45 +6034,44 @@ export function BureauPageContent({
                   }}
                 >
                   <div style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--muted)', fontWeight: 700, marginBottom: 4 }}>
-                    Détails Opération &amp; Règlement
-                  </div>
+                    {translate("Détails Opération & Règlement")}</div>
                   <div style={{ fontSize: 12, color: 'var(--text)', lineHeight: 1.6 }}>
                     <div>
-                      <span style={{ color: 'var(--muted)' }}>Émetteur :</span>{' '}
+                      <span style={{ color: 'var(--muted)' }}>{translate("Émetteur :")}</span>{' '}
                       <strong>
                         {activeProfil?.nom || 'Entreprise'}
                       </strong>
                     </div>
                     {detailBon.depot_nom && (
                       <div>
-                        <span style={{ color: 'var(--muted)' }}>Dépôt :</span>{' '}
+                        <span style={{ color: 'var(--muted)' }}>{translate("Dépôt :")}</span>{' '}
                         <strong>{detailBon.depot_nom}</strong>
                       </div>
                     )}
                     {detailBon.caisse_nom && (
                       <div>
-                        <span style={{ color: 'var(--muted)' }}>Caisse :</span>{' '}
+                        <span style={{ color: 'var(--muted)' }}>{translate("Caisse :")}</span>{' '}
                         <strong>{detailBon.caisse_nom}</strong>
                       </div>
                     )}
                     {detailBon.mode_reglement && (
                       <div>
-                        <span style={{ color: 'var(--muted)' }}>Mode règlement :</span>{' '}
+                        <span style={{ color: 'var(--muted)' }}>{translate("Mode règlement :")}</span>{' '}
                         <strong>{detailBon.mode_reglement}</strong>
                       </div>
                     )}
                     {detailBon.caissier_nom && (
                       <div>
-                        <span style={{ color: 'var(--muted)' }}>Opérateur :</span>{' '}
+                        <span style={{ color: 'var(--muted)' }}>{translate("Opérateur :")}</span>{' '}
                         <strong>{detailBon.caissier_nom}</strong>
                       </div>
                     )}
                     <div>
-                      <span style={{ color: 'var(--muted)' }}>Observations :</span>{' '}
+                      <span style={{ color: 'var(--muted)' }}>{translate("Observations :")}</span>{' '}
                       {detailBon.observations ? (
                         <span>{detailBon.observations}</span>
                       ) : (
-                        <span style={{ color: 'var(--muted)' }}>Aucune</span>
+                        <span style={{ color: 'var(--muted)' }}>{translate("Aucune")}</span>
                       )}
                     </div>
                   </div>
@@ -6221,34 +6088,32 @@ export function BureauPageContent({
                 }}
               >
                 <div className="card" style={{ padding: '10px 12px' }}>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>Articles &amp; Colisage</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{translate("Articles & Colisage")}</div>
                   <div style={{ fontSize: 15, fontWeight: 700, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-                    {lignes.length} art. · {sumPieces} u.
-                  </div>
+                    {lignes.length} {" "}{translate("art. ·")}{" "}{sumPieces} {" "}{translate("u.")}</div>
                   <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                    {sumCartons.toFixed(2).replace(/\.00$/, '')} colis / cartons
-                  </div>
+                    {sumCartons.toFixed(2).replace(/\.00$/, '')} {" "}{translate("colis / cartons")}</div>
                 </div>
                 <div className="card" style={{ padding: '10px 12px' }}>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>Total Net HT</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{translate("Total Net HT")}</div>
                   <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                     {fmtDA(netHT)}
                   </div>
                 </div>
                 <div className="card" style={{ padding: '10px 12px' }}>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>Total TVA</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{translate("Total TVA")}</div>
                   <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                     {fmtDA(totalTVA)}
                   </div>
                 </div>
                 <div className="card" style={{ padding: '10px 12px', borderColor: 'var(--accent)' }}>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>Net à Payer TTC</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>{translate("Net à Payer TTC")}</div>
                   <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--accent)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
                     {fmtDA(totalTTC)}
                   </div>
                   {isVente && (
                     <div style={{ fontSize: 11, color: restePayer > 0.01 ? 'var(--orange)' : 'var(--green)' }}>
-                      Versé : {fmtDA(montantVerse)} {restePayer > 0.01 ? `· Reste : ${fmtDA(restePayer)}` : '· Soldé'}
+                      {translate("Versé :")}{" "}{fmtDA(montantVerse)} {restePayer > 0.01 ? `· Reste : ${fmtDA(restePayer)}` : '· Soldé'}
                     </div>
                   )}
                 </div>
@@ -6260,15 +6125,15 @@ export function BureauPageContent({
                   <thead>
                     <tr>
                       <th style={{ width: 32, textAlign: 'center' }}>#</th>
-                      <th>Réf.</th>
-                      <th>Désignation</th>
-                      <th style={{ textAlign: 'right' }}>Qté (Pièces / Colis)</th>
-                      <th style={{ textAlign: 'right' }}>P.U. HT</th>
-                      {isVente && <th style={{ textAlign: 'right' }}>Remise</th>}
-                      <th style={{ textAlign: 'right' }}>Total HT</th>
-                      <th style={{ textAlign: 'center' }}>TVA %</th>
-                      <th style={{ textAlign: 'right' }}>Montant TVA</th>
-                      <th style={{ textAlign: 'right' }}>Total TTC</th>
+                      <th>{translate("Réf.")}</th>
+                      <th>{translate("Désignation")}</th>
+                      <th style={{ textAlign: 'right' }}>{translate("Qté (Pièces / Colis)")}</th>
+                      <th style={{ textAlign: 'right' }}>{translate("P.U. HT")}</th>
+                      {isVente && <th style={{ textAlign: 'right' }}>{translate("Remise")}</th>}
+                      <th style={{ textAlign: 'right' }}>{translate("Total HT")}</th>
+                      <th style={{ textAlign: 'center' }}>{translate("TVA %")}</th>
+                      <th style={{ textAlign: 'right' }}>{translate("Montant TVA")}</th>
+                      <th style={{ textAlign: 'right' }}>{translate("Total TTC")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -6293,7 +6158,7 @@ export function BureauPageContent({
                             <div style={{ fontWeight: 600 }}>{l.designation}</div>
                             {l.barcode && (
                               <div style={{ fontSize: 10, color: 'var(--muted)' }}>
-                                CB : {l.barcode}
+                                {translate("CB :")}{" "}{l.barcode}
                               </div>
                             )}
                           </td>
@@ -6347,15 +6212,15 @@ export function BureauPageContent({
                       <table>
                         <thead>
                           <tr>
-                            <th>Ventilation TVA</th>
-                            <th style={{ textAlign: 'right' }}>Base HT</th>
-                            <th style={{ textAlign: 'right' }}>Montant TVA</th>
+                            <th>{translate("Ventilation TVA")}</th>
+                            <th style={{ textAlign: 'right' }}>{translate("Base HT")}</th>
+                            <th style={{ textAlign: 'right' }}>{translate("Montant TVA")}</th>
                           </tr>
                         </thead>
                         <tbody>
                           {tvaBuckets.map((b) => (
                             <tr key={b.taux}>
-                              <td>TVA {b.taux}%</td>
+                              <td>{translate("TVA")}{" "}{b.taux}%</td>
                               <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                                 {fmtDA(b.baseHT)}
                               </td>
@@ -6379,8 +6244,7 @@ export function BureauPageContent({
                     }}
                   >
                     <div style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--muted)', fontWeight: 700 }}>
-                      Montant TTC en lettres
-                    </div>
+                      {translate("Montant TTC en lettres")}</div>
                     <div style={{ fontWeight: 600, marginTop: 3 }}>
                       {montantEnLettresDA(totalTTC)}
                     </div>
@@ -6398,38 +6262,38 @@ export function BureauPageContent({
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid var(--border)' }}>
-                    <span style={{ color: 'var(--muted)' }}>Total Brut HT</span>
+                    <span style={{ color: 'var(--muted)' }}>{translate("Total Brut HT")}</span>
                     <strong>{fmtDA(sumBrutHT)}</strong>
                   </div>
                   {remiseGlobale > 0 && (
                     <>
                       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid var(--border)', color: 'var(--orange)' }}>
-                        <span>Remise globale HT</span>
+                        <span>{translate("Remise globale HT")}</span>
                         <strong>-{fmtDA(remiseGlobale)}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid var(--border)' }}>
-                        <span style={{ color: 'var(--muted)' }}>Total Net HT</span>
+                        <span style={{ color: 'var(--muted)' }}>{translate("Total Net HT")}</span>
                         <strong>{fmtDA(netHT)}</strong>
                       </div>
                     </>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid var(--border)' }}>
-                    <span style={{ color: 'var(--muted)' }}>Total TVA</span>
+                    <span style={{ color: 'var(--muted)' }}>{translate("Total TVA")}</span>
                     <strong>+{fmtDA(totalTVA)}</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 12px', background: 'var(--sidebar)', fontWeight: 800, fontSize: 14 }}>
-                    <span>TOTAL TTC</span>
+                    <span>{translate("TOTAL TTC")}</span>
                     <span style={{ color: 'var(--accent)' }}>{fmtDA(totalTTC)}</span>
                   </div>
                   {isVente && (
                     <>
                       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 12px', borderTop: '1px solid var(--border)', color: 'var(--green)' }}>
-                        <span>Montant Versé</span>
+                        <span>{translate("Montant Versé")}</span>
                         <strong>{fmtDA(montantVerse)}</strong>
                       </div>
                       {renduMonnaie > 0 && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 12px', borderTop: '1px solid var(--border)', color: 'var(--green)' }}>
-                          <span>Rendu monnaie</span>
+                          <span>{translate("Rendu monnaie")}</span>
                           <strong>{fmtDA(renduMonnaie)}</strong>
                         </div>
                       )}
@@ -6450,20 +6314,19 @@ export function BureauPageContent({
       {detailCmd && (
         <div className="modal-backdrop">
           <div className="modal-panel">
-            <h3 style={{ marginTop: 0 }}>👁 Commande {detailCmd.numero}</h3>
+            <h3 style={{ marginTop: 0 }}>{translate("👁 Commande")}{" "}{detailCmd.numero}</h3>
             <p style={{ color: 'var(--muted)' }}>
-              Client : {detailCmd.client_nom} | Date : {detailCmd.date_commande} |
-              Observations : {detailCmd.observations || '—'}
+              {translate("Client :")}{" "}{detailCmd.client_nom} {" "}{translate("| Date :")}{" "}{detailCmd.date_commande} {" "}{translate("| Observations :")}{" "}{detailCmd.observations || '—'}
             </p>
             <div className="table-wrap" style={{ marginBottom: 12 }}>
               <table>
                 <thead>
                   <tr>
-                    <th>Produit</th>
-                    <th>Qté (Colis)</th>
-                    <th>Cond.</th>
-                    <th>P.U.</th>
-                    <th>Total</th>
+                    <th>{translate("Produit")}</th>
+                    <th>{translate("Qté (Colis)")}</th>
+                    <th>{translate("Cond.")}</th>
+                    <th>{translate("P.U.")}</th>
+                    <th>{translate("Total")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -6471,7 +6334,7 @@ export function BureauPageContent({
                     <tr key={i}>
                       <td>{l.designation}</td>
                       <td>{l.quantite}</td>
-                      <td>x{l.facteur_conversion || 1}</td>
+                      <td>{translate("x")}{l.facteur_conversion || 1}</td>
                       <td>{fmtDA(l.prix_unitaire)}</td>
                       <td style={{ fontWeight: 700 }}>{fmtDA(l.total)}</td>
                     </tr>
@@ -6480,10 +6343,9 @@ export function BureauPageContent({
               </table>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong>Total Estimé : {fmtDA(detailCmd.montant_total)}</strong>
+              <strong>{translate("Total Estimé :")}{" "}{fmtDA(detailCmd.montant_total)}</strong>
               <button className="btn" onClick={() => setDetailCmd(null)}>
-                Fermer
-              </button>
+                {translate("Fermer")}</button>
             </div>
           </div>
         </div>
@@ -6516,10 +6378,10 @@ export function BureauPageContent({
               <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: 8, marginBottom: 10 }}>
                 <strong>{activeProfil.forme_juridique ? `${activeProfil.forme_juridique} ` : ''}{activeProfil.nom}</strong>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                  {activeProfil.adresse} {activeProfil.ville} • Tél: {activeProfil.telephone}
+                  {activeProfil.adresse} {activeProfil.ville} {" "}{translate("• Tél:")}{" "}{activeProfil.telephone}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--muted)' }}>
-                  NIF: {activeProfil.nif || '—'} | NIS: {activeProfil.nis || '—'} | RC: {activeProfil.nrc || '—'} | AI: {activeProfil.art_imp || '—'}
+                  {translate("NIF:")}{" "}{activeProfil.nif || '—'} {" "}{translate("| NIS:")}{" "}{activeProfil.nis || '—'} {" "}{translate("| RC:")}{" "}{activeProfil.nrc || '—'} {" "}{translate("| AI:")}{" "}{activeProfil.art_imp || '—'}
                 </div>
               </div>
             )}
@@ -6529,30 +6391,29 @@ export function BureauPageContent({
                 {detailFacture.numero}
               </h3>
               <button className="btn btn-muted" onClick={() => window.print()}>
-                🖨 Imprimer
-              </button>
+                {translate("🖨 Imprimer")}</button>
             </div>
             <div style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-              <div>Client : <strong>{detailFacture.client_nom}</strong></div>
-              <div>Date Facture : {detailFacture.date_facture} | Échéance : {detailFacture.date_echeance || 'Comptant'}</div>
-              <div>Bon de Vente associé : <strong>{detailFacture.bon_numero}</strong></div>
+              <div>{translate("Client :")}{" "}<strong>{detailFacture.client_nom}</strong></div>
+              <div>{translate("Date Facture :")}{" "}{detailFacture.date_facture} {" "}{translate("| Échéance :")}{" "}{detailFacture.date_echeance || 'Comptant'}</div>
+              <div>{translate("Bon de Vente associé :")}{" "}<strong>{detailFacture.bon_numero}</strong></div>
               {detailFacture.type_facture === 'AVOIR' && (
                 <div style={{ color: 'var(--red)' }}>
-                  Annule la facture : <strong>{detailFacture.facture_origine_numero}</strong> — Motif : {detailFacture.motif_avoir || '—'}
+                  {translate("Annule la facture :")}{" "}<strong>{detailFacture.facture_origine_numero}</strong> {" "}{translate("— Motif :")}{" "}{detailFacture.motif_avoir || '—'}
                 </div>
               )}
-              <div>Total HT : <strong>{fmtDA(detailFacture.total_ht)}</strong></div>
-              <div>TVA ({detailFacture.tva}%) : <strong>{fmtDA(detailFacture.total_ttc - detailFacture.total_ht)}</strong></div>
+              <div>{translate("Total HT :")}{" "}<strong>{fmtDA(detailFacture.total_ht)}</strong></div>
+              <div>{translate("TVA (")}{detailFacture.tva}%) : <strong>{fmtDA(detailFacture.total_ttc - detailFacture.total_ht)}</strong></div>
               <div style={{ fontSize: 16 }}>
-                Total TTC :{' '}
+                {translate("Total TTC :")}{' '}
                 <strong style={{ color: detailFacture.type_facture === 'AVOIR' ? 'var(--red)' : 'var(--green)' }}>
                   {fmtDA(detailFacture.total_ttc)}
                 </strong>
               </div>
-              <div>Observations : {detailFacture.observations || '—'}</div>
+              <div>{translate("Observations :")}{" "}{detailFacture.observations || '—'}</div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
-              <button className="btn" onClick={() => setDetailFacture(null)}>Fermer</button>
+              <button className="btn" onClick={() => setDetailFacture(null)}>{translate("Fermer")}</button>
             </div>
           </div>
         </div>
@@ -6561,10 +6422,10 @@ export function BureauPageContent({
       {editFacture && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 460 }}>
-            <h3 style={{ marginTop: 0 }}>✏ Suivi Facture — {editFacture.numero}</h3>
+            <h3 style={{ marginTop: 0 }}>{translate("✏ Suivi Facture —")}{" "}{editFacture.numero}</h3>
             {editFacture.statut !== 'Brouillon' && (
               <div className="alert-box" style={{ marginBottom: 12, fontSize: 12 }}>
-                Facture validée immuable : date, TVA et montants sont verrouillés. Pour annuler cette facture, utilisez le bouton <strong>↩ Avoir</strong>.
+                {translate("Facture validée immuable : date, TVA et montants sont verrouillés. Pour annuler cette facture, utilisez le bouton")}{" "}<strong>{translate("↩ Avoir")}</strong>.
               </div>
             )}
             <form
@@ -6594,7 +6455,7 @@ export function BureauPageContent({
               className="form-grid"
             >
               <div className="form-field">
-                <label>Date Facture</label>
+                <label>{translate("Date Facture")}</label>
                 <input
                   type="date"
                   className="input"
@@ -6604,7 +6465,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>Échéance</label>
+                <label>{translate("Échéance")}</label>
                 <input
                   type="date"
                   className="input"
@@ -6613,7 +6474,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>TVA (%)</label>
+                <label>{translate("TVA (%)")}</label>
                 <input
                   type="number"
                   className="input"
@@ -6623,19 +6484,19 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field">
-                <label>Statut de règlement</label>
+                <label>{translate("Statut de règlement")}</label>
                 <select
                   className="select"
                   value={editFacForm.statut}
                   onChange={(e) => setEditFacForm({ ...editFacForm, statut: e.target.value })}
                 >
-                  <option value="Émise">Émise</option>
-                  <option value="Partielle">Partielle</option>
-                  <option value="Payée">Payée</option>
+                  <option value="Émise">{translate("Émise")}</option>
+                  <option value="Partielle">{translate("Partielle")}</option>
+                  <option value="Payée">{translate("Payée")}</option>
                 </select>
               </div>
               <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-                <label>Observations</label>
+                <label>{translate("Observations")}</label>
                 <input
                   className="input"
                   value={editFacForm.observations}
@@ -6644,11 +6505,9 @@ export function BureauPageContent({
               </div>
               <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="btn btn-muted" onClick={() => setEditFacture(null)}>
-                  Annuler
-                </button>
+                  {translate("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  Enregistrer
-                </button>
+                  {translate("Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -6658,9 +6517,9 @@ export function BureauPageContent({
       {avoirFacture && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 460 }}>
-            <h3 style={{ marginTop: 0 }}>↩ Émettre une Facture d&apos;Avoir</h3>
+            <h3 style={{ marginTop: 0 }}>{translate("↩ Émettre une Facture d'Avoir")}</h3>
             <p style={{ fontSize: 13, color: 'var(--muted)', marginTop: 0 }}>
-              Facture d&apos;origine : <strong>{avoirFacture.numero}</strong> — {avoirFacture.client_nom} ({fmtDA(avoirFacture.total_ttc)})
+              {translate("Facture d'origine :")}{" "}<strong>{avoirFacture.numero}</strong> — {avoirFacture.client_nom} ({fmtDA(avoirFacture.total_ttc)})
             </p>
             <form
               onSubmit={async (e) => {
@@ -6681,7 +6540,7 @@ export function BureauPageContent({
               className="form-grid"
             >
               <div className="form-field">
-                <label>Date de l&apos;avoir</label>
+                <label>{translate("Date de l'avoir")}</label>
                 <input
                   type="date"
                   className="input"
@@ -6691,7 +6550,7 @@ export function BureauPageContent({
                 />
               </div>
               <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-                <label>Motif de l&apos;avoir</label>
+                <label>{translate("Motif de l'avoir")}</label>
                 <input
                   className="input"
                   required
@@ -6705,15 +6564,12 @@ export function BureauPageContent({
                   checked={avoirForm.annuler_bon}
                   onChange={(e) => setAvoirForm({ ...avoirForm, annuler_bon: e.target.checked })}
                 />
-                Annuler également le bon de vente associé (réintégrer le stock et ajuster solde/caisse)
-              </label>
+                {translate("Annuler également le bon de vente associé (réintégrer le stock et ajuster solde/caisse)")}</label>
               <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="btn btn-muted" onClick={() => setAvoirFacture(null)}>
-                  Annuler
-                </button>
+                  {translate("Annuler")}</button>
                 <button type="submit" className="btn btn-red">
-                  Confirmer l&apos;Avoir
-                </button>
+                  {translate("Confirmer l'Avoir")}</button>
               </div>
             </form>
           </div>
@@ -6723,13 +6579,12 @@ export function BureauPageContent({
       {showNewFacModal && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 480 }}>
-            <h3 style={{ marginTop: 0 }}>🧾 Nouvelle Facture sur Bon de Vente</h3>
+            <h3 style={{ marginTop: 0 }}>{translate("🧾 Nouvelle Facture sur Bon de Vente")}</h3>
             {unbilledBons.length === 0 ? (
               <>
                 <p style={{ color: 'var(--muted)' }}>
-                  Tous les bons de vente valides sont déjà facturés.
-                </p>
-                <button className="btn" onClick={() => setShowNewFacModal(false)}>Fermer</button>
+                  {translate("Tous les bons de vente valides sont déjà facturés.")}</p>
+                <button className="btn" onClick={() => setShowNewFacModal(false)}>{translate("Fermer")}</button>
               </>
             ) : (
               <form
@@ -6750,7 +6605,7 @@ export function BureauPageContent({
                 className="form-grid"
               >
                 <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-                  <label>Bon de Vente à Facturer</label>
+                  <label>{translate("Bon de Vente à Facturer")}</label>
                   <select
                     className="select"
                     value={newFacForm.bon_vente_id}
@@ -6766,7 +6621,7 @@ export function BureauPageContent({
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>Date Facture</label>
+                  <label>{translate("Date Facture")}</label>
                   <input
                     type="date"
                     className="input"
@@ -6775,7 +6630,7 @@ export function BureauPageContent({
                   />
                 </div>
                 <div className="form-field">
-                  <label>Date d'Échéance</label>
+                  <label>{translate("Date d'Échéance")}</label>
                   <input
                     type="date"
                     className="input"
@@ -6784,7 +6639,7 @@ export function BureauPageContent({
                   />
                 </div>
                 <div className="form-field">
-                  <label>TVA (%)</label>
+                  <label>{translate("TVA (%)")}</label>
                   <input
                     type="number"
                     className="input"
@@ -6793,7 +6648,7 @@ export function BureauPageContent({
                   />
                 </div>
                 <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-                  <label>Observations</label>
+                  <label>{translate("Observations")}</label>
                   <input
                     className="input"
                     value={newFacForm.observations}
@@ -6802,11 +6657,9 @@ export function BureauPageContent({
                 </div>
                 <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                   <button type="button" className="btn btn-muted" onClick={() => setShowNewFacModal(false)}>
-                    Annuler
-                  </button>
+                    {translate("Annuler")}</button>
                   <button type="submit" className="btn btn-green">
-                    Émettre la Facture
-                  </button>
+                    {translate("Émettre la Facture")}</button>
                 </div>
               </form>
             )}
@@ -6830,22 +6683,19 @@ export function BureauPageContent({
                 className={`tab-btn ${profilModalTab === 'general' ? 'active' : ''}`}
                 onClick={() => setProfilModalTab('general')}
               >
-                🏢 Identité &amp; Coordonnées
-              </button>
+                {translate("🏢 Identité & Coordonnées")}</button>
               <button
                 type="button"
                 className={`tab-btn ${profilModalTab === 'fiscal' ? 'active' : ''}`}
                 onClick={() => setProfilModalTab('fiscal')}
               >
-                🏛 Fiscal &amp; Bancaire
-              </button>
+                {translate("🏛 Fiscal & Bancaire")}</button>
               <button
                 type="button"
                 className={`tab-btn ${profilModalTab === 'docs' ? 'active' : ''}`}
                 onClick={() => setProfilModalTab('docs')}
               >
-                🧾 Paramètres &amp; Logo
-              </button>
+                {translate("🧾 Paramètres & Logo")}</button>
             </div>
 
             <form
@@ -6855,12 +6705,12 @@ export function BureauPageContent({
               {profilModalTab === 'general' && (
                 <div className="form-grid">
                   <div className="form-field">
-                    <label>Code Profil (auto si vide)</label>
+                    <label>{translate("Code Profil (auto si vide)")}</label>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <input
                         className="input"
                         style={{ flex: 1 }}
-                        placeholder="Ex: SOCIETE_GH001"
+                        placeholder={translate("Ex: SOCIETE_GH001")}
                         value={profilForm.code}
                         onChange={(e) =>
                           setProfilForm({ ...profilForm, code: e.target.value })
@@ -6869,7 +6719,7 @@ export function BureauPageContent({
                       <button
                         type="button"
                         className="btn btn-muted"
-                        title="Régénérer le code"
+                        title={translate("Régénérer le code")}
                         onClick={() =>
                           setProfilForm({
                             ...profilForm,
@@ -6882,7 +6732,7 @@ export function BureauPageContent({
                     </div>
                   </div>
                   <div className="form-field">
-                    <label>Type de Profil *</label>
+                    <label>{translate("Type de Profil *")}</label>
                     <select
                       className="select"
                       value={profilForm.type_profil}
@@ -6898,7 +6748,7 @@ export function BureauPageContent({
                     </select>
                   </div>
                   <div className="form-field">
-                    <label>Nom / Raison Sociale *</label>
+                    <label>{translate("Nom / Raison Sociale *")}</label>
                     <input
                       className="input"
                       value={profilForm.nom}
@@ -6909,7 +6759,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Forme Juridique</label>
+                    <label>{translate("Forme Juridique")}</label>
                     <select
                       className="select"
                       value={profilForm.forme_juridique}
@@ -6928,10 +6778,10 @@ export function BureauPageContent({
                     </select>
                   </div>
                   <div className="form-field">
-                    <label>Activité / Secteur</label>
+                    <label>{translate("Activité / Secteur")}</label>
                     <input
                       className="input"
-                      placeholder="Distribution Agroalimentaire..."
+                      placeholder={translate("Distribution Agroalimentaire...")}
                       value={profilForm.activite}
                       onChange={(e) =>
                         setProfilForm({ ...profilForm, activite: e.target.value })
@@ -6939,10 +6789,10 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Capital Social</label>
+                    <label>{translate("Capital Social")}</label>
                     <input
                       className="input"
-                      placeholder="10 000 000 DA"
+                      placeholder={translate("10 000 000 DA")}
                       value={profilForm.capital_social}
                       onChange={(e) =>
                         setProfilForm({
@@ -6953,7 +6803,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-                    <label>Adresse</label>
+                    <label>{translate("Adresse")}</label>
                     <input
                       className="input"
                       value={profilForm.adresse}
@@ -6963,7 +6813,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Ville / Wilaya</label>
+                    <label>{translate("Ville / Wilaya")}</label>
                     <input
                       className="input"
                       value={profilForm.ville}
@@ -6973,7 +6823,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Code Postal</label>
+                    <label>{translate("Code Postal")}</label>
                     <input
                       className="input"
                       value={profilForm.code_postal}
@@ -6983,7 +6833,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Téléphone Principal</label>
+                    <label>{translate("Téléphone Principal")}</label>
                     <input
                       className="input"
                       value={profilForm.telephone}
@@ -6993,7 +6843,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Téléphone 2 / Mobile / Fax</label>
+                    <label>{translate("Téléphone 2 / Mobile / Fax")}</label>
                     <input
                       className="input"
                       value={profilForm.telephone2}
@@ -7003,7 +6853,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Email</label>
+                    <label>{translate("Email")}</label>
                     <input
                       type="email"
                       className="input"
@@ -7014,10 +6864,10 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Site Web</label>
+                    <label>{translate("Site Web")}</label>
                     <input
                       className="input"
-                      placeholder="https://..."
+                      placeholder={translate("https://...")}
                       value={profilForm.site_web}
                       onChange={(e) =>
                         setProfilForm({ ...profilForm, site_web: e.target.value })
@@ -7030,7 +6880,7 @@ export function BureauPageContent({
               {profilModalTab === 'fiscal' && (
                 <div className="form-grid">
                   <div className="form-field">
-                    <label>NIF (Numéro d'Identification Fiscale)</label>
+                    <label>{translate("NIF (Numéro d'Identification Fiscale)")}</label>
                     <input
                       className="input"
                       value={profilForm.nif}
@@ -7040,7 +6890,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>NIS (Numéro d'Identification Statistique)</label>
+                    <label>{translate("NIS (Numéro d'Identification Statistique)")}</label>
                     <input
                       className="input"
                       value={profilForm.nis}
@@ -7050,7 +6900,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>N° RC (Registre de Commerce)</label>
+                    <label>{translate("N° RC (Registre de Commerce)")}</label>
                     <input
                       className="input"
                       value={profilForm.nrc}
@@ -7060,7 +6910,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Article d'Imposition (AI)</label>
+                    <label>{translate("Article d'Imposition (AI)")}</label>
                     <input
                       className="input"
                       value={profilForm.art_imp}
@@ -7070,10 +6920,10 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Banque</label>
+                    <label>{translate("Banque")}</label>
                     <input
                       className="input"
-                      placeholder="Ex: BNA, BEA, CPA, AGB..."
+                      placeholder={translate("Ex: BNA, BEA, CPA, AGB...")}
                       value={profilForm.banque}
                       onChange={(e) =>
                         setProfilForm({ ...profilForm, banque: e.target.value })
@@ -7081,7 +6931,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>RIB / N° Compte Bancaire</label>
+                    <label>{translate("RIB / N° Compte Bancaire")}</label>
                     <input
                       className="input"
                       value={profilForm.rib}
@@ -7096,7 +6946,7 @@ export function BureauPageContent({
               {profilModalTab === 'docs' && (
                 <div className="form-grid">
                   <div className="form-field">
-                    <label>Devise</label>
+                    <label>{translate("Devise")}</label>
                     <select
                       className="select"
                       value={profilForm.devise}
@@ -7104,14 +6954,14 @@ export function BureauPageContent({
                         setProfilForm({ ...profilForm, devise: e.target.value })
                       }
                     >
-                      <option value="DA">DA (Dinar Algérien)</option>
-                      <option value="DZD">DZD</option>
-                      <option value="EUR">EUR (€)</option>
-                      <option value="USD">USD ($)</option>
+                      <option value="DA">{translate("DA (Dinar Algérien)")}</option>
+                      <option value="DZD">{translate("DZD")}</option>
+                      <option value="EUR">{translate("EUR (€)")}</option>
+                      <option value="USD">{translate("USD ($)")}</option>
                     </select>
                   </div>
                   <div className="form-field">
-                    <label>TVA par défaut (%)</label>
+                    <label>{translate("TVA par défaut (%)")}</label>
                     <select
                       className="select"
                       value={profilForm.tva_defaut}
@@ -7119,13 +6969,13 @@ export function BureauPageContent({
                         setProfilForm({ ...profilForm, tva_defaut: e.target.value })
                       }
                     >
-                      <option value="19">19% (Taux normal)</option>
-                      <option value="9">9% (Taux réduit)</option>
-                      <option value="0">0% (Exonéré)</option>
+                      <option value="19">{translate("19% (Taux normal)")}</option>
+                      <option value="9">{translate("9% (Taux réduit)")}</option>
+                      <option value="0">{translate("0% (Exonéré)")}</option>
                     </select>
                   </div>
                   <div className="form-field">
-                    <label>Préfixe Bons de Vente</label>
+                    <label>{translate("Préfixe Bons de Vente")}</label>
                     <input
                       className="input"
                       value={profilForm.prefixe_bv}
@@ -7135,7 +6985,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field">
-                    <label>Préfixe Factures</label>
+                    <label>{translate("Préfixe Factures")}</label>
                     <input
                       className="input"
                       value={profilForm.prefixe_facture}
@@ -7148,7 +6998,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-                    <label>Pied de page / Mentions légales des documents</label>
+                    <label>{translate("Pied de page / Mentions légales des documents")}</label>
                     <textarea
                       className="input"
                       rows={3}
@@ -7159,7 +7009,7 @@ export function BureauPageContent({
                     />
                   </div>
                   <div className="form-field" style={{ gridColumn: '1 / -1' }}>
-                    <label>Logo Entreprise (PNG / JPG)</label>
+                    <label>{translate("Logo Entreprise (PNG / JPG)")}</label>
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
                       <input
                         type="file"
@@ -7170,7 +7020,7 @@ export function BureauPageContent({
                         <>
                           <img
                             src={profilForm.logo_data}
-                            alt="Aperçu logo"
+                            alt={translate("Aperçu logo")}
                             style={{
                               width: 56,
                               height: 56,
@@ -7189,8 +7039,7 @@ export function BureauPageContent({
                               setProfilForm({ ...profilForm, logo_data: null })
                             }
                           >
-                            Supprimer logo
-                          </button>
+                            {translate("Supprimer logo")}</button>
                         </>
                       )}
                     </div>
@@ -7207,8 +7056,7 @@ export function BureauPageContent({
                           })
                         }
                       />
-                      Définir comme profil actif par défaut
-                    </label>
+                      {translate("Définir comme profil actif par défaut")}</label>
                     <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <input
                         type="checkbox"
@@ -7217,8 +7065,7 @@ export function BureauPageContent({
                           setProfilForm({ ...profilForm, actif: e.target.checked })
                         }
                       />
-                      Profil actif
-                    </label>
+                      {translate("Profil actif")}</label>
                   </div>
                 </div>
               )}
@@ -7229,8 +7076,7 @@ export function BureauPageContent({
                   className="btn btn-muted"
                   onClick={() => setShowProfilModal(false)}
                 >
-                  Annuler
-                </button>
+                  {translate("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
                   {editingProfilId ? 'Enregistrer les modifications' : 'Créer le profil'}
                 </button>

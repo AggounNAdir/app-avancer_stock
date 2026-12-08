@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useState } from 'react';
 import { Wallet, Plus, CreditCard, DollarSign, ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { StoreData, Depense, Cheque } from '../types';
@@ -86,8 +87,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
     <div className="space-y-6 animate-in fade-in">
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-slate-900">Caisse, Dépenses & Portefeuille Chèques</h2>
-          <p className="text-sm text-slate-500 mt-1">Suivi des charges d'exploitation, calcul du bénéfice net et gestion des chèques reçus/émis.</p>
+          <h2 className="text-2xl font-black text-slate-900">{translateStatic("Caisse, Dépenses & Portefeuille Chèques")}</h2>
+          <p className="text-sm text-slate-500 mt-1">{translateStatic("Suivi des charges d'exploitation, calcul du bénéfice net et gestion des chèques reçus/émis.")}</p>
         </div>
         <div className="flex items-center space-x-3">
           <button
@@ -96,16 +97,14 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
               activeTab === 'depenses' ? 'bg-indigo-600 text-white shadow-md' : 'bg-slate-100 text-slate-700'
             }`}
           >
-            Journal Dépenses
-          </button>
+            {translateStatic("Journal Dépenses")}</button>
           <button
             onClick={() => setActiveTab('cheques')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === 'cheques' ? 'bg-indigo-600 text-white shadow-md' : 'bg-slate-100 text-slate-700'
             }`}
           >
-            Portefeuille Chèques
-          </button>
+            {translateStatic("Portefeuille Chèques")}</button>
         </div>
       </div>
 
@@ -113,15 +112,15 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
         <div className="space-y-4">
           <div className="flex justify-between items-center bg-white p-4 rounded-2xl border border-slate-200">
             <div>
-              <span className="text-xs text-slate-500 font-semibold uppercase">Total Charges / Dépenses</span>
-              <h3 className="text-xl font-black text-red-600">{totalDepenses.toLocaleString()} DA</h3>
+              <span className="text-xs text-slate-500 font-semibold uppercase">{translateStatic("Total Charges / Dépenses")}</span>
+              <h3 className="text-xl font-black text-red-600">{totalDepenses.toLocaleString()} {" "}{translateStatic("DA")}</h3>
             </div>
             <button
               onClick={() => setShowDepenseModal(true)}
               className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-md"
             >
               <Plus className="w-4 h-4" />
-              <span>Saisir une Dépense</span>
+              <span>{translateStatic("Saisir une Dépense")}</span>
             </button>
           </div>
 
@@ -130,12 +129,12 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
-                    <th className="p-4">N° Dépense</th>
-                    <th className="p-4">Date</th>
-                    <th className="p-4">Catégorie</th>
-                    <th className="p-4">Libellé</th>
-                    <th className="p-4">Montant</th>
-                    <th className="p-4">Paiement</th>
+                    <th className="p-4">{translateStatic("N° Dépense")}</th>
+                    <th className="p-4">{translateStatic("Date")}</th>
+                    <th className="p-4">{translateStatic("Catégorie")}</th>
+                    <th className="p-4">{translateStatic("Libellé")}</th>
+                    <th className="p-4">{translateStatic("Montant")}</th>
+                    <th className="p-4">{translateStatic("Paiement")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -149,7 +148,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
                         </span>
                       </td>
                       <td className="p-4 font-semibold text-slate-800">{d.libelle}</td>
-                      <td className="p-4 font-black text-red-600">{d.montant.toLocaleString()} DA</td>
+                      <td className="p-4 font-black text-red-600">{d.montant.toLocaleString()} {" "}{translateStatic("DA")}</td>
                       <td className="p-4 text-slate-600">{d.mode_paiement}</td>
                     </tr>
                   ))}
@@ -162,15 +161,15 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
         <div className="space-y-4">
           <div className="flex justify-between items-center bg-white p-4 rounded-2xl border border-slate-200">
             <div>
-              <span className="text-xs text-slate-500 font-semibold uppercase">Total Chèques en Attente</span>
-              <h3 className="text-xl font-black text-amber-600">{totalChequesEnAttente.toLocaleString()} DA</h3>
+              <span className="text-xs text-slate-500 font-semibold uppercase">{translateStatic("Total Chèques en Attente")}</span>
+              <h3 className="text-xl font-black text-amber-600">{totalChequesEnAttente.toLocaleString()} {" "}{translateStatic("DA")}</h3>
             </div>
             <button
               onClick={() => setShowChequeModal(true)}
               className="flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-md"
             >
               <Plus className="w-4 h-4" />
-              <span>Enregistrer un Chèque</span>
+              <span>{translateStatic("Enregistrer un Chèque")}</span>
             </button>
           </div>
 
@@ -179,12 +178,12 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
-                    <th className="p-4">N° Chèque & Banque</th>
-                    <th className="p-4">Type & Tiers</th>
-                    <th className="p-4">Échéance</th>
-                    <th className="p-4">Montant</th>
-                    <th className="p-4">Statut</th>
-                    <th className="p-4 text-right">Actions</th>
+                    <th className="p-4">{translateStatic("N° Chèque & Banque")}</th>
+                    <th className="p-4">{translateStatic("Type & Tiers")}</th>
+                    <th className="p-4">{translateStatic("Échéance")}</th>
+                    <th className="p-4">{translateStatic("Montant")}</th>
+                    <th className="p-4">{translateStatic("Statut")}</th>
+                    <th className="p-4 text-right">{translateStatic("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -199,7 +198,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
                         <span className="text-xs text-indigo-600 font-medium">{ch.type}</span>
                       </td>
                       <td className="p-4 text-slate-600">{ch.date_echeance}</td>
-                      <td className="p-4 font-black text-slate-900">{ch.montant.toLocaleString()} DA</td>
+                      <td className="p-4 font-black text-slate-900">{ch.montant.toLocaleString()} {" "}{translateStatic("DA")}</td>
                       <td className="p-4">
                         <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                           ch.statut === 'Encaissé' ? 'bg-emerald-50 text-emerald-700' :
@@ -215,14 +214,12 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
                               onClick={() => updateChequeStatut(ch.id, 'Encaissé')}
                               className="px-3 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold"
                             >
-                              Encaisser
-                            </button>
+                              {translateStatic("Encaisser")}</button>
                             <button
                               onClick={() => updateChequeStatut(ch.id, 'Rejeté')}
                               className="px-3 py-1 bg-red-600 text-white rounded-lg text-xs font-bold"
                             >
-                              Rejeter (Impayé)
-                            </button>
+                              {translateStatic("Rejeter (Impayé)")}</button>
                           </>
                         )}
                       </td>
@@ -239,27 +236,27 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
       {showDepenseModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <h3 className="text-xl font-black text-slate-900">Saisir une Dépense / Charge</h3>
+            <h3 className="text-xl font-black text-slate-900">{translateStatic("Saisir une Dépense / Charge")}</h3>
             <form onSubmit={handleDepenseSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Catégorie</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Catégorie")}</label>
                   <select
                     value={depenseForm.categorie}
                     onChange={e => setDepenseForm({ ...depenseForm, categorie: e.target.value as any })}
                     className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
                   >
-                    <option value="Carburant">Carburant</option>
-                    <option value="Loyer">Loyer</option>
-                    <option value="Salaires">Salaires</option>
-                    <option value="Entretien Camion">Entretien Camion</option>
-                    <option value="Électricité/Eau">Électricité/Eau</option>
-                    <option value="Fournitures">Fournitures</option>
-                    <option value="Autre">Autre</option>
+                    <option value="Carburant">{translateStatic("Carburant")}</option>
+                    <option value="Loyer">{translateStatic("Loyer")}</option>
+                    <option value="Salaires">{translateStatic("Salaires")}</option>
+                    <option value="Entretien Camion">{translateStatic("Entretien Camion")}</option>
+                    <option value="Électricité/Eau">{translateStatic("Électricité/Eau")}</option>
+                    <option value="Fournitures">{translateStatic("Fournitures")}</option>
+                    <option value="Autre">{translateStatic("Autre")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Montant (DA)</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Montant (DA)")}</label>
                   <input
                     type="number"
                     value={depenseForm.montant}
@@ -270,12 +267,12 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">Libellé / Description</label>
+                <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Libellé / Description")}</label>
                 <input
                   type="text"
                   value={depenseForm.libelle}
                   onChange={e => setDepenseForm({ ...depenseForm, libelle: e.target.value })}
-                  placeholder="Ex: Achat carburant tournée"
+                  placeholder={translateStatic("Ex: Achat carburant tournée")}
                   className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
                   required
                 />
@@ -286,14 +283,12 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
                   onClick={() => setShowDepenseModal(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-md"
                 >
-                  Enregistrer
-                </button>
+                  {translateStatic("Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -304,11 +299,11 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
       {showChequeModal && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <h3 className="text-xl font-black text-slate-900">Enregistrer un Chèque</h3>
+            <h3 className="text-xl font-black text-slate-900">{translateStatic("Enregistrer un Chèque")}</h3>
             <form onSubmit={handleChequeSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">N° Chèque</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("N° Chèque")}</label>
                   <input
                     type="text"
                     value={chequeForm.numero_cheque}
@@ -318,7 +313,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Banque</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Banque")}</label>
                   <input
                     type="text"
                     value={chequeForm.banque}
@@ -330,7 +325,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Montant (DA)</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Montant (DA)")}</label>
                   <input
                     type="number"
                     value={chequeForm.montant}
@@ -340,7 +335,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Date d'Échéance</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("Date d'Échéance")}</label>
                   <input
                     type="date"
                     value={chequeForm.date_echeance}
@@ -356,14 +351,12 @@ export const FinancesView: React.FC<FinancesViewProps> = ({ data, onRefresh }) =
                   onClick={() => setShowChequeModal(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold"
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-md"
                 >
-                  Enregistrer
-                </button>
+                  {translateStatic("Enregistrer")}</button>
               </div>
             </form>
           </div>

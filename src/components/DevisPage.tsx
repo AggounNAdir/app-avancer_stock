@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useState } from 'react';
 import { Download, FileText } from 'lucide-react';
 import { apiFetch, fmtDA } from '../api.ts';
@@ -630,10 +631,9 @@ export function DevisPage({
       <div className="page-header no-print">
         <div>
           <h2 className="page-title">
-            <FileText size={20} strokeWidth={1.9} /> Devis &amp; Factures Proforma
-          </h2>
+            <FileText size={20} strokeWidth={1.9} /> {" "}{translateStatic("Devis & Factures Proforma")}</h2>
           <p className="page-subtitle">
-            Profil d’impression actif :{' '}
+            {translateStatic("Profil d’impression actif :")}{' '}
             <strong>{profilDoc?.nom || 'Profil par défaut'}</strong>
           </p>
         </div>
@@ -655,11 +655,9 @@ export function DevisPage({
               );
             }}
           >
-            <Download size={15} strokeWidth={1.8} /> Exporter CSV
-          </button>
+            <Download size={15} strokeWidth={1.8} /> {" "}{translateStatic("Exporter CSV")}</button>
           <button className="btn" onClick={openNewDevis}>
-            + Nouveau Devis
-          </button>
+            {translateStatic("+ Nouveau Devis")}</button>
         </div>
       </div>
 
@@ -684,8 +682,7 @@ export function DevisPage({
                   className="btn btn-muted"
                   onClick={() => onNavigate('bons_vente')}
                 >
-                  🏷️ Voir les Bons de Vente
-                </button>
+                  {translateStatic("🏷️ Voir les Bons de Vente")}</button>
               )}
             <button className="btn btn-muted" onClick={() => setBanner(null)}>
               ✕
@@ -698,14 +695,14 @@ export function DevisPage({
 
       <div className="kpi-grid no-print">
         <div className="card">
-          <div className="kpi-label">Total Devis</div>
+          <div className="kpi-label">{translateStatic("Total Devis")}</div>
           <div className="kpi-value">{totalDevis}</div>
           <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
             {fmtDA(totalMontant)}
           </div>
         </div>
         <div className="card">
-          <div className="kpi-label">En cours / Acceptés</div>
+          <div className="kpi-label">{translateStatic("En cours / Acceptés")}</div>
           <div className="kpi-value" style={{ color: 'var(--accent)' }}>
             {enAttente.length}
           </div>
@@ -714,7 +711,7 @@ export function DevisPage({
           </div>
         </div>
         <div className="card">
-          <div className="kpi-label">Convertis en Bon de Vente</div>
+          <div className="kpi-label">{translateStatic("Convertis en Bon de Vente")}</div>
           <div className="kpi-value" style={{ color: 'var(--green)' }}>
             {convertis.length}
           </div>
@@ -730,7 +727,7 @@ export function DevisPage({
         <input
           className="input"
           style={{ minWidth: 260, flex: 1 }}
-          placeholder="🔍 Rechercher N° devis, client, N° bon de vente..."
+          placeholder={translateStatic("🔍 Rechercher N° devis, client, N° bon de vente...")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -755,22 +752,21 @@ export function DevisPage({
           <div
             style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}
           >
-            Chargement des devis...
-          </div>
+            {translateStatic("Chargement des devis...")}</div>
         ) : (
           <table>
             <thead>
               <tr>
-                <th>Numéro</th>
-                <th>Date / Validité</th>
-                <th>Client</th>
-                <th>Lignes</th>
-                <th>HT</th>
-                <th>TVA</th>
-                <th>Remise</th>
-                <th>Total TTC</th>
-                <th>Statut</th>
-                <th>Actions</th>
+                <th>{translateStatic("Numéro")}</th>
+                <th>{translateStatic("Date / Validité")}</th>
+                <th>{translateStatic("Client")}</th>
+                <th>{translateStatic("Lignes")}</th>
+                <th>{translateStatic("HT")}</th>
+                <th>{translateStatic("TVA")}</th>
+                <th>{translateStatic("Remise")}</th>
+                <th>{translateStatic("Total TTC")}</th>
+                <th>{translateStatic("Statut")}</th>
+                <th>{translateStatic("Actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -784,8 +780,7 @@ export function DevisPage({
                       color: 'var(--muted)',
                     }}
                   >
-                    Aucun devis trouvé.
-                  </td>
+                    {translateStatic("Aucun devis trouvé.")}</td>
                 </tr>
               ) : (
                 filtered.map((dv) => {
@@ -815,7 +810,7 @@ export function DevisPage({
                               color: isExpired ? 'var(--red)' : 'var(--muted)',
                             }}
                           >
-                            Val. {dv.date_validite}
+                            {translateStatic("Val.")}{" "}{dv.date_validite}
                             {isExpired ? ' (Expiré)' : ''}
                           </div>
                         )}
@@ -824,11 +819,11 @@ export function DevisPage({
                         <div style={{ fontWeight: 600 }}>{dv.client_nom}</div>
                         {dv.vendeur_nom && (
                           <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                            Vendeur : {dv.vendeur_nom}
+                            {translateStatic("Vendeur :")}{" "}{dv.vendeur_nom}
                           </div>
                         )}
                       </td>
-                      <td>{dv.lignes?.length || 0} art.</td>
+                      <td>{dv.lignes?.length || 0} {" "}{translateStatic("art.")}</td>
                       <td>{fmtDA(dv.total_ht)}</td>
                       <td>{fmtDA(dv.tva_total)}</td>
                       <td>{fmtDA(dv.remise_montant ?? dv.remise ?? 0)}</td>
@@ -836,8 +831,7 @@ export function DevisPage({
                       <td>
                         {isConverti ? (
                           <span className={`badge ${STATUT_BADGE_CLASS.Converti}`}>
-                            Converti
-                          </span>
+                            {translateStatic("Converti")}</span>
                         ) : (
                           <select
                             className="select"
@@ -847,10 +841,10 @@ export function DevisPage({
                             }
                             style={{ padding: '4px 8px', fontSize: 11 }}
                           >
-                            <option value="Brouillon">Brouillon</option>
-                            <option value="Envoyé">Envoyé</option>
-                            <option value="Accepté">Accepté</option>
-                            <option value="Refusé">Refusé</option>
+                            <option value="Brouillon">{translateStatic("Brouillon")}</option>
+                            <option value="Envoyé">{translateStatic("Envoyé")}</option>
+                            <option value="Accepté">{translateStatic("Accepté")}</option>
+                            <option value="Refusé">{translateStatic("Refusé")}</option>
                           </select>
                         )}
                       </td>
@@ -861,17 +855,16 @@ export function DevisPage({
                           <button
                             className="btn btn-muted"
                             style={{ padding: '5px 9px', fontSize: 11 }}
-                            title="Aperçu Proforma / PDF"
+                            title={translateStatic("Aperçu Proforma / PDF")}
                             onClick={() => setPreviewDevis(dv)}
                           >
-                            🖨 PDF
-                          </button>
+                            {translateStatic("🖨 PDF")}</button>
                           {!isConverti && (
                             <>
                               <button
                                 className="btn btn-muted"
                                 style={{ padding: '5px 9px', fontSize: 11 }}
-                                title="Modifier le devis"
+                                title={translateStatic("Modifier le devis")}
                                 onClick={() => openEditDevis(dv)}
                               >
                                 ✏
@@ -880,11 +873,10 @@ export function DevisPage({
                                 <button
                                   className="btn btn-green"
                                   style={{ padding: '5px 9px', fontSize: 11 }}
-                                  title="Convertir en Bon de Vente"
+                                  title={translateStatic("Convertir en Bon de Vente")}
                                   onClick={() => openConvertModal(dv)}
                                 >
-                                  🔄 Convertir en Bon de Vente
-                                </button>
+                                  {translateStatic("🔄 Convertir en Bon de Vente")}</button>
                               )}
                               {confirmDeleteId === dv.id ? (
                                 <>
@@ -893,21 +885,19 @@ export function DevisPage({
                                     style={{ padding: '5px 9px', fontSize: 11 }}
                                     onClick={() => handleDeleteDevis(dv.id)}
                                   >
-                                    Confirmer
-                                  </button>
+                                    {translateStatic("Confirmer")}</button>
                                   <button
                                     className="btn btn-muted"
                                     style={{ padding: '5px 9px', fontSize: 11 }}
                                     onClick={() => setConfirmDeleteId(null)}
                                   >
-                                    Non
-                                  </button>
+                                    {translateStatic("Non")}</button>
                                 </>
                               ) : (
                                 <button
                                   className="btn btn-red"
                                   style={{ padding: '5px 9px', fontSize: 11 }}
-                                  title="Supprimer"
+                                  title={translateStatic("Supprimer")}
                                   onClick={() => setConfirmDeleteId(dv.id)}
                                 >
                                   🗑
@@ -938,7 +928,7 @@ export function DevisPage({
             <form onSubmit={handleSaveDevis}>
               <div className="form-grid" style={{ marginBottom: 12 }}>
                 <div className="form-field">
-                  <label>Client *</label>
+                  <label>{translateStatic("Client *")}</label>
                   <select
                     className="select"
                     value={formClientId}
@@ -964,7 +954,7 @@ export function DevisPage({
                       );
                     }}
                   >
-                    <option value={0}>-- Choisir un client --</option>
+                    <option value={0}>{translateStatic("-- Choisir un client --")}</option>
                     {clients.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.nom} ({c.code}) —{' '}
@@ -974,13 +964,13 @@ export function DevisPage({
                   </select>
                 </div>
                 <div className="form-field">
-                  <label>Commercial / Vendeur (optionnel)</label>
+                  <label>{translateStatic("Commercial / Vendeur (optionnel)")}</label>
                   <select
                     className="select"
                     value={formVendeurId}
                     onChange={(e) => setFormVendeurId(e.target.value)}
                   >
-                    <option value="">-- Aucun / Bureau --</option>
+                    <option value="">{translateStatic("-- Aucun / Bureau --")}</option>
                     {vendeurs.map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.nom} ({v.code})
@@ -998,7 +988,7 @@ export function DevisPage({
                 }}
               >
                 <div className="form-field">
-                  <label>Date Devis</label>
+                  <label>{translateStatic("Date Devis")}</label>
                   <input
                     className="input"
                     type="date"
@@ -1008,7 +998,7 @@ export function DevisPage({
                   />
                 </div>
                 <div className="form-field">
-                  <label>Date Validité</label>
+                  <label>{translateStatic("Date Validité")}</label>
                   <input
                     className="input"
                     type="date"
@@ -1017,7 +1007,7 @@ export function DevisPage({
                   />
                 </div>
                 <div className="form-field">
-                  <label>Statut</label>
+                  <label>{translateStatic("Statut")}</label>
                   <select
                     className="select"
                     value={formStatut}
@@ -1025,10 +1015,10 @@ export function DevisPage({
                       setFormStatut(e.target.value as StatutDevis)
                     }
                   >
-                    <option value="Brouillon">Brouillon</option>
-                    <option value="Envoyé">Envoyé</option>
-                    <option value="Accepté">Accepté</option>
-                    <option value="Refusé">Refusé</option>
+                    <option value="Brouillon">{translateStatic("Brouillon")}</option>
+                    <option value="Envoyé">{translateStatic("Envoyé")}</option>
+                    <option value="Accepté">{translateStatic("Accepté")}</option>
+                    <option value="Refusé">{translateStatic("Refusé")}</option>
                   </select>
                 </div>
               </div>
@@ -1042,7 +1032,7 @@ export function DevisPage({
                     marginBottom: 8,
                   }}
                 >
-                  <strong style={{ fontSize: 13 }}>Lignes du Devis</strong>
+                  <strong style={{ fontSize: 13 }}>{translateStatic("Lignes du Devis")}</strong>
                   <button
                     type="button"
                     className="btn btn-muted"
@@ -1065,8 +1055,7 @@ export function DevisPage({
                       ]);
                     }}
                   >
-                    + Ajouter ligne
-                  </button>
+                    {translateStatic("+ Ajouter ligne")}</button>
                 </div>
 
                 {formLignes.map((l, idx) => {
@@ -1109,7 +1098,7 @@ export function DevisPage({
                       >
                         {produits.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.designation} (Stock: {p.stock_actuel})
+                            {p.designation} {" "}{translateStatic("(Stock:")}{" "}{p.stock_actuel})
                           </option>
                         ))}
                       </select>
@@ -1133,11 +1122,11 @@ export function DevisPage({
                           setFormLignes(copy);
                         }}
                       >
-                        <option value="client">Tarif Client</option>
-                        <option value="detail">Détail</option>
-                        <option value="gros">Gros</option>
-                        <option value="super_gros">Super Gros</option>
-                        <option value="special">Spécial</option>
+                        <option value="client">{translateStatic("Tarif Client")}</option>
+                        <option value="detail">{translateStatic("Détail")}</option>
+                        <option value="gros">{translateStatic("Gros")}</option>
+                        <option value="super_gros">{translateStatic("Super Gros")}</option>
+                        <option value="special">{translateStatic("Spécial")}</option>
                       </select>
 
                       <input
@@ -1145,7 +1134,7 @@ export function DevisPage({
                         type="number"
                         step="0.01"
                         min="0.01"
-                        placeholder="Qté"
+                        placeholder={translateStatic("Qté")}
                         value={l.quantite}
                         onChange={(e) => {
                           const copy = [...formLignes];
@@ -1159,7 +1148,7 @@ export function DevisPage({
                         type="number"
                         step="0.01"
                         min="0"
-                        placeholder="P.U."
+                        placeholder={translateStatic("P.U.")}
                         value={l.prix_unitaire}
                         onChange={(e) => {
                           const copy = [...formLignes];
@@ -1173,7 +1162,7 @@ export function DevisPage({
                         type="number"
                         step="0.01"
                         min="0"
-                        placeholder="Remise"
+                        placeholder={translateStatic("Remise")}
                         value={l.remise}
                         onChange={(e) => {
                           const copy = [...formLignes];
@@ -1209,7 +1198,7 @@ export function DevisPage({
 
               <div className="form-grid" style={{ marginBottom: 12 }}>
                 <div className="form-field">
-                  <label>Remise Globale</label>
+                  <label>{translateStatic("Remise Globale")}</label>
                   <select
                     className="select"
                     value={formRemiseType}
@@ -1219,15 +1208,15 @@ export function DevisPage({
                       )
                     }
                   >
-                    <option value="aucune">Aucune remise</option>
-                    <option value="pourcentage">Pourcentage (%)</option>
-                    <option value="montant">Montant fixe (DA)</option>
+                    <option value="aucune">{translateStatic("Aucune remise")}</option>
+                    <option value="pourcentage">{translateStatic("Pourcentage (%)")}</option>
+                    <option value="montant">{translateStatic("Montant fixe (DA)")}</option>
                   </select>
                 </div>
                 {formRemiseType !== 'aucune' && (
                   <div className="form-field">
                     <label>
-                      Valeur ({formRemiseType === 'pourcentage' ? '%' : 'DA'})
+                      {translateStatic("Valeur (")}{formRemiseType === 'pourcentage' ? '%' : 'DA'})
                     </label>
                     <input
                       className="input"
@@ -1243,24 +1232,24 @@ export function DevisPage({
 
               {formRemiseType !== 'aucune' && (
                 <div className="form-field" style={{ marginBottom: 12 }}>
-                  <label>Motif remise</label>
+                  <label>{translateStatic("Motif remise")}</label>
                   <input
                     className="input"
                     value={formRemiseMotif}
                     onChange={(e) => setFormRemiseMotif(e.target.value)}
-                    placeholder="Remise commerciale..."
+                    placeholder={translateStatic("Remise commerciale...")}
                   />
                 </div>
               )}
 
               <div className="form-field" style={{ marginBottom: 14 }}>
-                <label>Observations / Conditions</label>
+                <label>{translateStatic("Observations / Conditions")}</label>
                 <textarea
                   className="input"
                   rows={2}
                   value={formObservations}
                   onChange={(e) => setFormObservations(e.target.value)}
-                  placeholder="Délai de livraison, conditions de règlement..."
+                  placeholder={translateStatic("Délai de livraison, conditions de règlement...")}
                 />
               </div>
 
@@ -1279,19 +1268,19 @@ export function DevisPage({
                 }}
               >
                 <span>
-                  Brut TTC : <strong>{fmtDA(modalTotals.brutTTC)}</strong>
+                  {translateStatic("Brut TTC :")}{" "}<strong>{fmtDA(modalTotals.brutTTC)}</strong>
                 </span>
                 <span>
-                  Remise : <strong>- {fmtDA(modalTotals.remiseMontant)}</strong>
+                  {translateStatic("Remise :")}{" "}<strong>- {fmtDA(modalTotals.remiseMontant)}</strong>
                 </span>
                 <span>
-                  Total HT : <strong>{fmtDA(modalTotals.totalHT)}</strong>
+                  {translateStatic("Total HT :")}{" "}<strong>{fmtDA(modalTotals.totalHT)}</strong>
                 </span>
                 <span>
-                  TVA : <strong>{fmtDA(modalTotals.totalTVA)}</strong>
+                  {translateStatic("TVA :")}{" "}<strong>{fmtDA(modalTotals.totalTVA)}</strong>
                 </span>
                 <span style={{ color: 'var(--accent)', fontSize: 15 }}>
-                  Net TTC : <strong>{fmtDA(modalTotals.totalTTC)}</strong>
+                  {translateStatic("Net TTC :")}{" "}<strong>{fmtDA(modalTotals.totalTTC)}</strong>
                 </span>
               </div>
 
@@ -1303,8 +1292,7 @@ export function DevisPage({
                   className="btn btn-muted"
                   onClick={() => setModalOpen(false)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn" disabled={saving}>
                   {saving
                     ? 'Enregistrement...'
@@ -1323,16 +1311,13 @@ export function DevisPage({
         <div className="modal-backdrop no-print">
           <div className="modal-panel" style={{ maxWidth: 520 }}>
             <h3 style={{ marginTop: 0, marginBottom: 10 }}>
-              🔄 Convertir en Bon de Vente Validé
-            </h3>
+              {translateStatic("🔄 Convertir en Bon de Vente Validé")}</h3>
             <p
               style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 12 }}
             >
-              Le devis <strong>{convertTarget.numero}</strong> pour{' '}
+              {translateStatic("Le devis")}{" "}<strong>{convertTarget.numero}</strong> {" "}{translateStatic("pour")}{' '}
               <strong>{convertTarget.client_nom}</strong> (
-              <strong>{fmtDA(convertTarget.total_ttc)}</strong>) va être
-              transformé en Bon de Vente validé :
-            </p>
+              <strong>{fmtDA(convertTarget.total_ttc)}</strong>{translateStatic(") va être transformé en Bon de Vente validé :")}</p>
             <ul
               style={{
                 fontSize: 12,
@@ -1343,19 +1328,17 @@ export function DevisPage({
               }}
             >
               <li>
-                Déduction immédiate du stock pour les{' '}
-                {convertTarget.lignes.length} lignes
-              </li>
-              <li>Création des mouvements de stock (VENTE)</li>
-              <li>Mise à jour du solde client (hors client comptoir)</li>
+                {translateStatic("Déduction immédiate du stock pour les")}{' '}
+                {convertTarget.lignes.length} {" "}{translateStatic("lignes")}</li>
+              <li>{translateStatic("Création des mouvements de stock (VENTE)")}</li>
+              <li>{translateStatic("Mise à jour du solde client (hors client comptoir)")}</li>
               <li>
-                Verrouillage du devis en statut « Converti » (non reconvertible)
-              </li>
+                {translateStatic("Verrouillage du devis en statut « Converti » (non reconvertible)")}</li>
             </ul>
             <form onSubmit={handleConvertDevis}>
               <div className="form-grid" style={{ marginBottom: 12 }}>
                 <div className="form-field">
-                  <label>Date du Bon de Vente</label>
+                  <label>{translateStatic("Date du Bon de Vente")}</label>
                   <input
                     className="input"
                     type="date"
@@ -1365,21 +1348,21 @@ export function DevisPage({
                   />
                 </div>
                 <div className="form-field">
-                  <label>Mode de règlement</label>
+                  <label>{translateStatic("Mode de règlement")}</label>
                   <select
                     className="select"
                     value={convertMode}
                     onChange={(e) => setConvertMode(e.target.value)}
                   >
-                    <option value="Espèces">Espèces</option>
-                    <option value="Chèque">Chèque</option>
-                    <option value="Virement">Virement</option>
-                    <option value="À terme">À terme</option>
+                    <option value="Espèces">{translateStatic("Espèces")}</option>
+                    <option value="Chèque">{translateStatic("Chèque")}</option>
+                    <option value="Virement">{translateStatic("Virement")}</option>
+                    <option value="À terme">{translateStatic("À terme")}</option>
                   </select>
                 </div>
                 {depots.length > 0 && (
                   <div className="form-field">
-                    <label>Dépôt de sortie stock</label>
+                    <label>{translateStatic("Dépôt de sortie stock")}</label>
                     <select
                       className="select"
                       value={convertDepotId}
@@ -1395,7 +1378,7 @@ export function DevisPage({
                 )}
                 {caisses.length > 0 && (
                   <div className="form-field">
-                    <label>Caisse d&apos;encaissement</label>
+                    <label>{translateStatic("Caisse d'encaissement")}</label>
                     <select
                       className="select"
                       value={convertCaisseId}
@@ -1412,7 +1395,7 @@ export function DevisPage({
               </div>
               <div className="form-field" style={{ marginBottom: 12 }}>
                 <label>
-                  Acompte / Montant versé à la conversion (max{' '}
+                  {translateStatic("Acompte / Montant versé à la conversion (max")}{' '}
                   {fmtDA(convertTarget.total_ttc)})
                 </label>
                 <input
@@ -1449,7 +1432,7 @@ export function DevisPage({
                         : '⚠️ Plafond de crédit dépassé'}
                     </div>
                     <div style={{ fontSize: 12 }}>
-                      Solde projeté : <strong>{fmtDA(soldeProjete)}</strong> &gt; Plafond :{' '}
+                      {translateStatic("Solde projeté :")}{" "}<strong>{fmtDA(soldeProjete)}</strong> {" "}{translateStatic("> Plafond :")}{' '}
                       <strong>{fmtDA(plafond)}</strong>
                     </div>
                     {bloquant && userRole === 'admin' && (
@@ -1459,8 +1442,7 @@ export function DevisPage({
                           checked={convertForcerPlafond}
                           onChange={(e) => setConvertForcerPlafond(e.target.checked)}
                         />
-                        🔓 Forcer la conversion malgré le dépassement (Admin)
-                      </label>
+                        {translateStatic("🔓 Forcer la conversion malgré le dépassement (Admin)")}</label>
                     )}
                   </div>
                 );
@@ -1473,8 +1455,7 @@ export function DevisPage({
                   className="btn btn-muted"
                   onClick={() => setConvertTarget(null)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button
                   type="submit"
                   className="btn btn-green"
@@ -1509,7 +1490,7 @@ export function DevisPage({
               }}
             >
               <strong style={{ fontSize: 15 }}>
-                Aperçu Facture Proforma — {previewDevis.numero}
+                {translateStatic("Aperçu Facture Proforma —")}{" "}{previewDevis.numero}
               </strong>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
@@ -1523,22 +1504,19 @@ export function DevisPage({
                     )
                   }
                 >
-                  📄 Télécharger HTML
-                </button>
+                  {translateStatic("📄 Télécharger HTML")}</button>
                 <button
                   type="button"
                   className="btn"
                   onClick={() => window.print()}
                 >
-                  🖨 Imprimer / Enregistrer PDF
-                </button>
+                  {translateStatic("🖨 Imprimer / Enregistrer PDF")}</button>
                 <button
                   type="button"
                   className="btn btn-muted"
                   onClick={() => setPreviewDevis(null)}
                 >
-                  Fermer
-                </button>
+                  {translateStatic("Fermer")}</button>
               </div>
             </div>
 
@@ -1557,7 +1535,7 @@ export function DevisPage({
                   {safeImageSrc(profilDoc?.logo_data) && (
                     <img
                       src={safeImageSrc(profilDoc?.logo_data)!}
-                      alt="Logo"
+                      alt={translateStatic("Logo")}
                       style={{ maxHeight: 54, marginBottom: 6 }}
                     />
                   )}
@@ -1624,8 +1602,7 @@ export function DevisPage({
                       color: '#1d4ed8',
                     }}
                   >
-                    FACTURE PROFORMA / DEVIS
-                  </div>
+                    {translateStatic("FACTURE PROFORMA / DEVIS")}</div>
                   <div
                     style={{
                       fontSize: 14,
@@ -1634,25 +1611,25 @@ export function DevisPage({
                       color: '#0f172a',
                     }}
                   >
-                    N° {previewDevis.numero}
+                    {translateStatic("N°")}{" "}{previewDevis.numero}
                   </div>
                   <div
                     style={{ fontSize: 12, color: '#475569', lineHeight: 1.5 }}
                   >
                     <div>
-                      Date : <strong>{previewDevis.date_devis}</strong>
+                      {translateStatic("Date :")}{" "}<strong>{previewDevis.date_devis}</strong>
                     </div>
                     <div>
-                      Validité :{' '}
+                      {translateStatic("Validité :")}{' '}
                       <strong>
                         {previewDevis.date_validite || '15 jours'}
                       </strong>
                     </div>
                     <div>
-                      Statut : <strong>{previewDevis.statut}</strong>
+                      {translateStatic("Statut :")}{" "}<strong>{previewDevis.statut}</strong>
                     </div>
                     {previewDevis.vendeur_nom && (
-                      <div>Commercial : {previewDevis.vendeur_nom}</div>
+                      <div>{translateStatic("Commercial :")}{" "}{previewDevis.vendeur_nom}</div>
                     )}
                   </div>
                 </div>
@@ -1676,8 +1653,7 @@ export function DevisPage({
                     marginBottom: 3,
                   }}
                 >
-                  Client destinataire
-                </div>
+                  {translateStatic("Client destinataire")}</div>
                 <div
                   style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}
                 >
@@ -1691,10 +1667,10 @@ export function DevisPage({
                     <span>{previewDevis.client_adresse} · </span>
                   )}
                   {previewDevis.client_tel && (
-                    <span>Tél: {previewDevis.client_tel} </span>
+                    <span>{translateStatic("Tél:")}{" "}{previewDevis.client_tel} </span>
                   )}
                   {previewDevis.client_nif && (
-                    <span>· NIF: {previewDevis.client_nif}</span>
+                    <span>{translateStatic("· NIF:")}{" "}{previewDevis.client_nif}</span>
                   )}
                 </div>
               </div>
@@ -1728,8 +1704,7 @@ export function DevisPage({
                         borderBottom: '2px solid #2563eb',
                       }}
                     >
-                      Désignation
-                    </th>
+                      {translateStatic("Désignation")}</th>
                     <th
                       style={{
                         padding: '7px 8px',
@@ -1739,8 +1714,7 @@ export function DevisPage({
                         borderBottom: '2px solid #2563eb',
                       }}
                     >
-                      Qté
-                    </th>
+                      {translateStatic("Qté")}</th>
                     <th
                       style={{
                         padding: '7px 8px',
@@ -1750,8 +1724,7 @@ export function DevisPage({
                         borderBottom: '2px solid #2563eb',
                       }}
                     >
-                      P.U
-                    </th>
+                      {translateStatic("P.U")}</th>
                     <th
                       style={{
                         padding: '7px 8px',
@@ -1761,8 +1734,7 @@ export function DevisPage({
                         borderBottom: '2px solid #2563eb',
                       }}
                     >
-                      Remise
-                    </th>
+                      {translateStatic("Remise")}</th>
                     <th
                       style={{
                         padding: '7px 8px',
@@ -1772,8 +1744,7 @@ export function DevisPage({
                         borderBottom: '2px solid #2563eb',
                       }}
                     >
-                      TVA
-                    </th>
+                      {translateStatic("TVA")}</th>
                     <th
                       style={{
                         padding: '7px 8px',
@@ -1783,8 +1754,7 @@ export function DevisPage({
                         borderBottom: '2px solid #2563eb',
                       }}
                     >
-                      Total TTC
-                    </th>
+                      {translateStatic("Total TTC")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1875,7 +1845,7 @@ export function DevisPage({
                     borderBottom: '1px solid #e2e8f0',
                   }}
                 >
-                  <span>Total HT</span>
+                  <span>{translateStatic("Total HT")}</span>
                   <span>{fmtDA(previewDevis.total_ht)}</span>
                 </div>
                 <div
@@ -1886,7 +1856,7 @@ export function DevisPage({
                     borderBottom: '1px solid #e2e8f0',
                   }}
                 >
-                  <span>Total TVA</span>
+                  <span>{translateStatic("Total TVA")}</span>
                   <span>{fmtDA(previewDevis.tva_total)}</span>
                 </div>
                 {(previewDevis.remise_montant ?? previewDevis.remise ?? 0) >
@@ -1899,7 +1869,7 @@ export function DevisPage({
                       borderBottom: '1px solid #e2e8f0',
                     }}
                   >
-                    <span>Remise globale</span>
+                    <span>{translateStatic("Remise globale")}</span>
                     <span>
                       -{' '}
                       {fmtDA(
@@ -1919,14 +1889,14 @@ export function DevisPage({
                     fontSize: 14,
                   }}
                 >
-                  <span>NET À PAYER TTC</span>
+                  <span>{translateStatic("NET À PAYER TTC")}</span>
                   <span>{fmtDA(previewDevis.total_ttc)}</span>
                 </div>
               </div>
 
               {previewDevis.observations && (
                 <div style={{ marginTop: 12, fontSize: 12, color: '#334155' }}>
-                  <strong>Observations :</strong> {previewDevis.observations}
+                  <strong>{translateStatic("Observations :")}</strong> {previewDevis.observations}
                 </div>
               )}
 

@@ -1,3 +1,4 @@
+import { translateStatic } from '../i18n.tsx';
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
@@ -138,9 +139,8 @@ export function UtilisateursPage({ token }: { token: string }) {
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <ShieldCheck size={20} strokeWidth={1.9} /> Utilisateurs &amp; Droits RBAC
-          </h2>
-          <p className="page-subtitle">Gestion des accès, rôles, activation et mots de passe</p>
+            <ShieldCheck size={20} strokeWidth={1.9} /> {" "}{translateStatic("Utilisateurs & Droits RBAC")}</h2>
+          <p className="page-subtitle">{translateStatic("Gestion des accès, rôles, activation et mots de passe")}</p>
         </div>
       </div>
 
@@ -149,34 +149,32 @@ export function UtilisateursPage({ token }: { token: string }) {
 
       <div className="card" style={{ marginBottom: 16 }}>
         <h4 className="icon-inline" style={{ margin: '0 0 8px' }}>
-          <Link2 size={15} strokeWidth={1.9} /> Accès Séparés des Portails (Sécurité)
-        </h4>
+          <Link2 size={15} strokeWidth={1.9} /> {" "}{translateStatic("Accès Séparés des Portails (Sécurité)")}</h4>
         <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--muted)' }}>
-          La connexion Bureau / Administration est masquée de l'écran client. Partagez uniquement le lien client ci-dessous :
-        </p>
+          {translateStatic("La connexion Bureau / Administration est masquée de l'écran client. Partagez uniquement le lien client ci-dessous :")}</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 12 }}>
           <div className="icon-inline" style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--bg)', border: '1px solid var(--border)' }}>
-            <Building2 size={14} strokeWidth={1.8} /> <strong>Bureau / Admin / Comptable :</strong> <code>{window.location.origin}/bureau</code>
+            <Building2 size={14} strokeWidth={1.8} /> <strong>{translateStatic("Bureau / Admin / Comptable :")}</strong> <code>{window.location.origin}{translateStatic("/bureau")}</code>
           </div>
           <div className="icon-inline" style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--bg)', border: '1px solid var(--border)' }}>
-            <Globe size={14} strokeWidth={1.8} /> <strong>Portail Client :</strong> <code>{window.location.origin}/client</code>
+            <Globe size={14} strokeWidth={1.8} /> <strong>{translateStatic("Portail Client :")}</strong> <code>{window.location.origin}{translateStatic("/client")}</code>
           </div>
         </div>
       </div>
 
       <div className="card" style={{ marginBottom: 16 }}>
-        <h4 style={{ margin: '0 0 10px' }}>+ Créer un Compte Utilisateur</h4>
+        <h4 style={{ margin: '0 0 10px' }}>{translateStatic("+ Créer un Compte Utilisateur")}</h4>
         <form onSubmit={submitCreate} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input
             className="input"
-            placeholder="Identifiant"
+            placeholder={translateStatic("Identifiant")}
             value={userForm.username}
             onChange={(e) => setUserForm({ ...userForm, username: e.target.value })}
             required
           />
           <input
             className="input"
-            placeholder="Nom complet"
+            placeholder={translateStatic("Nom complet")}
             value={userForm.nom_complet}
             onChange={(e) => setUserForm({ ...userForm, nom_complet: e.target.value })}
             required
@@ -184,7 +182,7 @@ export function UtilisateursPage({ token }: { token: string }) {
           <input
             type="password"
             className="input"
-            placeholder="Mot de passe (min 6)"
+            placeholder={translateStatic("Mot de passe (min 6)")}
             value={userForm.password}
             onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
             required
@@ -194,16 +192,15 @@ export function UtilisateursPage({ token }: { token: string }) {
             value={userForm.role}
             onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
           >
-            <option value="admin">Administrateur</option>
-            <option value="gestionnaire">Gestionnaire</option>
-            <option value="comptable">Comptable</option>
-            <option value="vendeur">Vendeur</option>
-            <option value="caissier">Caissier</option>
-            <option value="lecture_seule">Lecture seule</option>
+            <option value="admin">{translateStatic("Administrateur")}</option>
+            <option value="gestionnaire">{translateStatic("Gestionnaire")}</option>
+            <option value="comptable">{translateStatic("Comptable")}</option>
+            <option value="vendeur">{translateStatic("Vendeur")}</option>
+            <option value="caissier">{translateStatic("Caissier")}</option>
+            <option value="lecture_seule">{translateStatic("Lecture seule")}</option>
           </select>
           <button className="btn btn-green" type="submit">
-            + Créer
-          </button>
+            {translateStatic("+ Créer")}</button>
         </form>
       </div>
 
@@ -211,12 +208,12 @@ export function UtilisateursPage({ token }: { token: string }) {
         <table>
           <thead>
             <tr>
-              <th>Identifiant</th>
-              <th>Nom complet</th>
-              <th>Rôle</th>
-              <th>Statut</th>
-              <th>Dernière connexion</th>
-              <th>Actions</th>
+              <th>{translateStatic("Identifiant")}</th>
+              <th>{translateStatic("Nom complet")}</th>
+              <th>{translateStatic("Rôle")}</th>
+              <th>{translateStatic("Statut")}</th>
+              <th>{translateStatic("Dernière connexion")}</th>
+              <th>{translateStatic("Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -246,8 +243,7 @@ export function UtilisateursPage({ token }: { token: string }) {
                       });
                     }}
                   >
-                    ✏ Modifier
-                  </button>
+                    {translateStatic("✏ Modifier")}</button>
                   <button
                     className="btn btn-orange"
                     style={{ padding: '4px 8px', fontSize: 11 }}
@@ -256,8 +252,7 @@ export function UtilisateursPage({ token }: { token: string }) {
                       setResetPwd('');
                     }}
                   >
-                    🔑 Reset MDP
-                  </button>
+                    {translateStatic("🔑 Reset MDP")}</button>
                   {u.username !== 'admin' && (
                     <button
                       className={`btn ${u.actif ? 'btn-red' : 'btn-green'}`}
@@ -277,10 +272,10 @@ export function UtilisateursPage({ token }: { token: string }) {
       {editUser && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 420 }}>
-            <h3 style={{ marginTop: 0 }}>✏ Modifier — {editUser.username}</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("✏ Modifier —")}{" "}{editUser.username}</h3>
             <form onSubmit={submitEdit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="form-field">
-                <label>Nom complet</label>
+                <label>{translateStatic("Nom complet")}</label>
                 <input
                   className="input"
                   value={editForm.nom_complet}
@@ -289,27 +284,25 @@ export function UtilisateursPage({ token }: { token: string }) {
                 />
               </div>
               <div className="form-field">
-                <label>Rôle RBAC</label>
+                <label>{translateStatic("Rôle RBAC")}</label>
                 <select
                   className="select"
                   value={editForm.role}
                   onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
                 >
-                  <option value="admin">Administrateur</option>
-                  <option value="gestionnaire">Gestionnaire</option>
-                  <option value="comptable">Comptable</option>
-                  <option value="vendeur">Vendeur</option>
-                  <option value="caissier">Caissier</option>
-                  <option value="lecture_seule">Lecture seule</option>
+                  <option value="admin">{translateStatic("Administrateur")}</option>
+                  <option value="gestionnaire">{translateStatic("Gestionnaire")}</option>
+                  <option value="comptable">{translateStatic("Comptable")}</option>
+                  <option value="vendeur">{translateStatic("Vendeur")}</option>
+                  <option value="caissier">{translateStatic("Caissier")}</option>
+                  <option value="lecture_seule">{translateStatic("Lecture seule")}</option>
                 </select>
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="btn btn-muted" onClick={() => setEditUser(null)}>
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-green">
-                  Enregistrer
-                </button>
+                  {translateStatic("Enregistrer")}</button>
               </div>
             </form>
           </div>
@@ -319,10 +312,10 @@ export function UtilisateursPage({ token }: { token: string }) {
       {resetUser && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 400 }}>
-            <h3 style={{ marginTop: 0 }}>🔑 Réinitialiser Mot de Passe — {resetUser.username}</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("🔑 Réinitialiser Mot de Passe —")}{" "}{resetUser.username}</h3>
             <form onSubmit={submitResetPwd} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="form-field">
-                <label>Nouveau mot de passe (min 6 caractères)</label>
+                <label>{translateStatic("Nouveau mot de passe (min 6 caractères)")}</label>
                 <input
                   type="password"
                   className="input"
@@ -334,11 +327,9 @@ export function UtilisateursPage({ token }: { token: string }) {
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="btn btn-muted" onClick={() => setResetUser(null)}>
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-orange">
-                  Réinitialiser
-                </button>
+                  {translateStatic("Réinitialiser")}</button>
               </div>
             </form>
           </div>
@@ -400,17 +391,14 @@ export function JournalAuditPage({ token }: { token: string }) {
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <ScrollText size={20} strokeWidth={1.9} /> Journal d'Audit (Lecture seule)
-          </h2>
-          <p className="page-subtitle">Traçabilité complète des actions critiques et connexions</p>
+            <ScrollText size={20} strokeWidth={1.9} /> {" "}{translateStatic("Journal d'Audit (Lecture seule)")}</h2>
+          <p className="page-subtitle">{translateStatic("Traçabilité complète des actions critiques et connexions")}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-muted" onClick={exportCsv}>
-            <FileSpreadsheet size={15} strokeWidth={1.8} /> Export CSV
-          </button>
+            <FileSpreadsheet size={15} strokeWidth={1.8} /> {" "}{translateStatic("Export CSV")}</button>
           <button className="btn btn-muted" onClick={() => window.print()}>
-            <Printer size={15} strokeWidth={1.8} /> Imprimer
-          </button>
+            <Printer size={15} strokeWidth={1.8} /> {" "}{translateStatic("Imprimer")}</button>
         </div>
       </div>
 
@@ -420,7 +408,7 @@ export function JournalAuditPage({ token }: { token: string }) {
         <input
           className="input"
           style={{ width: 250 }}
-          placeholder="Rechercher utilisateur, action, détails..."
+          placeholder={translateStatic("Rechercher utilisateur, action, détails...")}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -435,7 +423,7 @@ export function JournalAuditPage({ token }: { token: string }) {
             setPage(1);
           }}
         >
-          <option value="Toutes">Toutes les actions</option>
+          <option value="Toutes">{translateStatic("Toutes les actions")}</option>
           {actions.map((act) => (
             <option key={act} value={act}>
               {act}
@@ -443,7 +431,7 @@ export function JournalAuditPage({ token }: { token: string }) {
           ))}
         </select>
         <span style={{ color: 'var(--muted)' }}>
-          {filtered.length} entrée(s) — Page {currentPage}/{totalPages}
+          {filtered.length} {" "}{translateStatic("entrée(s) — Page")}{" "}{currentPage}/{totalPages}
         </span>
       </div>
 
@@ -451,11 +439,11 @@ export function JournalAuditPage({ token }: { token: string }) {
         <table>
           <thead>
             <tr>
-              <th>Horodatage</th>
-              <th>Utilisateur</th>
-              <th>Action</th>
-              <th>Détails</th>
-              <th>Résultat</th>
+              <th>{translateStatic("Horodatage")}</th>
+              <th>{translateStatic("Utilisateur")}</th>
+              <th>{translateStatic("Action")}</th>
+              <th>{translateStatic("Détails")}</th>
+              <th>{translateStatic("Résultat")}</th>
             </tr>
           </thead>
           <tbody>
@@ -485,18 +473,16 @@ export function JournalAuditPage({ token }: { token: string }) {
             disabled={currentPage <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
           >
-            ◀ Précédent
-          </button>
+            {translateStatic("◀ Précédent")}</button>
           <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-            Page {currentPage} sur {totalPages}
+            {translateStatic("Page")}{" "}{currentPage} {" "}{translateStatic("sur")}{" "}{totalPages}
           </span>
           <button
             className="btn btn-muted"
             disabled={currentPage >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
           >
-            Suivant ▶
-          </button>
+            {translateStatic("Suivant ▶")}</button>
         </div>
       )}
     </>
@@ -811,11 +797,9 @@ export function ProfilDocsAndSystemSection({
       {/* Association Profil -> Document */}
       <div className="card">
         <h3 className="icon-inline" style={{ marginTop: 0 }}>
-          <FileText size={17} strokeWidth={1.9} /> Association Profil Entreprise → Type de Document
-        </h3>
+          <FileText size={17} strokeWidth={1.9} /> {" "}{translateStatic("Association Profil Entreprise → Type de Document")}</h3>
         <p style={{ color: 'var(--muted)', fontSize: 12, marginTop: -6 }}>
-          Choisissez quel profil société est imprimé par défaut selon la nature du document.
-        </p>
+          {translateStatic("Choisissez quel profil société est imprimé par défaut selon la nature du document.")}</p>
         <form onSubmit={saveDocConfig} className="form-grid">
           {(
             [
@@ -842,8 +826,7 @@ export function ProfilDocsAndSystemSection({
           ))}
           <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
             <button type="submit" className="btn btn-green">
-              ✓ Enregistrer les associations
-            </button>
+              {translateStatic("✓ Enregistrer les associations")}</button>
           </div>
         </form>
       </div>
@@ -851,7 +834,7 @@ export function ProfilDocsAndSystemSection({
       {/* Apparence & Thèmes */}
       {onChangeTheme && (
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>🎨 Apparence — Thème de l'Application</h3>
+          <h3 style={{ marginTop: 0 }}>{translateStatic("🎨 Apparence — Thème de l'Application")}</h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
             {(Object.keys(THEMES) as ThemeKey[]).map((k) => {
               const t = THEMES[k];
@@ -892,12 +875,12 @@ export function ProfilDocsAndSystemSection({
       <div className="card" style={{ borderColor: 'var(--accent)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <h3 style={{ margin: 0 }}>💾 Sauvegarde & Restauration des Données</h3>
+            <h3 style={{ margin: 0 }}>{translateStatic("💾 Sauvegarde & Restauration des Données")}</h3>
             <p style={{ color: 'var(--muted)', fontSize: 12, margin: '4px 0 0' }}>
-              Exportez une copie complète (produits, clients, factures, bons, stock, utilisateurs, profils) sur votre PC ou dans le dossier serveur <code>backups/</code>.
+              {translateStatic("Exportez une copie complète (produits, clients, factures, bons, stock, utilisateurs, profils) sur votre PC ou dans le dossier serveur")}{" "}<code>{translateStatic("backups/")}</code>.
               {pgActive !== null && (
                 <span style={{ marginLeft: 8 }}>
-                  Base active : <strong>{pgActive ? 'PostgreSQL' : 'Mémoire locale'}</strong>
+                  {translateStatic("Base active :")}{" "}<strong>{pgActive ? 'PostgreSQL' : 'Mémoire locale'}</strong>
                 </span>
               )}
             </p>
@@ -906,8 +889,7 @@ export function ProfilDocsAndSystemSection({
 
         {backupForbidden ? (
           <p style={{ color: 'var(--muted)', fontSize: 12, marginTop: 12, marginBottom: 0 }}>
-            Section réservée aux comptes Administrateur.
-          </p>
+            {translateStatic("Section réservée aux comptes Administrateur.")}</p>
         ) : (
           <>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14, alignItems: 'center' }}>
@@ -917,12 +899,10 @@ export function ProfilDocsAndSystemSection({
                 disabled={backupBusy}
                 onClick={() => handleDownloadBackup()}
               >
-                ⬇️ Télécharger une copie (.json)
-              </button>
+                {translateStatic("⬇️ Télécharger une copie (.json)")}</button>
 
               <label className="btn btn-muted" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                ♻️ Restaurer depuis un fichier (.json)
-                <input
+                {translateStatic("♻️ Restaurer depuis un fichier (.json)")}<input
                   type="file"
                   accept=".json,application/json"
                   style={{ display: 'none' }}
@@ -936,7 +916,7 @@ export function ProfilDocsAndSystemSection({
                 type="text"
                 className="input"
                 style={{ maxWidth: 260 }}
-                placeholder="Libellé optionnel (ex: fin_mois)"
+                placeholder={translateStatic("Libellé optionnel (ex: fin_mois)")}
                 value={backupLabel}
                 onChange={(e) => setBackupLabel(e.target.value)}
               />
@@ -946,8 +926,7 @@ export function ProfilDocsAndSystemSection({
                 disabled={backupBusy}
                 onClick={handleCreateServerBackup}
               >
-                💾 Enregistrer copie sur serveur (backups/)
-              </button>
+                {translateStatic("💾 Enregistrer copie sur serveur (backups/)")}</button>
             </div>
 
             {backups.length > 0 ? (
@@ -955,12 +934,12 @@ export function ProfilDocsAndSystemSection({
                 <table>
                   <thead>
                     <tr>
-                      <th>Fichier</th>
-                      <th>Date</th>
-                      <th>Auteur</th>
-                      <th>Contenu</th>
-                      <th>Taille</th>
-                      <th style={{ textAlign: 'right' }}>Actions</th>
+                      <th>{translateStatic("Fichier")}</th>
+                      <th>{translateStatic("Date")}</th>
+                      <th>{translateStatic("Auteur")}</th>
+                      <th>{translateStatic("Contenu")}</th>
+                      <th>{translateStatic("Taille")}</th>
+                      <th style={{ textAlign: 'right' }}>{translateStatic("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -974,7 +953,7 @@ export function ProfilDocsAndSystemSection({
                             ? `${b.stats.produits} prod · ${b.stats.clients} clt · ${b.stats.bons_vente} BV · ${b.stats.factures} fac`
                             : '—'}
                         </td>
-                        <td>{Math.max(1, Math.round(b.size_bytes / 1024))} Ko</td>
+                        <td>{Math.max(1, Math.round(b.size_bytes / 1024))} {" "}{translateStatic("Ko")}</td>
                         <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                           <div style={{ display: 'inline-flex', gap: 6 }}>
                             <button
@@ -999,8 +978,7 @@ export function ProfilDocsAndSystemSection({
                                 });
                               }}
                             >
-                              ♻️ Restaurer
-                            </button>
+                              {translateStatic("♻️ Restaurer")}</button>
                             {confirmDeleteFile === b.filename ? (
                               <>
                                 <button
@@ -1010,8 +988,7 @@ export function ProfilDocsAndSystemSection({
                                   disabled={backupBusy}
                                   onClick={() => handleDeleteBackup(b.filename)}
                                 >
-                                  Confirmer
-                                </button>
+                                  {translateStatic("Confirmer")}</button>
                                 <button
                                   type="button"
                                   className="btn btn-muted"
@@ -1040,8 +1017,7 @@ export function ProfilDocsAndSystemSection({
               </div>
             ) : (
               <p style={{ color: 'var(--muted)', fontSize: 12, marginTop: 12, marginBottom: 0 }}>
-                Aucune sauvegarde enregistrée dans le dossier <code>backups/</code> pour le moment.
-              </p>
+                {translateStatic("Aucune sauvegarde enregistrée dans le dossier")}{" "}<code>{translateStatic("backups/")}</code> {" "}{translateStatic("pour le moment.")}</p>
             )}
           </>
         )}
@@ -1050,11 +1026,9 @@ export function ProfilDocsAndSystemSection({
       {/* Maintenance Système */}
       <div className="card" style={{ borderColor: 'var(--red)' }}>
         <h3 className="icon-inline" style={{ marginTop: 0, color: 'var(--red)' }}>
-          <AlertTriangle size={17} strokeWidth={1.9} /> Maintenance Système
-        </h3>
+          <AlertTriangle size={17} strokeWidth={1.9} /> {" "}{translateStatic("Maintenance Système")}</h3>
         <p style={{ color: 'var(--muted)', fontSize: 12 }}>
-          Remettez à zéro uniquement les opérations, ou supprimez l'ensemble des données de test (produits, clients, fournisseurs, commandes et bons de vente) tout en conservant votre profil entreprise et vos comptes utilisateurs.
-        </p>
+          {translateStatic("Remettez à zéro uniquement les opérations, ou supprimez l'ensemble des données de test (produits, clients, fournisseurs, commandes et bons de vente) tout en conservant votre profil entreprise et vos comptes utilisateurs.")}</p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
             type="button"
@@ -1064,8 +1038,7 @@ export function ProfilDocsAndSystemSection({
               setShowResetModal(true);
             }}
           >
-            <RotateCcw size={15} strokeWidth={1.8} /> Réinitialiser les Documents à Zéro
-          </button>
+            <RotateCcw size={15} strokeWidth={1.8} /> {" "}{translateStatic("Réinitialiser les Documents à Zéro")}</button>
           <button
             type="button"
             className="btn btn-red"
@@ -1074,39 +1047,36 @@ export function ProfilDocsAndSystemSection({
               setShowWipeModal(true);
             }}
           >
-            <Trash2 size={15} strokeWidth={1.8} /> Supprimer Produits, Clients, Fournisseurs &amp; Bons de Test
-          </button>
+            <Trash2 size={15} strokeWidth={1.8} /> {" "}{translateStatic("Supprimer Produits, Clients, Fournisseurs & Bons de Test")}</button>
         </div>
       </div>
 
       {restoreTarget && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 460 }}>
-            <h3 style={{ marginTop: 0 }}>♻️ Confirmer la Restauration</h3>
+            <h3 style={{ marginTop: 0 }}>{translateStatic("♻️ Confirmer la Restauration")}</h3>
             <p style={{ fontSize: 13 }}>
-              Source : <strong>{restoreTarget.sourceLabel}</strong>
+              {translateStatic("Source :")}{" "}<strong>{restoreTarget.sourceLabel}</strong>
               {restoreTarget.created_at && (
                 <>
                   <br />
-                  Date de création : {new Date(restoreTarget.created_at).toLocaleString('fr-FR')}
+                  {translateStatic("Date de création :")}{" "}{new Date(restoreTarget.created_at).toLocaleString('fr-FR')}
                 </>
               )}
               {restoreTarget.stats && (
                 <>
                   <br />
-                  Contenu : {restoreTarget.stats.produits} produits, {restoreTarget.stats.clients} clients,{' '}
-                  {restoreTarget.stats.bons_vente} bons de vente, {restoreTarget.stats.factures} factures
-                </>
+                  {translateStatic("Contenu :")}{" "}{restoreTarget.stats.produits} {" "}{translateStatic("produits,")}{" "}{restoreTarget.stats.clients} {" "}{translateStatic("clients,")}{' '}
+                  {restoreTarget.stats.bons_vente} {" "}{translateStatic("bons de vente,")}{" "}{restoreTarget.stats.factures} {" "}{translateStatic("factures")}</>
               )}
             </p>
             <p style={{ fontSize: 12, color: 'var(--muted)' }}>
-              Les données actuelles seront remplacées par cette copie. Une sauvegarde automatique de sécurité sera créée avant la restauration.
-            </p>
+              {translateStatic("Les données actuelles seront remplacées par cette copie. Une sauvegarde automatique de sécurité sera créée avant la restauration.")}</p>
             <form onSubmit={confirmRestore} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <input
                 type="password"
                 className="input"
-                placeholder="Mot de passe administrateur"
+                placeholder={translateStatic("Mot de passe administrateur")}
                 value={restorePwd}
                 onChange={(e) => setRestorePwd(e.target.value)}
                 required
@@ -1118,8 +1088,7 @@ export function ProfilDocsAndSystemSection({
                   disabled={restoring}
                   onClick={() => setRestoreTarget(null)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-accent" disabled={restoring}>
                   {restoring ? 'Restauration...' : 'Confirmer la Restauration'}
                 </button>
@@ -1132,10 +1101,9 @@ export function ProfilDocsAndSystemSection({
       {showResetModal && (
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 420 }}>
-            <h3 style={{ marginTop: 0, color: 'var(--red)' }}>💣 Confirmation Réinitialisation</h3>
+            <h3 style={{ marginTop: 0, color: 'var(--red)' }}>{translateStatic("💣 Confirmation Réinitialisation")}</h3>
             <p style={{ fontSize: 13 }}>
-              Cette opération supprime irréversiblement toutes les transactions de l'exercice courant. Saisissez votre mot de passe administrateur pour confirmer.
-            </p>
+              {translateStatic("Cette opération supprime irréversiblement toutes les transactions de l'exercice courant. Saisissez votre mot de passe administrateur pour confirmer.")}</p>
             <form onSubmit={confirmResetBase} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {resetError && (
                 <div className="alert-box alert-error" style={{ marginBottom: 0 }}>
@@ -1145,18 +1113,16 @@ export function ProfilDocsAndSystemSection({
               <input
                 type="password"
                 className="input"
-                placeholder="Mot de passe administrateur"
+                placeholder={translateStatic("Mot de passe administrateur")}
                 value={adminPwd}
                 onChange={(e) => setAdminPwd(e.target.value)}
                 required
               />
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="btn btn-muted" onClick={() => setShowResetModal(false)}>
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-red">
-                  Confirmer Réinitialisation
-                </button>
+                  {translateStatic("Confirmer Réinitialisation")}</button>
               </div>
             </form>
           </div>
@@ -1166,11 +1132,9 @@ export function ProfilDocsAndSystemSection({
         <div className="modal-backdrop">
           <div className="modal-panel" style={{ maxWidth: 480 }}>
             <h3 style={{ marginTop: 0, color: 'var(--red)' }}>
-              🧹 Supprimer les données de test
-            </h3>
+              {translateStatic("🧹 Supprimer les données de test")}</h3>
             <p style={{ fontSize: 12, color: 'var(--muted)' }}>
-              Une sauvegarde automatique sera créée avant la suppression. Vos profils entreprise et utilisateurs sont conservés.
-            </p>
+              {translateStatic("Une sauvegarde automatique sera créée avant la suppression. Vos profils entreprise et utilisateurs sont conservés.")}</p>
             {wipeError && (
               <div className="alert-box alert-error">{wipeError}</div>
             )}
@@ -1186,8 +1150,7 @@ export function ProfilDocsAndSystemSection({
                     setWipeOpts((p) => ({ ...p, clear_produits: e.target.checked }))
                   }
                 />
-                Supprimer tous les Produits (paliers et prix spéciaux inclus)
-              </label>
+                {translateStatic("Supprimer tous les Produits (paliers et prix spéciaux inclus)")}</label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                 <input
                   type="checkbox"
@@ -1196,8 +1159,7 @@ export function ProfilDocsAndSystemSection({
                     setWipeOpts((p) => ({ ...p, clear_clients: e.target.checked }))
                   }
                 />
-                Supprimer tous les Clients
-              </label>
+                {translateStatic("Supprimer tous les Clients")}</label>
               {wipeOpts.clear_clients && (
                 <label
                   style={{
@@ -1216,8 +1178,7 @@ export function ProfilDocsAndSystemSection({
                       setWipeOpts((p) => ({ ...p, keep_comptoir: e.target.checked }))
                     }
                   />
-                  Conserver le client anonyme « COMPTOIR » (recommandé pour la caisse POS)
-                </label>
+                  {translateStatic("Conserver le client anonyme « COMPTOIR » (recommandé pour la caisse POS)")}</label>
               )}
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                 <input
@@ -1227,8 +1188,7 @@ export function ProfilDocsAndSystemSection({
                     setWipeOpts((p) => ({ ...p, clear_fournisseurs: e.target.checked }))
                   }
                 />
-                Supprimer tous les Fournisseurs
-              </label>
+                {translateStatic("Supprimer tous les Fournisseurs")}</label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                 <input
                   type="checkbox"
@@ -1237,13 +1197,12 @@ export function ProfilDocsAndSystemSection({
                     setWipeOpts((p) => ({ ...p, clear_transactions: e.target.checked }))
                   }
                 />
-                Supprimer Commandes, Bons de Vente, Bons d'Achat, Factures, Devis &amp; Versements
-              </label>
+                {translateStatic("Supprimer Commandes, Bons de Vente, Bons d'Achat, Factures, Devis & Versements")}</label>
 
               <input
                 type="password"
                 className="input"
-                placeholder="Mot de passe administrateur"
+                placeholder={translateStatic("Mot de passe administrateur")}
                 value={wipePwd}
                 onChange={(e) => setWipePwd(e.target.value)}
                 required
@@ -1255,8 +1214,7 @@ export function ProfilDocsAndSystemSection({
                   disabled={wipeBusy}
                   onClick={() => setShowWipeModal(false)}
                 >
-                  Annuler
-                </button>
+                  {translateStatic("Annuler")}</button>
                 <button type="submit" className="btn btn-red" disabled={wipeBusy}>
                   {wipeBusy ? 'Suppression...' : 'Confirmer la suppression'}
                 </button>
