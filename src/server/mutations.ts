@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { contexteRequete } from './contexteRequete.ts';
+import { contexteRequete, utilisateurCourant } from './contexteRequete.ts';
 import { store } from './store.ts';
 import {
   annulerModificationsNonValidees,
@@ -120,6 +120,45 @@ export function mutationsTransactionnelles(req: Request, res: Response, next: Ne
           }
           origEnd(...args);
         } catch (err) {
+          if ((err as Error).name === 'PeriodeVerrouilleeError') {
+            // Refus métier (pas une panne) : modification annulée, message explicite pour l'utilisateur.
+            const e = err as Error & { periode?: unknown; table?: string; piece?: string; operation?: string };
+            try {
+              await recharger();
+              // Le refus est tracé dans le journal d'audit (qui a tenté quoi, quand).
+              store.journal_audit.push({
+                id: store.nextId('journal_audit'),
+                date_action: new Date().toISOString(),
+                utilisateur: utilisateurCourant(),
+                action: 'ECRITURE_REFUSEE_PERIODE',
+                cible_type: e.table ?? null,
+                cible_id: null,
+                details: e.message,
+                reussite: 0,
+              });
+              await commitStore();
+            } catch (e2) {
+              console.error('[mutations] Rechargement/audit impossible :', (e2 as Error).message);
+            }
+            if (!res.headersSent) {
+              res.status(423);
+              res.removeHeader('Content-Length');
+              res.removeHeader('Content-Encoding');
+              res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              origEnd(
+                JSON.stringify({
+                  detail: e.message,
+                  periode: e.periode,
+                  piece: e.piece,
+                  operation: e.operation,
+                  requestId: (req as any).requestId,
+                })
+              );
+            } else {
+              origEnd();
+            }
+            return;
+          }
           console.error(
             JSON.stringify({
               niveau: 'error',

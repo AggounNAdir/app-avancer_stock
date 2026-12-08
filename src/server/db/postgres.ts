@@ -6,6 +6,7 @@ import { diffEstVide, diffTable } from './diff.ts';
 import { sceller } from '../auditChain.ts';
 import { genererAuditAutomatique, SURVEILLANCE } from './auditAuto.ts';
 import { utilisateurCourant } from '../contexteRequete.ts';
+import { controlerPeriodes, tablesControlees } from '../periodesCore.ts';
 import type { DiffTable } from './diff.ts';
 import { store, normaliserMarque } from '../store.ts';
 import type {
@@ -852,8 +853,13 @@ async function appliquerAuditAjoutSeul(client: PoolClient, columns: string[], d:
   }
 }
 
-function memoriserLignes(tables: Record<string, { columns: string[]; rows: unknown[][] }>): void {
-  for (const name of Object.keys(SURVEILLANCE)) {
+function memoriserLignes(
+  tables: Record<string, { columns: string[]; rows: unknown[][] }>,
+  seulement?: string[]
+): void {
+  // Tables surveillées (audit avant/après) + pièces comptables (contrôle des périodes verrouillées).
+  for (const name of new Set([...Object.keys(SURVEILLANCE), ...tablesControlees()])) {
+    if (seulement && !seulement.includes(name)) continue; // seules les tables modifiées sont à rafraîchir
     const t = tables[name];
     if (!t) continue;
     lastRows[name] = new Map(t.rows.map((r) => [String(r[0]), r]));
@@ -1417,6 +1423,10 @@ async function flushAllOrDiff(forceAll: boolean): Promise<void> {
   const configs = getConfigEntries();
   const diffs = forceAll ? null : calculerDiffs(tables);
 
+  // Périodes verrouillées : aucune pièce datée dans une période clôturée ne peut être créée,
+  // modifiée, annulée ou supprimée, quelle que soit la route utilisée.
+  if (!forceAll) controlerPeriodes(tables, diffs!, lastRows);
+
   // Audit automatique avant/après + scellement de la chaîne (hors remplacement complet).
   const nbAvantAuto = store.journal_audit.length;
   if (!forceAll) {
@@ -1463,7 +1473,7 @@ async function flushAllOrDiff(forceAll: boolean): Promise<void> {
         ? diffTable(tables[name], undefined).hashes
         : diffs![name].hashes;
     }
-    memoriserLignes(tables);
+    memoriserLignes(tables, forceAll ? undefined : tablesModifiees);
     if (configDirty) lastHashes.__app_config = configHash;
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

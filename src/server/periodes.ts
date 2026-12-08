@@ -4,45 +4,25 @@ import { getPool } from './db/postgres.ts';
 import { store } from './store.ts';
 import type { Utilisateur } from './store.ts';
 
-export interface PeriodeVerrouillee {
-  id: number;
-  date_debut: string; // YYYY-MM-DD
-  date_fin: string;
-  verrouille_par: string;
-  verrouille_le: string;
-  motif: string | null;
-}
+import {
+  dateValide,
+  jour,
+  periodes,
+  periodeVerrouilleePour,
+} from './periodesCore.ts';
+import type { PeriodeVerrouillee } from './periodesCore.ts';
 
-let periodes: PeriodeVerrouillee[] = [];
+export { dateValide, jour, periodeVerrouilleePour };
+export type { PeriodeVerrouillee };
+
 let seq = 1;
-
-const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-export function dateValide(s: unknown): s is string {
-  if (typeof s !== 'string' || !RE_DATE.test(s)) return false;
-  const d = new Date(`${s}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
-}
-
-/** Extrait YYYY-MM-DD d'une date ISO ou « YYYY-MM-DD HH:mm:ss » ; null si non reconnue. */
-export function jour(v: unknown): string | null {
-  if (typeof v !== 'string' || v.length < 10) return null;
-  const j = v.slice(0, 10);
-  return dateValide(j) ? j : null;
-}
-
-export function periodeVerrouilleePour(date: unknown): PeriodeVerrouillee | null {
-  const j = jour(date);
-  if (!j) return null;
-  return periodes.find((p) => j >= p.date_debut && j <= p.date_fin) ?? null;
-}
 
 export function listerPeriodes(): PeriodeVerrouillee[] {
   return [...periodes].sort((a, b) => a.date_debut.localeCompare(b.date_debut));
 }
 
 export function reinitialiserPeriodes(): void {
-  periodes = [];
+  periodes.length = 0;
   seq = 1;
 }
 
@@ -53,14 +33,14 @@ export async function chargerPeriodes(): Promise<void> {
     `SELECT id, to_char(date_debut,'YYYY-MM-DD') AS date_debut, to_char(date_fin,'YYYY-MM-DD') AS date_fin,
             verrouille_par, verrouille_le, motif FROM periodes_verrouillees ORDER BY id`
   );
-  periodes = r.rows.map((x) => ({
+  periodes.splice(0, periodes.length, ...r.rows.map((x) => ({
     id: Number(x.id),
     date_debut: x.date_debut,
     date_fin: x.date_fin,
     verrouille_par: x.verrouille_par,
     verrouille_le: new Date(x.verrouille_le).toISOString(),
     motif: x.motif,
-  }));
+  })));
   seq = periodes.reduce((m, p) => Math.max(m, p.id), 0) + 1;
 }
 
@@ -175,7 +155,7 @@ periodesRouter.delete('/:id', async (req: Request, res: Response) => {
     res.status(500).json({ detail: `Persistance impossible : ${(err as Error).message}` });
     return;
   }
-  periodes = periodes.filter((x) => x.id !== id);
+  periodes.splice(0, periodes.length, ...periodes.filter((x) => x.id !== id));
   auditer(u.username, 'PERIODE_DEVERROUILLEE', id, `${p.date_debut} → ${p.date_fin}`);
   res.json({ ok: true });
 });
