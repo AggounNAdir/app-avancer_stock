@@ -198,6 +198,7 @@ async function copieHorsServeur(fichier: string): Promise<boolean> {
       env: envMinimal(),
       stdio: ['ignore', 'inherit', 'pipe'] as const,
     };
+    
     const p = execFile(cmd, args as readonly string[], opts);
     let err = '';
     if (p.stderr) p.stderr.on('data', (d) => (err += d.toString()));
