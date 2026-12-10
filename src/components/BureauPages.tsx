@@ -210,6 +210,9 @@ export function BureauPageContent({
     email: '',
     ville: '',
     nif: '',
+    nis: '',
+    rc: '',
+    ai: '',
     niveau_prix: 'detail',
     portail_actif: true,
     password: '',
@@ -1813,6 +1816,9 @@ export function BureauPageContent({
                     email: '',
                     ville: '',
                     nif: '',
+                    nis: '',
+                    rc: '',
+                    ai: '',
                     niveau_prix: 'detail',
                     portail_actif: true,
                     password: '',
@@ -1904,7 +1910,19 @@ export function BureauPageContent({
                       return (
                       <tr key={t.id}>
                         <td>{t.code}</td>
-                        <td style={{ fontWeight: 600 }}>{t.nom}</td>
+                        <td style={{ fontWeight: 600 }}>
+                          {t.nom}
+                          {pageKey === 'clients' && (t.nif || t.nis || t.rc || t.nrc || t.ai) && (
+                            <div style={{ fontSize: 10, color: 'var(--muted)', fontWeight: 400, marginTop: 3 }}>
+                              {[
+                                t.nif && `NIF: ${t.nif}`,
+                                t.nis && `NIS: ${t.nis}`,
+                                (t.rc || t.nrc) && `RC: ${t.rc || t.nrc}`,
+                                t.ai && `AI: ${t.ai}`,
+                              ].filter(Boolean).join(' · ')}
+                            </div>
+                          )}
+                        </td>
                         <td>{t.tel || '—'}</td>
                         <td>
                           {t.adresse || '—'}
@@ -2007,6 +2025,9 @@ export function BureauPageContent({
                                 email: t.email || '',
                                 ville: t.ville || '',
                                 nif: t.nif || '',
+                                nis: t.nis || '',
+                                rc: t.rc || t.nrc || '',
+                                ai: t.ai || '',
                                 niveau_prix: t.niveau_prix || 'detail',
                                 portail_actif: Boolean(t.portail_actif),
                                 password: '',
@@ -4286,6 +4307,50 @@ export function BureauPageContent({
               </div>
               {pageKey === 'clients' ? (
                 <>
+                  <div
+                    style={{
+                      gridColumn: '1 / -1',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: 'var(--muted)',
+                      borderBottom: '1px solid var(--border)',
+                      paddingBottom: 6,
+                    }}
+                  >
+                    Identifiants fiscaux du client
+                  </div>
+                  <div className="form-field">
+                    <label>{translate("NIF")}</label>
+                    <input
+                      className="input"
+                      value={tiersForm.nif}
+                      onChange={(e) => setTiersForm({ ...tiersForm, nif: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>{translate("NIS")}</label>
+                    <input
+                      className="input"
+                      value={tiersForm.nis}
+                      onChange={(e) => setTiersForm({ ...tiersForm, nis: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>{translate("RC — Registre de commerce")}</label>
+                    <input
+                      className="input"
+                      value={tiersForm.rc}
+                      onChange={(e) => setTiersForm({ ...tiersForm, rc: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>{translate("AI — Article d’imposition")}</label>
+                    <input
+                      className="input"
+                      value={tiersForm.ai}
+                      onChange={(e) => setTiersForm({ ...tiersForm, ai: e.target.value })}
+                    />
+                  </div>
                   <div className="form-field">
                     <label>{translate("Niveau de Prix")}</label>
                     <select
@@ -6395,6 +6460,18 @@ export function BureauPageContent({
             </div>
             <div style={{ display: 'grid', gap: 6, fontSize: 13 }}>
               <div>{translate("Client :")}{" "}<strong>{detailFacture.client_nom}</strong></div>
+                <div>
+                  {['client_nif', 'client_nis', 'client_rc', 'client_ai']
+                    .filter((key) => detailFacture[key])
+                    .map((key) => `${key.replace('client_', '').toUpperCase()} : ${detailFacture[key]}`)
+                    .join(' · ')}
+                </div>
+                <div>
+                  {['emetteur_nif', 'emetteur_nis', 'emetteur_rc', 'emetteur_ai']
+                    .filter((key) => detailFacture[key])
+                    .map((key) => `${key.replace('emetteur_', '').toUpperCase()} émetteur : ${detailFacture[key]}`)
+                    .join(' · ')}
+                </div>
               <div>{translate("Date Facture :")}{" "}{detailFacture.date_facture} {" "}{translate("| Échéance :")}{" "}{detailFacture.date_echeance || 'Comptant'}</div>
               <div>{translate("Bon de Vente associé :")}{" "}<strong>{detailFacture.bon_numero}</strong></div>
               {detailFacture.type_facture === 'AVOIR' && (
@@ -6403,7 +6480,10 @@ export function BureauPageContent({
                 </div>
               )}
               <div>{translate("Total HT :")}{" "}<strong>{fmtDA(detailFacture.total_ht)}</strong></div>
-              <div>{translate("TVA (")}{detailFacture.tva}%) : <strong>{fmtDA(detailFacture.total_ttc - detailFacture.total_ht)}</strong></div>
+              <div>{translate("TVA (")}{detailFacture.tva}%) : <strong>{fmtDA(detailFacture.total_ttc - detailFacture.total_ht - Number(detailFacture.droit_timbre || 0))}</strong></div>
+              {Number(detailFacture.droit_timbre || 0) !== 0 && (
+                <div>{translate("Droit de timbre (espèces) :")} <strong>{fmtDA(detailFacture.droit_timbre)}</strong></div>
+              )}
               <div style={{ fontSize: 16 }}>
                 {translate("Total TTC :")}{' '}
                 <strong style={{ color: detailFacture.type_facture === 'AVOIR' ? 'var(--red)' : 'var(--green)' }}>

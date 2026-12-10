@@ -9,6 +9,7 @@ import { utilisateurCourant } from '../contexteRequete.ts';
 import { controlerPeriodes, tablesControlees } from '../periodesCore.ts';
 import type { DiffTable } from './diff.ts';
 import { store, normaliserMarque } from '../store.ts';
+import type { BaremeDroitTimbre } from '../droitTimbre.ts';
 import type {
   Marque,
   BonAchat,
@@ -244,7 +245,9 @@ CREATE TABLE IF NOT EXISTS clients (
   ville TEXT,
   nif TEXT,
   nis TEXT,
+  rc TEXT,
   nrc TEXT,
+  ai TEXT,
   solde DOUBLE PRECISION NOT NULL DEFAULT 0,
   solde_initial DOUBLE PRECISION DEFAULT 0,
   niveau_prix TEXT NOT NULL DEFAULT 'detail',
@@ -259,6 +262,17 @@ CREATE TABLE IF NOT EXISTS clients (
 
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS plafond_credit DOUBLE PRECISION NOT NULL DEFAULT 0;
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS bloquer_si_depasse INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS baremes_droit_timbre (
+  id INTEGER PRIMARY KEY,
+  date_effet TEXT NOT NULL UNIQUE,
+  seuil_minimum DOUBLE PRECISION NOT NULL DEFAULT 0,
+  minimum_perception DOUBLE PRECISION NOT NULL DEFAULT 0,
+  plafond DOUBLE PRECISION,
+  tranches JSONB NOT NULL DEFAULT '[]'::jsonb,
+  source TEXT NOT NULL,
+  actif INTEGER NOT NULL DEFAULT 1
+);
 
 CREATE TABLE IF NOT EXISTS fournisseurs (
   id INTEGER PRIMARY KEY,
@@ -309,6 +323,7 @@ CREATE TABLE IF NOT EXISTS bons_vente (
   remise_montant DOUBLE PRECISION DEFAULT 0,
   remise_motif TEXT,
   montant_verse DOUBLE PRECISION NOT NULL DEFAULT 0,
+  droit_timbre DOUBLE PRECISION NOT NULL DEFAULT 0,
   montant_recu DOUBLE PRECISION DEFAULT 0,
   rendu_monnaie DOUBLE PRECISION DEFAULT 0,
   mode_reglement TEXT,
@@ -376,7 +391,16 @@ CREATE TABLE IF NOT EXISTS factures (
   type_facture TEXT DEFAULT 'FACTURE',
   facture_origine_id INTEGER,
   facture_origine_numero TEXT,
-  motif_avoir TEXT
+  motif_avoir TEXT,
+  droit_timbre DOUBLE PRECISION NOT NULL DEFAULT 0,
+  client_nif TEXT,
+  client_nis TEXT,
+  client_rc TEXT,
+  client_ai TEXT,
+  emetteur_nif TEXT,
+  emetteur_nis TEXT,
+  emetteur_rc TEXT,
+  emetteur_ai TEXT
 );
 
 CREATE TABLE IF NOT EXISTS devis (
@@ -407,6 +431,7 @@ CREATE TABLE IF NOT EXISTS versements_clients (
   client_id INTEGER NOT NULL,
   vendeur_id INTEGER,
   montant DOUBLE PRECISION NOT NULL,
+  droit_timbre DOUBLE PRECISION NOT NULL DEFAULT 0,
   mode TEXT NOT NULL,
   reference TEXT,
   observations TEXT
@@ -430,6 +455,7 @@ CREATE TABLE IF NOT EXISTS versements_prospects (
   prospect_id INTEGER NOT NULL,
   vendeur_id INTEGER,
   montant DOUBLE PRECISION NOT NULL,
+  droit_timbre DOUBLE PRECISION NOT NULL DEFAULT 0,
   mode TEXT NOT NULL,
   reference TEXT
 );
@@ -790,6 +816,7 @@ CREATE TABLE IF NOT EXISTS mouvements_caisse (
   sens TEXT NOT NULL,
   type_operation TEXT NOT NULL,
   montant DOUBLE PRECISION NOT NULL,
+  droit_timbre DOUBLE PRECISION NOT NULL DEFAULT 0,
   solde_avant DOUBLE PRECISION NOT NULL,
   solde_apres DOUBLE PRECISION NOT NULL,
   mode TEXT NOT NULL,
@@ -1038,13 +1065,14 @@ function buildTableData(): Record<
     clients: {
       columns: [
         'id', 'code', 'nom', 'adresse', 'tel', 'email', 'ville', 'nif', 'nis',
-        'nrc', 'solde', 'solde_initial', 'niveau_prix', 'portail_actif',
+        'rc', 'nrc', 'ai', 'solde', 'solde_initial', 'niveau_prix', 'portail_actif',
         'password_hash', 'latitude', 'longitude', 'vendeur_id',
         'plafond_credit', 'bloquer_si_depasse',
       ],
       rows: store.clients.map((c) => [
         c.id, c.code, c.nom, c.adresse, c.tel, c.email, c.ville ?? null,
-        c.nif ?? null, c.nis ?? null, c.nrc ?? null, c.solde,
+        c.nif ?? null, c.nis ?? null, c.rc ?? c.nrc ?? null, c.nrc ?? c.rc ?? null,
+        c.ai ?? null, c.solde,
         c.solde_initial ?? 0, c.niveau_prix, c.portail_actif,
         c.password_hash ?? null, c.latitude ?? null, c.longitude ?? null,
         c.vendeur_id ?? null,
@@ -1090,6 +1118,16 @@ function buildTableData(): Record<
         x.id, x.produit_id, x.niveau, x.qte_min, x.prix, x.actif,
       ]),
     },
+    baremes_droit_timbre: {
+      columns: [
+        'id', 'date_effet', 'seuil_minimum', 'minimum_perception', 'plafond',
+        'tranches', 'source', 'actif',
+      ],
+      rows: store.baremes_droit_timbre.map((b) => [
+        b.id, b.date_effet, b.seuil_minimum, b.minimum_perception, b.plafond,
+        JSON.stringify(b.tranches), b.source, b.actif,
+      ]),
+    },
     bons_vente: {
       columns: [
         'id', 'numero', 'date_bon', 'client_id', 'prospect_id', 'vendeur_id',
@@ -1099,6 +1137,7 @@ function buildTableData(): Record<
         'reste_payer', 'statut', 'date_echeance', 'observations', 'signature_bl',
         'signataire_nom', 'date_signature',
         'depot_id', 'depot_nom', 'caisse_id', 'caisse_nom', 'session_caisse_id',
+        'droit_timbre',
       ],
       rows: store.bons_vente.map((b) => [
         b.id, b.numero, b.date_bon, b.client_id, b.prospect_id ?? null,
@@ -1109,7 +1148,7 @@ function buildTableData(): Record<
         b.reste_payer, b.statut, b.date_echeance ?? null, b.observations ?? null,
         b.signature_bl ?? null, b.signataire_nom ?? null, b.date_signature ?? null,
         b.depot_id ?? null, b.depot_nom ?? null, b.caisse_id ?? null,
-        b.caisse_nom ?? null, b.session_caisse_id ?? null,
+        b.caisse_nom ?? null, b.session_caisse_id ?? null, b.droit_timbre ?? 0,
       ]),
     },
     lignes_vente: {
@@ -1149,14 +1188,19 @@ function buildTableData(): Record<
         'id', 'numero', 'date_facture', 'bon_vente_id', 'client_id',
         'total_ht', 'tva', 'total_ttc', 'statut', 'date_echeance',
         'observations', 'type_facture', 'facture_origine_id',
-        'facture_origine_numero', 'motif_avoir',
+        'facture_origine_numero', 'motif_avoir', 'droit_timbre', 'client_nif',
+        'client_nis', 'client_rc', 'client_ai', 'emetteur_nif', 'emetteur_nis',
+        'emetteur_rc', 'emetteur_ai',
       ],
       rows: store.factures.map((f) => [
         f.id, f.numero, f.date_facture, f.bon_vente_id, f.client_id,
         f.total_ht, f.tva, f.total_ttc, f.statut, f.date_echeance ?? null,
         f.observations ?? null, f.type_facture ?? 'FACTURE',
         f.facture_origine_id ?? null, f.facture_origine_numero ?? null,
-        f.motif_avoir ?? null,
+        f.motif_avoir ?? null, f.droit_timbre ?? 0, f.client_nif ?? null,
+        f.client_nis ?? null, f.client_rc ?? null, f.client_ai ?? null,
+        f.emetteur_nif ?? null, f.emetteur_nis ?? null, f.emetteur_rc ?? null,
+        f.emetteur_ai ?? null,
       ]),
     },
     devis: {
@@ -1178,11 +1222,11 @@ function buildTableData(): Record<
     versements_clients: {
       columns: [
         'id', 'numero', 'date_vers', 'client_id', 'vendeur_id', 'montant',
-        'mode', 'reference', 'observations', 'caisse_id', 'caisse_nom',
+        'droit_timbre', 'mode', 'reference', 'observations', 'caisse_id', 'caisse_nom',
       ],
       rows: store.versements_clients.map((v) => [
         v.id, v.numero, v.date_vers, v.client_id, v.vendeur_id ?? null,
-        v.montant, v.mode, v.reference ?? null, v.observations ?? null,
+        v.montant, v.droit_timbre ?? 0, v.mode, v.reference ?? null, v.observations ?? null,
         v.caisse_id ?? null, v.caisse_nom ?? null,
       ]),
     },
@@ -1200,11 +1244,11 @@ function buildTableData(): Record<
     versements_prospects: {
       columns: [
         'id', 'numero', 'date_vers', 'prospect_id', 'vendeur_id', 'montant',
-        'mode', 'reference', 'caisse_id', 'caisse_nom',
+        'droit_timbre', 'mode', 'reference', 'caisse_id', 'caisse_nom',
       ],
       rows: store.versements_prospects.map((v) => [
         v.id, v.numero, v.date_vers, v.prospect_id, v.vendeur_id ?? null,
-        v.montant, v.mode, v.reference ?? null,
+        v.montant, v.droit_timbre ?? 0, v.mode, v.reference ?? null,
         v.caisse_id ?? null, v.caisse_nom ?? null,
       ]),
     },
@@ -1423,13 +1467,13 @@ function buildTableData(): Record<
     mouvements_caisse: {
       columns: [
         'id', 'date_mouvement', 'caisse_id', 'session_caisse_id', 'sens',
-        'type_operation', 'montant', 'solde_avant', 'solde_apres', 'mode',
+        'type_operation', 'montant', 'droit_timbre', 'solde_avant', 'solde_apres', 'mode',
         'document_type', 'document_id', 'document_numero', 'tiers_nom',
         'motif', 'utilisateur',
       ],
       rows: store.mouvements_caisse.map((m) => [
         m.id, m.date_mouvement, m.caisse_id, m.session_caisse_id ?? null,
-        m.sens, m.type_operation, m.montant, m.solde_avant, m.solde_apres,
+        m.sens, m.type_operation, m.montant, m.droit_timbre ?? 0, m.solde_avant, m.solde_apres,
         m.mode, m.document_type ?? null, m.document_id ?? null,
         m.document_numero ?? null, m.tiers_nom ?? null, m.motif ?? null,
         m.utilisateur,
@@ -1598,6 +1642,9 @@ async function hydrateFromPostgres(): Promise<void> {
     adresse: c.adresse ?? '',
     tel: c.tel ?? '',
     email: c.email ?? '',
+    rc: c.rc ?? c.nrc ?? '',
+    nrc: c.nrc ?? c.rc ?? '',
+    ai: c.ai ?? '',
     solde: Number(c.solde || 0),
     solde_initial: Number(c.solde_initial || 0),
     niveau_prix: (c.niveau_prix || 'detail') as Client['niveau_prix'],
@@ -1619,6 +1666,19 @@ async function hydrateFromPostgres(): Promise<void> {
     'SELECT * FROM prix_speciaux_clients ORDER BY id'
   );
   store.prix_paliers = await q<PrixPalier>('SELECT * FROM prix_paliers ORDER BY id');
+  const baremes = await q<BaremeDroitTimbre>(
+    'SELECT * FROM baremes_droit_timbre ORDER BY date_effet'
+  );
+  if (baremes.length > 0) {
+    store.baremes_droit_timbre = baremes.map((bareme) => ({
+      ...bareme,
+      plafond: bareme.plafond === null ? null : Number(bareme.plafond),
+      seuil_minimum: Number(bareme.seuil_minimum),
+      minimum_perception: Number(bareme.minimum_perception),
+      actif: Number(bareme.actif),
+      tranches: Array.isArray(bareme.tranches) ? bareme.tranches : [],
+    }));
+  }
 
   const bvRows = await q<Omit<BonVente, 'lignes'>>('SELECT * FROM bons_vente ORDER BY id');
   const lvRows = await q<LigneVente>('SELECT * FROM lignes_vente ORDER BY id');
@@ -1630,6 +1690,7 @@ async function hydrateFromPostgres(): Promise<void> {
   }
   store.bons_vente = bvRows.map((b) => ({
     ...b,
+    droit_timbre: Number(b.droit_timbre || 0),
     montant_recu: b.montant_recu ?? null,
     rendu_monnaie: b.rendu_monnaie ?? null,
     mode_reglement: b.mode_reglement ?? null,
@@ -1659,15 +1720,15 @@ async function hydrateFromPostgres(): Promise<void> {
     remise: Number(dv.remise || 0),
     lignes: Array.isArray(dv.lignes) ? dv.lignes : [],
   }));
-  store.versements_clients = await q<VersementClient>(
+  store.versements_clients = (await q<VersementClient>(
     'SELECT * FROM versements_clients ORDER BY id'
-  );
+  )).map((v) => ({ ...v, droit_timbre: Number(v.droit_timbre || 0) }));
   store.versements_fournisseurs = await q<VersementFournisseur>(
     'SELECT * FROM versements_fournisseurs ORDER BY id'
   );
-  store.versements_prospects = await q<VersementProspect>(
+  store.versements_prospects = (await q<VersementProspect>(
     'SELECT * FROM versements_prospects ORDER BY id'
-  );
+  )).map((v) => ({ ...v, droit_timbre: Number(v.droit_timbre || 0) }));
   store.versements_vendeurs = await q<VersementVendeur>(
     'SELECT * FROM versements_vendeurs ORDER BY id'
   );
@@ -1741,6 +1802,7 @@ async function hydrateFromPostgres(): Promise<void> {
     await q<MouvementCaisse>('SELECT * FROM mouvements_caisse ORDER BY id')
   ).map((m) => ({
     ...m,
+    droit_timbre: Number(m.droit_timbre || 0),
     montant: Number(m.montant || 0),
     solde_avant: Number(m.solde_avant || 0),
     solde_apres: Number(m.solde_apres || 0),
@@ -1809,6 +1871,7 @@ async function hydrateFromPostgres(): Promise<void> {
     fournisseurs: Math.max(0, ...store.fournisseurs.map((x) => x.id)),
     prix_speciaux_clients: Math.max(0, ...store.prix_speciaux_clients.map((x) => x.id)),
     prix_paliers: Math.max(0, ...store.prix_paliers.map((x) => x.id)),
+    baremes_droit_timbre: Math.max(0, ...store.baremes_droit_timbre.map((x) => x.id)),
     bons_vente: Math.max(0, ...store.bons_vente.map((x) => x.id)),
     lignes_vente: Math.max(0, ...lvRows.map((x) => x.id)),
     bons_achat: Math.max(0, ...store.bons_achat.map((x) => x.id)),
@@ -1924,6 +1987,7 @@ export async function initPostgresStore(): Promise<void> {
           fournisseurs: store.fournisseurs,
           prix_speciaux_clients: store.prix_speciaux_clients,
           prix_paliers: store.prix_paliers,
+          baremes_droit_timbre: store.baremes_droit_timbre,
           bons_vente: store.bons_vente,
           bons_achat: store.bons_achat,
           factures: store.factures,
@@ -1957,6 +2021,9 @@ export async function initPostgresStore(): Promise<void> {
         if (!nonEmpty.has('fournisseurs')) store.fournisseurs = backup.fournisseurs;
         if (!nonEmpty.has('prix_speciaux_clients')) store.prix_speciaux_clients = backup.prix_speciaux_clients;
         if (!nonEmpty.has('prix_paliers')) store.prix_paliers = backup.prix_paliers;
+        if (!nonEmpty.has('baremes_droit_timbre')) {
+          store.baremes_droit_timbre = backup.baremes_droit_timbre;
+        }
         if (!nonEmpty.has('bons_vente')) store.bons_vente = backup.bons_vente;
         if (!nonEmpty.has('bons_achat')) store.bons_achat = backup.bons_achat;
         if (!nonEmpty.has('factures')) store.factures = backup.factures;

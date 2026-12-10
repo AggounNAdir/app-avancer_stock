@@ -33,6 +33,9 @@ import {
 import type { ControleLigne } from '../prixLigne.ts';
 import type { ProfilEntreprise, Utilisateur } from '../store.ts';
 import { store } from '../store.ts';
+import {
+  calculerDroitTimbrePaiement,
+} from '../droitTimbre.ts';
 import { requireAdminUser } from './portalApi.ts';
 import { depotsCaissesRouter } from './depotsCaissesApi.ts';
 import { bureauExtrasRouter } from './bureauExtrasApi.ts';
@@ -741,6 +744,11 @@ bureauRouter.post('/clients', checkPage('clients'), (req: AdminReq, res) => {
     tel: String(b.tel || ''),
     email: String(b.email || ''),
     ville: String(b.ville || ''),
+    nif: String(b.nif || '').trim(),
+    nis: String(b.nis || '').trim(),
+    rc: String(b.rc || b.nrc || '').trim(),
+    nrc: String(b.nrc || b.rc || '').trim(),
+    ai: String(b.ai || '').trim(),
     solde: Number(b.solde || 0),
     niveau_prix: b.niveau_prix || 'detail',
     portail_actif: b.portail_actif ? 1 : 0,
@@ -796,10 +804,19 @@ bureauRouter.put('/clients/:id', checkPage('clients'), (req: AdminReq, res) => {
   }
   const b = req.body || {};
   if (b.nom !== undefined) client.nom = String(b.nom).trim();
-  if (b.tel !== undefined) client.tel = String(b.tel || '');
+  if (b.tel !== undefined || b.telephone !== undefined)
+    client.tel = String(b.tel ?? b.telephone ?? '');
   if (b.adresse !== undefined) client.adresse = String(b.adresse || '');
   if (b.email !== undefined) client.email = String(b.email || '');
   if (b.ville !== undefined) client.ville = String(b.ville || '');
+  if (b.nif !== undefined) client.nif = String(b.nif || '').trim();
+  if (b.nis !== undefined) client.nis = String(b.nis || '').trim();
+  if (b.rc !== undefined || b.nrc !== undefined) {
+    const rc = String(b.rc ?? b.nrc ?? '').trim();
+    client.rc = rc;
+    client.nrc = rc;
+  }
+  if (b.ai !== undefined) client.ai = String(b.ai || '').trim();
   if (b.niveau_prix !== undefined) client.niveau_prix = b.niveau_prix;
   if (b.portail_actif !== undefined)
     client.portail_actif = b.portail_actif ? 1 : 0;
@@ -1026,6 +1043,9 @@ bureauRouter.get('/bons-vente', checkPage('bons_vente'), (_req, res) => {
           client_tel: client?.tel || '',
           client_email: client?.email || '',
           client_nif: client?.nif || '',
+          client_nis: client?.nis || '',
+          client_rc: client?.rc || client?.nrc || '',
+          client_ai: client?.ai || '',
           client_solde: Number(client?.solde ?? 0),
           facture_numero: facture?.numero || null,
           total_cartons: Number(totalCartons.toFixed(2)),
@@ -1171,21 +1191,43 @@ bureauRouter.post(
       b.montant_recu !== undefined &&
       b.montant_recu !== null &&
       b.montant_recu !== '';
-    const montantRecuRaw = hasMontantRecu
+    const montantRecuInput = hasMontantRecu
       ? Math.max(0, Number(b.montant_recu || 0))
-      : Math.max(0, Number(b.montant_verse || 0));
+      : undefined;
     const rawVerse =
       b.montant_verse !== undefined &&
       b.montant_verse !== null &&
       b.montant_verse !== ''
         ? Math.max(0, Number(b.montant_verse || 0))
-        : montantRecuRaw;
+        : montantRecuInput || 0;
     const montantVerse = Number(Math.min(totalTTC, rawVerse).toFixed(2));
     const reste = Number((totalTTC - montantVerse).toFixed(2));
-    const renduMonnaie = hasMontantRecu
-      ? Math.max(0, Number((montantRecuRaw - totalTTC).toFixed(2)))
-      : Math.max(0, Number((rawVerse - totalTTC).toFixed(2)));
     const modeReglement = String(b.mode_reglement || 'Espèces');
+    const droitTimbre = calculerDroitTimbrePaiement(
+      montantVerse,
+      modeReglement,
+      today,
+      store.baremes_droit_timbre
+    );
+    const montantEncaisseAttendu = Number((montantVerse + droitTimbre).toFixed(2));
+    if (
+      hasMontantRecu &&
+      droitTimbre > 0 &&
+      (montantRecuInput ?? 0) + 0.005 < montantEncaisseAttendu
+    ) {
+      res.status(400).json({
+        detail: `Le montant reçu doit couvrir le règlement et le droit de timbre (${montantEncaisseAttendu.toFixed(2)} DA).`,
+        droit_timbre: droitTimbre,
+        montant_a_encaisser: montantEncaisseAttendu,
+      });
+      return;
+    }
+    const montantRecuRaw =
+      montantRecuInput ?? montantEncaisseAttendu;
+    const montantDu = droitTimbre > 0 ? montantEncaisseAttendu : totalTTC;
+    const renduMonnaie = hasMontantRecu
+      ? Math.max(0, Number((montantRecuRaw - montantDu).toFixed(2)))
+      : 0;
 
     const creditCheck = verifierPlafondCredit(client, reste, {
       forcerAdmin: Boolean(b.forcer_plafond),
@@ -1250,6 +1292,7 @@ bureauRouter.post(
         caisse_id: caisseId,
         caisse_nom: caisseNom,
         montant: montantVerse,
+        droit_timbre: droitTimbre,
         mode: modeReglement,
         reference: numero,
       });
@@ -1257,7 +1300,8 @@ bureauRouter.post(
         caisse_id: caisseId,
         sens: 'ENTREE',
         type_operation: b.pos_comptoir ? 'VENTE_POS' : 'VENTE_ENCAISSEMENT',
-        montant: montantVerse,
+        montant: montantVerse + droitTimbre,
+        droit_timbre: droitTimbre,
         mode: modeReglement,
         document_type: 'bon_vente',
         document_id: bonId,
@@ -1287,6 +1331,7 @@ bureauRouter.post(
       remise_montant: remiseMontant,
       remise_motif: b.remise_motif || null,
       montant_verse: montantVerse,
+      droit_timbre: droitTimbre,
       montant_recu: Number(montantRecuRaw.toFixed(2)),
       rendu_monnaie: renduMonnaie,
       mode_reglement: modeReglement,
@@ -1587,12 +1632,37 @@ bureauRouter.post(
 bureauRouter.get('/factures', checkPage('factures'), (_req, res) => {
   res.json(
     store.factures
-      .map((f) => ({
-        ...f,
-        client_nom: store.clients.find((c) => c.id === f.client_id)?.nom || '',
-        bon_numero:
-          store.bons_vente.find((b) => b.id === f.bon_vente_id)?.numero || '',
-      }))
+      .map((f) => {
+        const client = store.clients.find((c) => c.id === f.client_id);
+        const bon = store.bons_vente.find((b) => b.id === f.bon_vente_id);
+        return {
+          ...f,
+          client_nom: client?.nom || '',
+          client_nif: f.client_nif ?? client?.nif ?? '',
+          client_nis: f.client_nis ?? client?.nis ?? '',
+          client_rc: f.client_rc ?? client?.rc ?? client?.nrc ?? '',
+          client_ai: f.client_ai ?? client?.ai ?? '',
+          droit_timbre: f.droit_timbre ?? bon?.droit_timbre ?? 0,
+          emetteur_nif:
+            f.emetteur_nif ??
+            store.profils_entreprise.find((p) => p.est_defaut === 1)?.nif ??
+            '',
+          emetteur_nis:
+            f.emetteur_nis ??
+            store.profils_entreprise.find((p) => p.est_defaut === 1)?.nis ??
+            '',
+          emetteur_rc:
+            f.emetteur_rc ??
+            store.profils_entreprise.find((p) => p.est_defaut === 1)?.registre_commerce ??
+            store.profils_entreprise.find((p) => p.est_defaut === 1)?.nrc ??
+            '',
+          emetteur_ai:
+            f.emetteur_ai ??
+            store.profils_entreprise.find((p) => p.est_defaut === 1)?.art_imp ??
+            '',
+          bon_numero: bon?.numero || '',
+        };
+      })
       .sort((a, b) => b.id - a.id)
   );
 });
@@ -1621,6 +1691,36 @@ bureauRouter.post('/factures', checkPage('factures'), (req: AdminReq, res) => {
     res.status(409).json({ detail: 'Ce bon est déjà facturé par une facture active.' });
     return;
   }
+  // ⛔ Validation des identifiants fiscaux avant émission
+  const client = store.clients.find((c) => c.id === bon.client_id);
+  if (!client) {
+    res.status(404).json({ detail: 'Client introuvable.' });
+    return;
+  }
+  const profilEmetteur =
+    store.profils_entreprise.find((p) => p.est_defaut === 1 && p.actif !== 0) ||
+    store.profils_entreprise.find((p) => p.actif !== 0) ||
+    store.profils_entreprise[0];
+  const clientNif = String(client.nif || '').trim();
+  const clientRc = String(client.rc || client.nrc || '').trim();
+  const emetteurNif = String(profilEmetteur?.nif || '').trim();
+  const emetteurRc = String(
+    profilEmetteur?.registre_commerce || profilEmetteur?.nrc || ''
+  ).trim();
+  const missing: string[] = [];
+  if (!clientNif) missing.push('NIF client');
+  if (!clientRc) missing.push('RC client');
+  if (!emetteurNif) missing.push('NIF émetteur');
+  if (!emetteurRc) missing.push('RC émetteur');
+  if (missing.length > 0) {
+    res.status(400).json({
+      detail:
+        `Impossible d'émettre la facture fiscale : identifiants obligatoires manquants (${missing.join(
+          ', '
+        )}). Veuillez compléter les informations du client et de l’émetteur.`,
+    });
+    return;
+  }
   const today = String(req.body?.date_facture || new Date().toISOString().slice(0, 10));
   const tvaReelle =
     bon.total_ht > 0
@@ -1634,7 +1734,16 @@ bureauRouter.post('/factures', checkPage('factures'), (req: AdminReq, res) => {
     client_id: bon.client_id,
     total_ht: bon.total_ht,
     tva: tvaReelle,
-    total_ttc: bon.total_ttc,
+    total_ttc: Number((bon.total_ttc + Number(bon.droit_timbre || 0)).toFixed(2)),
+    droit_timbre: Number(bon.droit_timbre || 0),
+    client_nif: clientNif,
+    client_nis: String(client.nis || '').trim(),
+    client_rc: clientRc,
+    client_ai: String(client.ai || '').trim(),
+    emetteur_nif: emetteurNif,
+    emetteur_nis: String(profilEmetteur?.nis || '').trim(),
+    emetteur_rc: emetteurRc,
+    emetteur_ai: String(profilEmetteur?.art_imp || '').trim(),
     statut: 'Émise',
     type_facture: 'FACTURE' as const,
     facture_origine_id: null,
@@ -1928,6 +2037,12 @@ bureauRouter.post('/versements', checkPage('versements'), (req: AdminReq, res) =
     caisse_nom: caisseNom,
     montant,
     mode: String(b.mode || 'Espèces'),
+    droit_timbre: calculerDroitTimbrePaiement(
+      montant,
+      String(b.mode || 'Espèces'),
+      today,
+      store.baremes_droit_timbre
+    ),
     reference: b.reference || null,
   };
   store.versements_clients.push(v);
@@ -1936,7 +2051,8 @@ bureauRouter.post('/versements', checkPage('versements'), (req: AdminReq, res) =
     caisse_id: caisseId,
     sens: 'ENTREE',
     type_operation: 'VERSEMENT_CLIENT',
-    montant,
+    montant: montant + v.droit_timbre,
+    droit_timbre: v.droit_timbre,
     mode: v.mode,
     document_type: 'versement_client',
     document_id: v.id,

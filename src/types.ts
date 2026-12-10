@@ -62,6 +62,10 @@ export interface Client {
   telephone: string;
   adresse: string;
   ville: string;
+  nif?: string;
+  nis?: string;
+  rc?: string;
+  ai?: string;
   solde: number;
   plafond_credit: number; // 0 = illimité
   bloquer_si_depasse: number; // 0 ou 1

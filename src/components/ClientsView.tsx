@@ -6,6 +6,7 @@ import { StoreData, Client } from '../types';
 interface ClientsViewProps {
   data: StoreData;
   onRefresh: () => void;
+  initialFiscaux?: { nif?: string; nis?: string; rc?: string; ai?: string };
 }
 
 export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => {
@@ -21,6 +22,10 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
     telephone: '0550000000',
     adresse: '',
     ville: 'Alger',
+    nif: '',
+    nis: '',
+    rc: '',
+    ai: '',
     plafond_credit: 150000,
     bloquer_si_depasse: 1,
     type_client: 'Gros'
@@ -143,6 +148,12 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
                     <td className="p-4">
                       <span className="block font-semibold text-slate-700">{c.telephone}</span>
                       <span className="text-xs text-slate-400">{c.ville}</span>
+                      <div className="mt-1 text-xs">
+                        {c.nif && <span className="font-mono text-indigo-600">NIF: {c.nif}</span>}
+                        {c.nis && <span className="ml-2 font-mono text-indigo-600">NIS: {c.nis}</span>}
+                        {c.rc && <span className="ml-2 font-mono text-indigo-600">RC: {c.rc}</span>}
+                        {c.ai && <span className="ml-2 font-mono text-indigo-600">AI: {c.ai}</span>}
+                      </div>
                     </td>
                     <td className="p-4 font-black text-slate-900">
                       {c.solde.toLocaleString()} {" "}{translateStatic("DA")}{isOver && (
@@ -236,6 +247,46 @@ export const ClientsView: React.FC<ClientsViewProps> = ({ data, onRefresh }) => 
                     type="text"
                     value={form.ville}
                     onChange={e => setForm({ ...form, ville: e.target.value })}
+                    className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("NIF")}</label>
+                  <input
+                    type="text"
+                    value={form.nif}
+                    onChange={e => setForm({ ...form, nif: e.target.value })}
+                    className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("NIS")}</label>
+                  <input
+                    type="text"
+                    value={form.nis}
+                    onChange={e => setForm({ ...form, nis: e.target.value })}
+                    className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("RC")}</label>
+                  <input
+                    type="text"
+                    value={form.rc}
+                    onChange={e => setForm({ ...form, rc: e.target.value })}
+                    className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{translateStatic("AI")}</label>
+                  <input
+                    type="text"
+                    value={form.ai}
+                    onChange={e => setForm({ ...form, ai: e.target.value })}
                     className="w-full p-2.5 border border-slate-200 rounded-xl text-sm"
                   />
                 </div>

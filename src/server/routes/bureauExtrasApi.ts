@@ -3,6 +3,7 @@ import path from 'node:path';
 import express from 'express';
 import type { Request, Response } from 'express';
 import { hashPassword, verifyPassword } from '../security.ts';
+import { sceller } from '../auditChain.ts';
 import { peut, peutVoirPage, ROLES } from '../rbac.ts';
 import {
   ajouterAudit,
@@ -51,11 +52,147 @@ import type {
 } from '../store.ts';
 import { store, normaliserMarque } from '../store.ts';
 import { forceSyncPostgres, isPostgresActive } from '../db/postgres.ts';
+import {
+  calculerDroitTimbrePaiement,
+  validerBaremeDroitTimbre,
+  type BaremeDroitTimbre,
+} from '../droitTimbre.ts';
 
 export const bureauExtrasRouter = express.Router();
 
 interface AdminReq extends Request {
   adminUser?: Utilisateur;
+}
+
+const CONFIRMATION_RESET_PRODUCTION = 'JE CONFIRME LA SUPPRESSION DEFINITIVE';
+
+bureauExtrasRouter.get(
+  '/parametres/baremes-droit-timbre',
+  checkPage('versements'),
+  (_req, res) => {
+    res.json(
+      [...store.baremes_droit_timbre].sort((a, b) =>
+        b.date_effet.localeCompare(a.date_effet)
+      )
+    );
+  }
+);
+
+bureauExtrasRouter.post(
+  '/parametres/baremes-droit-timbre',
+  checkPage('profils'),
+  (req: AdminReq, res) => {
+    if (forbidReadOnly(req, res)) return;
+    if (req.adminUser?.role !== 'admin') {
+      res.status(403).json({ detail: 'Seul un administrateur peut configurer le barème.' });
+      return;
+    }
+    const body = req.body || {};
+    const bareme: Omit<BaremeDroitTimbre, 'id' | 'source' | 'actif'> = {
+      date_effet: String(body.date_effet || ''),
+      seuil_minimum: Number(body.seuil_minimum),
+      minimum_perception: Number(body.minimum_perception),
+      plafond:
+        body.plafond === null || body.plafond === ''
+          ? null
+          : Number(body.plafond),
+      tranches: Array.isArray(body.tranches)
+        ? body.tranches.map((tranche: any) => ({
+            plafond:
+              tranche.plafond === null || tranche.plafond === ''
+                ? null
+                : Number(tranche.plafond),
+            taux_par_100: Number(tranche.taux_par_100),
+          }))
+        : [],
+    };
+    const erreur = validerBaremeDroitTimbre(bareme);
+    if (erreur) {
+      res.status(400).json({ detail: erreur });
+      return;
+    }
+    const existant = store.baremes_droit_timbre.find(
+      (entry) => entry.date_effet === bareme.date_effet
+    );
+    if (existant && !existant.source.toLowerCase().includes('à confirmer')) {
+      res.status(409).json({ detail: 'Un barème existe déjà pour cette date d’effet.' });
+      return;
+    }
+    if (existant) {
+      Object.assign(existant, bareme, {
+        source: `Barème confirmé/configuré par ${req.adminUser!.nom_complet}`,
+        actif: 1,
+      });
+      res.json(existant);
+      return;
+    }
+    const nouveau: BaremeDroitTimbre = {
+      ...bareme,
+      id: store.nextId('baremes_droit_timbre'),
+      source: `Configuration administrateur (${req.adminUser.nom_complet})`,
+      actif: 1,
+    };
+    store.baremes_droit_timbre.push(nouveau);
+    res.status(201).json(nouveau);
+  }
+);
+
+async function ecrireAuditPrealableProduction(
+  action: string,
+  utilisateur: string,
+  details: string
+): Promise<string> {
+  ajouterAudit({
+    action,
+    utilisateur,
+    cible_type: 'system',
+    details,
+  });
+  sceller(store.journal_audit);
+  const entree = [...store.journal_audit].sort((a, b) => a.id - b.id).slice(-1)[0];
+  if (!entree?.hash) {
+    throw new Error('Impossible de sceller l’autorisation dans le journal SHA-256.');
+  }
+  if (isPostgresActive()) await forceSyncPostgres();
+  return entree.hash;
+}
+
+async function verifierEtJournaliserResetProduction(
+  req: AdminReq,
+  res: Response,
+  action: string,
+  details: string
+): Promise<string | null | undefined> {
+  if (process.env.NODE_ENV !== 'production') return undefined;
+  if (process.env.FORCE_PRODUCTION_RESET !== '1') {
+    res.status(409).json({
+      detail: 'Cette opération est désactivée en production.',
+    });
+    return null;
+  }
+  if (
+    req.body?.confirm_production_action !== true ||
+    req.body?.confirmation_text !== CONFIRMATION_RESET_PRODUCTION
+  ) {
+    res.status(409).json({
+      detail: `Double confirmation requise : cochez la confirmation et saisissez « ${CONFIRMATION_RESET_PRODUCTION} ».`,
+    });
+    return null;
+  }
+  try {
+    return await ecrireAuditPrealableProduction(
+      action,
+      req.adminUser?.nom_complet || 'Administrateur',
+      details
+    );
+  } catch (err) {
+    res.status(503).json({
+      detail: `Journal d’audit préalable indisponible : ${
+        err instanceof Error ? err.message : 'erreur inconnue'
+      }`,
+    });
+    return null;
+  }
 }
 
 function checkPage(pageKey: string) {
@@ -476,6 +613,21 @@ bureauExtrasRouter.put('/bons-vente/:id', checkPage('bons_vente'), (req: AdminRe
     res.status(404).json({ detail: 'Bon introuvable.' });
     return;
   }
+  // ⛔ Bloquer modification si bonAlreadyFacturé (facture validée y fait référence)
+  const factureDejaExiste = store.factures.some(
+    (f) =>
+      f.bon_vente_id === bon.id &&
+      f.type_facture !== 'AVOIR' &&
+      f.statut !== 'Annulée par avoir' &&
+      f.statut !== 'Annulée'
+  );
+  if (factureDejaExiste) {
+    res.status(409).json({
+      detail:
+        'Ce bon de vente est déjà facturé. Modification impossible. Veuillez passer par un avoir.',
+    });
+    return;
+  }
   const b = req.body || {};
   const newClientId = Number(b.client_id || bon.client_id);
   const newClient = store.clients.find((c) => c.id === newClientId);
@@ -820,6 +972,21 @@ bureauExtrasRouter.delete(
       return;
     }
     const bon = store.bons_vente[idx];
+    // ⛔ Bloquer suppression si bonAlreadyFacturé
+    const factureDejaExiste = store.factures.some(
+      (f) =>
+        f.bon_vente_id === bon.id &&
+        f.type_facture !== 'AVOIR' &&
+        f.statut !== 'Annulée par avoir' &&
+        f.statut !== 'Annulée'
+    );
+    if (factureDejaExiste) {
+      res.status(409).json({
+        detail:
+          'Ce bon de vente est déjà facturé. Suppression impossible. Veuillez passer par un avoir.',
+      });
+      return;
+    }
     if (bon.statut !== 'Annulé') {
       const client = store.clients.find((c) => c.id === bon.client_id);
       if (client && client.code !== 'CLT-COMPTOIR') {
@@ -1245,6 +1412,15 @@ bureauExtrasRouter.post('/factures/:id/avoir', checkPage('factures'), (req: Admi
     total_ht: Number((-Math.abs(fac.total_ht)).toFixed(2)),
     tva: fac.tva,
     total_ttc: Number((-Math.abs(fac.total_ttc)).toFixed(2)),
+    droit_timbre: -Math.abs(Number(fac.droit_timbre || 0)),
+    client_nif: fac.client_nif,
+    client_nis: fac.client_nis,
+    client_rc: fac.client_rc,
+    client_ai: fac.client_ai,
+    emetteur_nif: fac.emetteur_nif,
+    emetteur_nis: fac.emetteur_nis,
+    emetteur_rc: fac.emetteur_rc,
+    emetteur_ai: fac.emetteur_ai,
     statut: 'Émise',
     type_facture: 'AVOIR',
     facture_origine_id: fac.id,
@@ -1755,6 +1931,12 @@ bureauExtrasRouter.post(
         res.status(404).json({ detail: 'Prospect introuvable.' });
         return;
       }
+      const droitTimbre = calculerDroitTimbrePaiement(
+        montant,
+        mode,
+        today,
+        store.baremes_droit_timbre
+      );
       const v = {
         id: store.nextId('versements_prospects'),
         numero: prochainNumero(`VP-${today.replace(/-/g, '')}-`
@@ -1765,6 +1947,7 @@ bureauExtrasRouter.post(
         caisse_id: caisseId,
         caisse_nom: caisseNom,
         montant,
+        droit_timbre: droitTimbre,
         mode,
         reference,
       };
@@ -1774,7 +1957,8 @@ bureauExtrasRouter.post(
         caisse_id: caisseId,
         sens: 'ENTREE',
         type_operation: 'VERSEMENT_PROSPECT',
-        montant,
+        montant: montant + droitTimbre,
+        droit_timbre: droitTimbre,
         mode,
         document_type: 'versement_prospect',
         document_id: v.id,
@@ -1836,6 +2020,12 @@ bureauExtrasRouter.post(
       res.status(404).json({ detail: 'Client introuvable.' });
       return;
     }
+    const droitTimbre = calculerDroitTimbrePaiement(
+      montant,
+      mode,
+      today,
+      store.baremes_droit_timbre
+    );
     const v = {
       id: store.nextId('versements_clients'),
       numero: prochainNumero(`VC-${today.replace(/-/g, '')}-`
@@ -1845,6 +2035,7 @@ bureauExtrasRouter.post(
       caisse_id: caisseId,
       caisse_nom: caisseNom,
       montant,
+      droit_timbre: droitTimbre,
       mode,
       reference,
       observations,
@@ -1855,7 +2046,8 @@ bureauExtrasRouter.post(
       caisse_id: caisseId,
       sens: 'ENTREE',
       type_operation: 'VERSEMENT_CLIENT',
-      montant,
+      montant: montant + droitTimbre,
+      droit_timbre: droitTimbre,
       mode,
       document_type: 'versement_client',
       document_id: v.id,
@@ -1889,6 +2081,9 @@ bureauExtrasRouter.put(
       }
       const c = store.clients.find((x) => x.id === v.client_id);
       const oldMontant = v.montant;
+      const oldDroitTimbre = Number(v.droit_timbre || 0);
+      const oldMode = v.mode;
+      const oldDate = v.date_vers;
       const oldCaisseId = resolveCaisseId(v.caisse_id);
       const nextCaisseId = b.caisse_id !== undefined ? resolveCaisseId(b.caisse_id) : oldCaisseId;
       const finalMontant = nextMontant !== undefined ? nextMontant : oldMontant;
@@ -1902,13 +2097,27 @@ bureauExtrasRouter.put(
       if (b.observations !== undefined) v.observations = b.observations || null;
       v.caisse_id = nextCaisseId;
       v.caisse_nom = getCaisseNom(nextCaisseId);
-      if (oldCaisseId !== nextCaisseId || Math.abs(oldMontant - finalMontant) > 0.005) {
+      const nextDroitTimbre = calculerDroitTimbrePaiement(
+        finalMontant,
+        v.mode,
+        v.date_vers,
+        store.baremes_droit_timbre
+      );
+      v.droit_timbre = nextDroitTimbre;
+      if (
+        oldCaisseId !== nextCaisseId ||
+        Math.abs(oldMontant - finalMontant) > 0.005 ||
+        Math.abs(oldDroitTimbre - nextDroitTimbre) > 0.005 ||
+        oldMode !== v.mode ||
+        oldDate !== v.date_vers
+      ) {
         enregistrerMouvementCaisse({
           caisse_id: oldCaisseId,
           sens: 'SORTIE',
           type_operation: 'MODIF_VERSEMENT_ANNUL',
-          montant: oldMontant,
-          mode: v.mode,
+          montant: oldMontant + oldDroitTimbre,
+          droit_timbre: oldDroitTimbre,
+          mode: oldMode,
           document_type: 'versement_client',
           document_id: v.id,
           document_numero: v.numero,
@@ -1920,7 +2129,8 @@ bureauExtrasRouter.put(
           caisse_id: nextCaisseId,
           sens: 'ENTREE',
           type_operation: 'VERSEMENT_CLIENT',
-          montant: finalMontant,
+          montant: finalMontant + nextDroitTimbre,
+          droit_timbre: nextDroitTimbre,
           mode: v.mode,
           document_type: 'versement_client',
           document_id: v.id,
@@ -1993,6 +2203,9 @@ bureauExtrasRouter.put(
       }
       const p = store.prospects_clients.find((x) => x.id === v.prospect_id);
       const oldMontant = v.montant;
+      const oldDroitTimbre = Number(v.droit_timbre || 0);
+      const oldMode = v.mode;
+      const oldDate = v.date_vers;
       const oldCaisseId = resolveCaisseId(v.caisse_id);
       const nextCaisseId = b.caisse_id !== undefined ? resolveCaisseId(b.caisse_id) : oldCaisseId;
       const finalMontant = nextMontant !== undefined ? nextMontant : oldMontant;
@@ -2005,13 +2218,27 @@ bureauExtrasRouter.put(
       if (b.reference !== undefined) v.reference = b.reference || null;
       v.caisse_id = nextCaisseId;
       v.caisse_nom = getCaisseNom(nextCaisseId);
-      if (oldCaisseId !== nextCaisseId || Math.abs(oldMontant - finalMontant) > 0.005) {
+      const nextDroitTimbre = calculerDroitTimbrePaiement(
+        finalMontant,
+        v.mode,
+        v.date_vers,
+        store.baremes_droit_timbre
+      );
+      v.droit_timbre = nextDroitTimbre;
+      if (
+        oldCaisseId !== nextCaisseId ||
+        Math.abs(oldMontant - finalMontant) > 0.005 ||
+        Math.abs(oldDroitTimbre - nextDroitTimbre) > 0.005 ||
+        oldMode !== v.mode ||
+        oldDate !== v.date_vers
+      ) {
         enregistrerMouvementCaisse({
           caisse_id: oldCaisseId,
           sens: 'SORTIE',
           type_operation: 'MODIF_VERSEMENT_ANNUL',
-          montant: oldMontant,
-          mode: v.mode,
+          montant: oldMontant + oldDroitTimbre,
+          droit_timbre: oldDroitTimbre,
+          mode: oldMode,
           document_type: 'versement_prospect',
           document_id: v.id,
           document_numero: v.numero,
@@ -2023,7 +2250,8 @@ bureauExtrasRouter.put(
           caisse_id: nextCaisseId,
           sens: 'ENTREE',
           type_operation: 'VERSEMENT_PROSPECT',
-          montant: finalMontant,
+          montant: finalMontant + nextDroitTimbre,
+          droit_timbre: nextDroitTimbre,
           mode: v.mode,
           document_type: 'versement_prospect',
           document_id: v.id,
@@ -2105,7 +2333,8 @@ bureauExtrasRouter.delete(
         caisse_id: v.caisse_id,
         sens: 'SORTIE',
         type_operation: 'SUPPRESSION_VERSEMENT',
-        montant: v.montant,
+        montant: v.montant + Number(v.droit_timbre || 0),
+        droit_timbre: Number(v.droit_timbre || 0),
         mode: v.mode,
         document_type: 'versement_client',
         document_id: v.id,
@@ -2157,7 +2386,8 @@ bureauExtrasRouter.delete(
         caisse_id: v.caisse_id,
         sens: 'SORTIE',
         type_operation: 'SUPPRESSION_VERSEMENT',
-        montant: v.montant,
+        montant: v.montant + Number(v.droit_timbre || 0),
+        droit_timbre: Number(v.droit_timbre || 0),
         mode: v.mode,
         document_type: 'versement_prospect',
         document_id: v.id,
@@ -3541,7 +3771,7 @@ bureauExtrasRouter.put('/profils-documents', checkPage('profils'), (req: AdminRe
 bureauExtrasRouter.post(
   '/systeme/reinitialiser',
   checkPage('profils'),
-  (req: AdminReq, res) => {
+  async (req: AdminReq, res) => {
     if (req.adminUser?.role !== 'admin') {
       res.status(403).json({ detail: 'Réservé aux administrateurs.' });
       return;
@@ -3551,15 +3781,32 @@ bureauExtrasRouter.post(
       res.status(401).json({ detail: 'Mot de passe administrateur incorrect.' });
       return;
     }
-    store.resetOperationalData(req.adminUser.nom_complet);
-    res.json({ ok: true });
+    const preuveAudit = await verifierEtJournaliserResetProduction(
+      req,
+      res,
+      'AUTORISATION_REINITIALISATION_PRODUCTION',
+      'Double confirmation et mot de passe administrateur validés avant réinitialisation.'
+    );
+    if (process.env.NODE_ENV === 'production' && !preuveAudit) return;
+    try {
+      store.resetOperationalData(req.adminUser.nom_complet, preuveAudit || undefined);
+      sceller(store.journal_audit);
+      if (isPostgresActive()) await forceSyncPostgres();
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(503).json({
+        detail: `Réinitialisation non confirmée : ${
+          err instanceof Error ? err.message : 'erreur inconnue'
+        }`,
+      });
+    }
   }
 );
 
 bureauExtrasRouter.post(
   '/systeme/vider-donnees-test',
   checkPage('profils'),
-  (req: AdminReq, res) => {
+  async (req: AdminReq, res) => {
     if (req.adminUser?.role !== 'admin') {
       res.status(403).json({ detail: 'Réservé aux administrateurs.' });
       return;
@@ -3569,6 +3816,13 @@ bureauExtrasRouter.post(
       res.status(401).json({ detail: 'Mot de passe administrateur incorrect.' });
       return;
     }
+    const preuveAudit = await verifierEtJournaliserResetProduction(
+      req,
+      res,
+      'AUTORISATION_VIDAGE_PRODUCTION',
+      'Double confirmation et mot de passe administrateur validés avant vidage des données.'
+    );
+    if (process.env.NODE_ENV === 'production' && !preuveAudit) return;
     try {
       ensureBackupsDir();
       const snap = store.exportBackupSnapshot(req.adminUser.nom_complet);
@@ -3579,14 +3833,28 @@ bureauExtrasRouter.post(
     }
 
     const b = req.body || {};
-    const stats = store.wipeTestEntities(req.adminUser.nom_complet, {
-      clearProduits: b.clear_produits !== false,
-      clearClients: b.clear_clients !== false,
-      keepComptoir: b.keep_comptoir !== false,
-      clearFournisseurs: b.clear_fournisseurs !== false,
-      clearTransactions: b.clear_transactions !== false,
-    });
-    res.json({ ok: true, ...stats });
+    try {
+      const stats = store.wipeTestEntities(
+        req.adminUser.nom_complet,
+        {
+          clearProduits: b.clear_produits !== false,
+          clearClients: b.clear_clients !== false,
+          keepComptoir: b.keep_comptoir !== false,
+          clearFournisseurs: b.clear_fournisseurs !== false,
+          clearTransactions: b.clear_transactions !== false,
+        },
+        preuveAudit || undefined
+      );
+      sceller(store.journal_audit);
+      if (isPostgresActive()) await forceSyncPostgres();
+      res.json({ ok: true, ...stats });
+    } catch (err) {
+      res.status(503).json({
+        detail: `Vidage non confirmé : ${
+          err instanceof Error ? err.message : 'erreur inconnue'
+        }`,
+      });
+    }
   }
 );
 

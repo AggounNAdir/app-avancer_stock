@@ -39,6 +39,7 @@ export function enregistrerMouvementCaisse(params: {
   sens: 'ENTREE' | 'SORTIE';
   type_operation: string;
   montant: number;
+  droit_timbre?: number;
   mode?: string;
   document_type?: string | null;
   document_id?: number | null;
@@ -84,6 +85,7 @@ export function enregistrerMouvementCaisse(params: {
     sens: params.sens,
     type_operation: params.type_operation,
     montant,
+    droit_timbre: r2(Math.max(0, Number(params.droit_timbre || 0))),
     solde_avant: soldeAvant,
     solde_apres: soldeApres,
     mode: params.mode || 'Espèces',

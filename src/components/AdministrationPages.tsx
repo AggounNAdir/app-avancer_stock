@@ -533,9 +533,11 @@ export function ProfilDocsAndSystemSection({
   });
   const [showResetModal, setShowResetModal] = useState(false);
   const [adminPwd, setAdminPwd] = useState('');
+  const [resetConfirmationText, setResetConfirmationText] = useState('');
   const [resetError, setResetError] = useState<string | null>(null);
   const [showWipeModal, setShowWipeModal] = useState(false);
   const [wipePwd, setWipePwd] = useState('');
+  const [wipeConfirmationText, setWipeConfirmationText] = useState('');
   const [wipeBusy, setWipeBusy] = useState(false);
   const [wipeError, setWipeError] = useState<string | null>(null);
   const [wipeOpts, setWipeOpts] = useState({
@@ -611,10 +613,15 @@ export function ProfilDocsAndSystemSection({
       await apiFetch('/api/bureau/systeme/reinitialiser', {
         method: 'POST',
         token,
-        body: JSON.stringify({ password: adminPwd }),
+        body: JSON.stringify({
+          password: adminPwd,
+          confirm_production_action: true,
+          confirmation_text: resetConfirmationText,
+        }),
       });
       setShowResetModal(false);
       setAdminPwd('');
+      setResetConfirmationText('');
       onMessage('Base opérationnelle réinitialisée à zéro (référentiels et comptes conservés).');
       onReload();
     } catch (err) {
@@ -639,11 +646,14 @@ export function ProfilDocsAndSystemSection({
         token,
         body: JSON.stringify({
           password: wipePwd,
+          confirm_production_action: true,
+          confirmation_text: wipeConfirmationText,
           ...wipeOpts,
         }),
       });
       setShowWipeModal(false);
       setWipePwd('');
+      setWipeConfirmationText('');
       onMessage(
         `Nettoyage terminé : ${res.produits_supprimes} produit(s), ${res.clients_supprimes} client(s), ${res.fournisseurs_supprimes} fournisseur(s) et ${res.documents_supprimes} document(s) supprimé(s).`
       );
@@ -1081,6 +1091,14 @@ export function ProfilDocsAndSystemSection({
                 onChange={(e) => setRestorePwd(e.target.value)}
                 required
               />
+              <input
+                type="text"
+                className="input"
+                placeholder="JE CONFIRME LA SUPPRESSION DEFINITIVE"
+                value={resetConfirmationText}
+                onChange={(e) => setResetConfirmationText(e.target.value)}
+                required
+              />
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button
                   type="button"
@@ -1116,6 +1134,14 @@ export function ProfilDocsAndSystemSection({
                 placeholder={translateStatic("Mot de passe administrateur")}
                 value={adminPwd}
                 onChange={(e) => setAdminPwd(e.target.value)}
+                required
+              />
+              <input
+                type="text"
+                className="input"
+                placeholder="JE CONFIRME LA SUPPRESSION DEFINITIVE"
+                value={wipeConfirmationText}
+                onChange={(e) => setWipeConfirmationText(e.target.value)}
                 required
               />
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
