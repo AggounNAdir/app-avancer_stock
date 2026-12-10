@@ -136,6 +136,10 @@ export async function creerContexteTest(): Promise<TestContext> {
     vendeur_id: null,
     plafond_credit: 100000,
     bloquer_si_depasse: 1,
+    nif: '099900000000001',
+    nis: '099900000000002',
+    rc: '16/00-TEST',
+    ai: '16000000000',
   });
 
   // Produit de test avec stock connu

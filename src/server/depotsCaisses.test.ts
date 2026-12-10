@@ -205,10 +205,11 @@ describe('multi-caisses : sessions, ventes routées, opérations et transferts',
     assert.equal(venteOk.status, 201);
     assert.equal(venteOk.body.caisse_id, caisseTestId);
     assert.equal(venteOk.body.depot_id, depotTestId);
+    assert.equal(venteOk.body.droit_timbre, 6);
     assert.equal(stockDe(PID, depotTestId), 17);
 
     const caisseApresVente = store.caisses.find((c) => c.id === caisseTestId)!;
-    assert.equal(caisseApresVente.solde_actuel, 5540);
+    assert.equal(caisseApresVente.solde_actuel, 5546);
 
     // Dépense manuelle de 140 DA sur cette caisse
     const opRes = await api('POST', `/api/bureau/caisses/${caisseTestId}/operation`, {
@@ -218,14 +219,14 @@ describe('multi-caisses : sessions, ventes routées, opérations et transferts',
       motif: 'Fournitures test',
     });
     assert.equal(opRes.status, 201);
-    assert.equal(caisseApresVente.solde_actuel, 5400);
+    assert.equal(caisseApresVente.solde_actuel, 5406);
 
-    // Vérifier la session ouverte : fond 5000 + entrées 540 - sorties 140 = 5400
+    // Vérifier la session ouverte : fond 5000 + règlement et timbre - sorties
     const sessList = await api('GET', `/api/bureau/caisses/sessions?caisse_id=${caisseTestId}`);
     assert.equal(sessList.status, 200);
-    assert.equal(sessList.body[0].solde_theorique, 5400);
+    assert.equal(sessList.body[0].solde_theorique, 5406);
 
-    // Clôture avec comptage réel = 5450 (+50 DA d'écart positif)
+    // Clôture avec comptage réel = 5450 (+44 DA après le timbre)
     const closeRes = await api(
       'POST',
       `/api/bureau/caisses/sessions/${sessionId}/cloturer`,
@@ -236,7 +237,7 @@ describe('multi-caisses : sessions, ventes routées, opérations et transferts',
     );
     assert.equal(closeRes.status, 200);
     assert.equal(closeRes.body.statut, 'Clôturée');
-    assert.equal(closeRes.body.ecart, 50);
+    assert.equal(closeRes.body.ecart, 44);
     assert.equal(caisseApresVente.solde_actuel, 5450);
 
     // Transfert inter-caisses vers la caisse principale (et refus si solde insuffisant)

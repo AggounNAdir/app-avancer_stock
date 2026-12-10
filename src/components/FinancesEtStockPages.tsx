@@ -134,7 +134,7 @@ export function VersementsPage({ token }: { token: string }) {
 
   const totalFiltre = unifiedRows
     .filter((r) => r.statut !== 'Annulé')
-    .reduce((acc, r) => acc + Number(r.montant || 0), 0);
+    .reduce((acc, r) => acc + Number(r.montant || 0) + Number(r.droit_timbre || 0), 0);
 
   const submitCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,7 +184,7 @@ export function VersementsPage({ token }: { token: string }) {
   };
 
   const exportCsv = () => {
-    const header = ['Numéro', 'Date', 'Type', 'Tiers', 'Mode', 'Montant', 'Référence', 'Statut'].join(';');
+    const header = ['Numéro', 'Date', 'Type', 'Tiers', 'Mode', 'Montant', 'Droit de timbre', 'Référence', 'Statut'].join(';');
     const lines = unifiedRows.map((v) =>
       [
         v.numero,
@@ -193,6 +193,7 @@ export function VersementsPage({ token }: { token: string }) {
         `"${(v.tiers_nom || '').replace(/"/g, '""')}"`,
         v.mode,
         v.montant,
+        v.droit_timbre || 0,
         v.reference || '',
         v.statut || 'Validé',
       ].join(';')
@@ -402,6 +403,7 @@ export function VersementsPage({ token }: { token: string }) {
                     )}
                   </td>
                   <td style={{ fontWeight: 700, color: 'var(--green)' }}>{fmtDA(v.montant)}</td>
+                  <td>{Number(v.droit_timbre || 0) > 0 ? fmtDA(v.droit_timbre) : '—'}</td>
                   <td>{v.reference || '—'}</td>
                   <td>
                     <span className={`badge ${v.statut === 'Annulé' ? 'badge-red' : 'badge-green'}`}>
@@ -492,7 +494,7 @@ export function VersementsPage({ token }: { token: string }) {
             })}
             {unifiedRows.length === 0 && (
               <tr>
-                <td colSpan={9} style={{ textAlign: 'center', color: 'var(--muted)' }}>
+                <td colSpan={10} style={{ textAlign: 'center', color: 'var(--muted)' }}>
                   {translateStatic("Aucun versement trouvé.")}</td>
               </tr>
             )}
@@ -517,7 +519,11 @@ export function VersementsPage({ token }: { token: string }) {
               {detailItem.caisse_nom && (
                 <div>{translateStatic("Caisse :")}{" "}<strong>{detailItem.caisse_nom}</strong></div>
               )}
-              <div>{translateStatic("Montant encaissé :")}{" "}<strong style={{ color: 'var(--green)', fontSize: 16 }}>{fmtDA(detailItem.montant)}</strong></div>
+              <div>{translateStatic("Montant du règlement :")}{" "}<strong>{fmtDA(detailItem.montant)}</strong></div>
+              {Number(detailItem.droit_timbre || 0) > 0 && (
+                <div>{translateStatic("Droit de timbre (espèces) :")}{" "}<strong>{fmtDA(detailItem.droit_timbre)}</strong></div>
+              )}
+              <div>{translateStatic("Total encaissé :")}{" "}<strong style={{ color: 'var(--green)', fontSize: 16 }}>{fmtDA(Number(detailItem.montant || 0) + Number(detailItem.droit_timbre || 0))}</strong></div>
               <div>{translateStatic("Référence :")}{" "}{detailItem.reference || '—'}</div>
               <div>{translateStatic("Observations :")}{" "}{detailItem.observations || '—'}</div>
             </div>

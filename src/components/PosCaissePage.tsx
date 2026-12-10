@@ -22,6 +22,10 @@ import {
   Warehouse,
 } from 'lucide-react';
 import { apiFetch, fmtDA } from '../api.ts';
+import {
+  calculerDroitTimbrePaiement,
+  type BaremeDroitTimbre,
+} from '../server/droitTimbre.ts';
 
 export interface Ticket80Props {
   bon: any;
@@ -190,6 +194,12 @@ export function Ticket80mmModal({ bon, profil, onClose }: Ticket80Props) {
               <span>{translateStatic("TOTAL TTC")}</span>
               <span>{fmtDA(totalTTC)}</span>
             </div>
+            {Number(bon.droit_timbre || 0) > 0 && (
+              <div className="ticket80-row">
+                <span>{translateStatic("Droit de timbre (espèces)")}</span>
+                <span>{fmtDA(bon.droit_timbre)}</span>
+              </div>
+            )}
 
             <div className="ticket80-row">
               <span>{translateStatic("Montant reçu")}</span>
@@ -319,6 +329,7 @@ export function PosCaissePage({
   const [recentBons, setRecentBons] = useState<any[]>([]);
   const [depots, setDepots] = useState<any[]>([]);
   const [caisses, setCaisses] = useState<any[]>([]);
+  const [baremesDroitTimbre, setBaremesDroitTimbre] = useState<BaremeDroitTimbre[]>([]);
   const [depotId, setDepotId] = useState<number>(0);
   const [caisseId, setCaisseId] = useState<number>(0);
 
@@ -379,7 +390,7 @@ export function PosCaissePage({
     setLoading(true);
     setError(null);
     try {
-      const [prods, cls, profil, bons, ps, deps, caiss] = await Promise.all([
+      const [prods, cls, profil, bons, ps, deps, caiss, baremes] = await Promise.all([
         apiFetch<any[]>('/api/bureau/produits', { token }),
         apiFetch<any[]>('/api/bureau/clients', { token }),
         apiFetch<any>('/api/bureau/profil-actif', { token }).catch(() => null),
@@ -387,6 +398,7 @@ export function PosCaissePage({
         apiFetch<any[]>('/api/bureau/prix-speciaux', { token }).catch(() => []),
         apiFetch<any[]>('/api/bureau/depots', { token }).catch(() => []),
         apiFetch<any[]>('/api/bureau/caisses', { token }).catch(() => []),
+        apiFetch<BaremeDroitTimbre[]>('/api/bureau/parametres/baremes-droit-timbre', { token }).catch(() => []),
       ]);
       const activeProds = (Array.isArray(prods) ? prods : []).filter(
         (p) => p.actif !== 0 && p.supprime !== 1
@@ -402,6 +414,7 @@ export function PosCaissePage({
       const activeCaiss = (Array.isArray(caiss) ? caiss : []).filter((c) => c.actif === 1);
       setDepots(activeDeps);
       setCaisses(activeCaiss);
+      setBaremesDroitTimbre(Array.isArray(baremes) ? baremes : []);
       const defDep = activeDeps.find((d) => d.est_principal === 1) || activeDeps[0];
       const defCaiss = activeCaiss.find((c) => c.est_defaut === 1) || activeCaiss[0];
       setDepotId((prev) => {
@@ -815,13 +828,42 @@ export function PosCaissePage({
 
   useEffect(() => {
     if (!montantRecuTouched) {
-      setMontantRecuStr(totalTTC > 0 ? String(totalTTC) : '0');
+      const today = new Date().toISOString().slice(0, 10);
+      const baremeDisponible = baremesDroitTimbre.some(
+        (bareme) => bareme.actif !== 0 && bareme.date_effet <= today
+      );
+      const timbre = modeReglement === 'Espèces' && baremeDisponible
+        ? calculerDroitTimbrePaiement(totalTTC, modeReglement, today, baremesDroitTimbre)
+        : 0;
+      setMontantRecuStr(totalTTC > 0 ? String(totalTTC + timbre) : '0');
     }
-  }, [totalTTC, montantRecuTouched]);
+  }, [totalTTC, montantRecuTouched, modeReglement, baremesDroitTimbre]);
 
   const montantRecu = Math.max(0, Number(montantRecuStr || 0));
-  const montantVerse = Number(Math.min(totalTTC, montantRecu).toFixed(2));
-  const renduMonnaie = Math.max(0, Number((montantRecu - totalTTC).toFixed(2)));
+  const datePaiement = new Date().toISOString().slice(0, 10);
+  const baremeDroitTimbreDisponible = baremesDroitTimbre.some(
+    (bareme) => bareme.actif !== 0 && bareme.date_effet <= datePaiement
+  );
+  let montantVerseCalcule = Math.min(totalTTC, montantRecu);
+  let droitTimbreCalcule = 0;
+  if (modeReglement === 'Espèces' && baremeDroitTimbreDisponible) {
+    for (let iteration = 0; iteration < 4; iteration += 1) {
+      droitTimbreCalcule = calculerDroitTimbrePaiement(
+        montantVerseCalcule,
+        modeReglement,
+        datePaiement,
+        baremesDroitTimbre
+      );
+      const ajustement = Number(Math.min(totalTTC, Math.max(0, montantRecu - droitTimbreCalcule)).toFixed(2));
+      if (Math.abs(ajustement - montantVerseCalcule) < 0.005) break;
+      montantVerseCalcule = ajustement;
+    }
+  }
+  const montantVerse = Number(montantVerseCalcule.toFixed(2));
+  const droitTimbre = modeReglement === 'Espèces' && baremeDroitTimbreDisponible
+    ? calculerDroitTimbrePaiement(montantVerse, modeReglement, datePaiement, baremesDroitTimbre)
+    : 0;
+  const renduMonnaie = Math.max(0, Number((montantRecu - montantVerse - droitTimbre).toFixed(2)));
   const restePayer = Math.max(0, Number((totalTTC - montantVerse).toFixed(2)));
 
   const creditAlert = useMemo(() => {
@@ -2584,6 +2626,12 @@ export function PosCaissePage({
                 />
               </div>
             </div>
+            {droitTimbre > 0 && (
+              <div className="alert-box" style={{ marginTop: 8, fontSize: 12 }}>
+                {translateStatic("Droit de timbre calculé :")} <strong>{fmtDA(droitTimbre)}</strong>
+                {' · '}{translateStatic("montant à encaisser :")} <strong>{fmtDA(montantVerse + droitTimbre)}</strong>
+              </div>
+            )}
 
             {/* Coupures rapides */}
             <div
@@ -2600,7 +2648,7 @@ export function PosCaissePage({
                 style={{ padding: '4px 8px', fontSize: 11 }}
                 onClick={() => {
                   setMontantRecuTouched(false);
-                  setMontantRecuStr(String(totalTTC));
+                  setMontantRecuStr(String(totalTTC + droitTimbre));
                 }}
               >
                 {translateStatic("Exact")}</button>

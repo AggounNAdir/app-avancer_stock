@@ -1,4 +1,9 @@
 import { hashPassword } from './security.ts';
+import { verifierChaine } from './auditChain.ts';
+import {
+  BAREME_ALGERIEN_2026,
+  type BaremeDroitTimbre,
+} from './droitTimbre.ts';
 
 export type NiveauPrix = 'super_gros' | 'gros' | 'detail' | 'special';
 
@@ -37,7 +42,9 @@ export interface Client {
   ville?: string;
   nif?: string;
   nis?: string;
-  nrc?: string;
+  rc?: string;         // Raison Civile / Registre de Commerce
+  nrc?: string;        // Ancien nom, conservé pour compatibilité
+  ai?: string;         // Identifiant additionnel
   solde: number;
   solde_initial?: number;
   niveau_prix: NiveauPrix;
@@ -131,6 +138,7 @@ export interface BonVente {
   remise_montant?: number;
   remise_motif?: string | null;
   montant_verse: number;
+  droit_timbre?: number;
   montant_recu?: number | null;
   rendu_monnaie?: number | null;
   mode_reglement?: string | null;
@@ -192,6 +200,15 @@ export interface Facture {
   facture_origine_id?: number | null;
   facture_origine_numero?: string | null;
   motif_avoir?: string | null;
+  droit_timbre?: number;
+  client_nif?: string;
+  client_nis?: string;
+  client_rc?: string;
+  client_ai?: string;
+  emetteur_nif?: string;
+  emetteur_nis?: string;
+  emetteur_rc?: string;
+  emetteur_ai?: string;
 }
 
 export interface VersementClient {
@@ -201,6 +218,7 @@ export interface VersementClient {
   client_id: number;
   vendeur_id?: number | null;
   montant: number;
+  droit_timbre?: number;
   mode: string;
   reference?: string | null;
   observations?: string | null;
@@ -228,6 +246,7 @@ export interface VersementProspect {
   prospect_id: number;
   vendeur_id?: number | null;
   montant: number;
+  droit_timbre?: number;
   mode: string;
   reference?: string | null;
   caisse_id?: number | null;
@@ -624,6 +643,7 @@ export interface MouvementCaisse {
   sens: 'ENTREE' | 'SORTIE';
   type_operation: string;
   montant: number;
+  droit_timbre?: number;
   solde_avant: number;
   solde_apres: number;
   mode: string;
@@ -765,6 +785,7 @@ export class InMemoryStore {
   sessions_caisse: SessionCaisse[] = [];
   mouvements_caisse: MouvementCaisse[] = [];
   transferts_caisse: TransfertCaisse[] = [];
+  baremes_droit_timbre: BaremeDroitTimbre[] = [{ ...BAREME_ALGERIEN_2026 }];
 
   private seq = new Map<string, number>();
 
@@ -795,6 +816,29 @@ export class InMemoryStore {
   private seed(): void {
     const today = new Date().toISOString().slice(0, 10);
     const nowTs = new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+    if (process.env.NODE_ENV === 'production') {
+      const initialPassword = String(process.env.INITIAL_ADMIN_PASSWORD || '').trim();
+      if (!initialPassword) {
+        throw new Error(
+          'INITIAL_ADMIN_PASSWORD est obligatoire pour initialiser une base de production.'
+        );
+      }
+      this.utilisateurs = [
+        {
+          id: this.nextId('utilisateurs'),
+          username: 'admin',
+          nom_complet: 'Administrateur Principal',
+          password_hash: hashPassword(initialPassword),
+          role: 'admin',
+          actif: 1,
+          doit_changer_mdp: 1,
+          date_creation: nowTs,
+          cree_par: 'Initialisation production',
+        },
+      ];
+      return;
+    }
 
     const adminHash = hashPassword('admin123');
     const gestHash = hashPassword('gest123');
@@ -1863,6 +1907,7 @@ export class InMemoryStore {
         sessions_caisse: this.sessions_caisse,
         mouvements_caisse: this.mouvements_caisse,
         transferts_caisse: this.transferts_caisse,
+        baremes_droit_timbre: this.baremes_droit_timbre,
         utilisateurs: this.utilisateurs,
         journal_audit: this.journal_audit,
         profils_entreprise: this.profils_entreprise,
@@ -1972,6 +2017,7 @@ export class InMemoryStore {
       'sessions_caisse',
       'mouvements_caisse',
       'transferts_caisse',
+      'baremes_droit_timbre',
       'utilisateurs',
       'journal_audit',
       'profils_entreprise',
@@ -2039,6 +2085,11 @@ export class InMemoryStore {
     this.sessions_caisse = structuredClone((d.sessions_caisse as SessionCaisse[]) || []);
     this.mouvements_caisse = structuredClone((d.mouvements_caisse as MouvementCaisse[]) || []);
     this.transferts_caisse = structuredClone((d.transferts_caisse as TransfertCaisse[]) || []);
+    if (Array.isArray(d.baremes_droit_timbre)) {
+      this.baremes_droit_timbre = structuredClone(
+        d.baremes_droit_timbre as BaremeDroitTimbre[]
+      );
+    }
     this.utilisateurs = structuredClone(users);
     // Le journal d'audit est en ajout seul : une restauration ne le remplace jamais.
     this.profils_entreprise = structuredClone((d.profils_entreprise as ProfilEntreprise[]) || []);
@@ -2122,7 +2173,8 @@ export class InMemoryStore {
     });
   }
 
-  resetOperationalData(utilisateur: string): void {
+  resetOperationalData(utilisateur: string, preuveAudit?: string): void {
+    this.assertProductionResetAllowed(preuveAudit);
     this.compteurs = {};
     this.bons_vente = [];
     this.bons_achat = [];
@@ -2189,13 +2241,15 @@ export class InMemoryStore {
       keepComptoir?: boolean;
       clearFournisseurs?: boolean;
       clearTransactions?: boolean;
-    } = {}
+    } = {},
+    preuveAudit?: string
   ): {
     produits_supprimes: number;
     clients_supprimes: number;
     fournisseurs_supprimes: number;
     documents_supprimes: number;
   } {
+    this.assertProductionResetAllowed(preuveAudit);
     const clearProduits = opts.clearProduits !== false;
     const clearClients = opts.clearClients !== false;
     const keepComptoir = opts.keepComptoir !== false;
@@ -2327,6 +2381,26 @@ export class InMemoryStore {
     return result;
   }
 
+  private assertProductionResetAllowed(preuveAudit?: string): void {
+    if (process.env.NODE_ENV !== 'production') return;
+    if (process.env.FORCE_PRODUCTION_RESET !== '1') {
+      throw new Error('Cette opération est désactivée en production.');
+    }
+    const verification = verifierChaine(this.journal_audit);
+    const entreesTriees = [...this.journal_audit].sort((a, b) => a.id - b.id);
+    const derniereEntree = entreesTriees[entreesTriees.length - 1];
+    if (
+      !preuveAudit ||
+      !verification.ok ||
+      !derniereEntree?.hash ||
+      derniereEntree.hash !== preuveAudit
+    ) {
+      throw new Error(
+        'Une entrée d’audit SHA-256 valide doit être écrite et persistée avant cette opération.'
+      );
+    }
+  }
+
   reconcileBonsAchatTTC(): boolean {
     let changed = false;
     for (const ba of this.bons_achat) {
@@ -2422,6 +2496,7 @@ export interface BackupSnapshot {
     sessions_caisse?: SessionCaisse[];
     mouvements_caisse?: MouvementCaisse[];
     transferts_caisse?: TransfertCaisse[];
+    baremes_droit_timbre?: BaremeDroitTimbre[];
     utilisateurs: Utilisateur[];
     journal_audit: JournalAudit[];
     profils_entreprise: ProfilEntreprise[];

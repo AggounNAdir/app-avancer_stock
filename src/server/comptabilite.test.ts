@@ -352,6 +352,8 @@ describe('TVA réelle sur validation portail & retours clients', () => {
 describe('Immutabilité des factures validées et émission d’Avoir', () => {
   it('interdit la suppression et la modification des montants/TVA/date sur facture émise, et autorise un Avoir + ré-facturation', async () => {
     const client = store.clients.find((c) => c.code !== 'CLT-COMPTOIR')!;
+    client.nif = client.nif || '099900000000001';
+    client.rc = client.rc || client.nrc || '16/00-TEST';
     const prod = store.produits[0];
     const bonId = store.nextId('bons_vente');
     const bonNum = `BV-IMMUT-${bonId}`;

@@ -291,7 +291,9 @@ function computeTvaBreakdown(bon: any): {
     bon?.tva_total !== undefined
       ? Number(bon.tva_total)
       : Number(sumLineTVA.toFixed(2));
-  const totalTTC = Number(bon?.total_ttc ?? bon?.total ?? netHT + totalTVA);
+  const droitTimbre = Number(bon?.droit_timbre || 0);
+  const totalTTC =
+    Number(bon?.total_ttc ?? bon?.total ?? netHT + totalTVA) + droitTimbre;
   const ratio = sumLineHT > 0 && remiseGlobaleHT > 0 ? netHT / sumLineHT : 1;
 
   const buckets = Array.from(map.entries())
@@ -409,6 +411,7 @@ export function BonPrintModal({
 
   const th = PRINT_THEMES[printTheme];
   const isVente = kind === 'vente';
+  const droitTimbre = isVente ? Number(bon.droit_timbre || 0) : 0;
   const hidePrices = isVente && docStyle === 'livraison_sans_prix';
   const lignes = Array.isArray(bon.lignes) ? bon.lignes : [];
   const totalArticles = lignes.length;
@@ -425,6 +428,9 @@ export function BonPrintModal({
   const tiersTel = isVente ? bon.client_tel : bon.fournisseur_tel;
   const tiersEmail = isVente ? bon.client_email : bon.fournisseur_email;
   const tiersNif = isVente ? bon.client_nif : bon.fournisseur_nif;
+  const tiersNis = isVente ? bon.client_nis : bon.fournisseur_nis;
+  const tiersRc = isVente ? bon.client_rc : bon.fournisseur_rc;
+  const tiersAi = isVente ? bon.client_ai : bon.fournisseur_ai;
   const tiersSolde = isVente ? bon.client_solde : bon.fournisseur_solde;
 
   const docTitle = isVente
@@ -526,7 +532,12 @@ export function BonPrintModal({
       <div style="font-size:11.5px;color:#475569;margin-top:4px;line-height:1.45;">
         ${tiersAdresse || tiersVille ? `<div>${escHtml(tiersAdresse || '')}${tiersVille ? ` · ${escHtml(tiersVille)}` : ''}</div>` : ''}
         ${tiersTel || tiersEmail ? `<div>${tiersTel ? `Tél : ${escHtml(tiersTel)}` : ''}${tiersEmail ? ` · ${escHtml(tiersEmail)}` : ''}</div>` : ''}
-        ${tiersNif ? `<div>NIF : ${escHtml(tiersNif)}</div>` : ''}
+        ${tiersNif || tiersNis || tiersRc || tiersAi ? `<div>${[
+          tiersNif ? `NIF : ${escHtml(tiersNif)}` : '',
+          tiersNis ? `NIS : ${escHtml(tiersNis)}` : '',
+          tiersRc ? `RC : ${escHtml(tiersRc)}` : '',
+          tiersAi ? `AI : ${escHtml(tiersAi)}` : '',
+        ].filter(Boolean).join(' · ')}</div>` : ''}
       </div>
     </div>
     <div style="border:1px solid ${th.cardBorder};background:${th.cardBg};border-radius:5px;padding:10px 12px;">
@@ -601,6 +612,13 @@ export function BonPrintModal({
             <div style="display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid #e2e8f0;">
               <span>Total TVA</span><strong>${escHtml(fmtDA(breakdown.totalTVA))}</strong>
             </div>
+            ${
+              isVente && droitTimbre > 0
+                ? `<div style="display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid #e2e8f0;">
+                    <span>Droit de timbre (espèces)</span><strong>${escHtml(fmtDA(droitTimbre))}</strong>
+                  </div>`
+                : ''
+            }
             <div style="display:flex;justify-content:space-between;padding:8px 10px;background:${th.totalBg};color:${th.totalText};border-top:2px solid ${th.accent};font-weight:800;font-size:13.5px;">
               <span>NET À PAYER TTC</span><span>${escHtml(fmtDA(breakdown.totalTTC))}</span>
             </div>
@@ -939,7 +957,16 @@ export function BonPrintModal({
                     {tiersEmail ? ` · ${tiersEmail}` : ''}
                   </div>
                 )}
-                {tiersNif && <div>{translateStatic("NIF :")}{" "}{tiersNif}</div>}
+                {(tiersNif || tiersNis || tiersRc || tiersAi) && (
+                  <div>
+                    {[
+                      tiersNif ? `NIF : ${tiersNif}` : '',
+                      tiersNis ? `NIS : ${tiersNis}` : '',
+                      tiersRc ? `RC : ${tiersRc}` : '',
+                      tiersAi ? `AI : ${tiersAi}` : '',
+                    ].filter(Boolean).join(' · ')}
+                  </div>
+                )}
                 {tiersSolde !== undefined && tiersCode !== 'CLT-COMPTOIR' && (
                   <div style={{ marginTop: 2, color: '#334155' }}>
                     {translateStatic("Solde compte actuel :")}{" "}<strong>{fmtDA(tiersSolde)}</strong>
@@ -1166,6 +1193,12 @@ export function BonPrintModal({
                   <span>{translateStatic("Total TVA")}</span>
                   <strong>{fmtDA(breakdown.totalTVA)}</strong>
                 </div>
+                {isVente && droitTimbre > 0 && (
+                  <div className="erp-sum-row">
+                    <span>{translateStatic("Droit de timbre (espèces)")}</span>
+                    <strong>{fmtDA(droitTimbre)}</strong>
+                  </div>
+                )}
                 <div
                   className="erp-sum-row"
                   style={{
