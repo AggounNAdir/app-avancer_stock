@@ -383,6 +383,11 @@ export interface Utilisateur {
   date_creation: string;
   derniere_connexion?: string | null;
   cree_par?: string | null;
+  // 2FA TOTP
+  totp_secret_enc?: string | null;        // Secret TOTP chiffré (AES-256-GCM, base64)
+  totp_enabled?: number;                  // 1 = 2FA activée
+  totp_backup_codes?: string | null;      // JSON array de codes de secours hashés (bcrypt)
+  totp_last_used_step?: number | null;    // Dernier time-step utilisé (anti-replay)
 }
 
 export interface JournalAudit {

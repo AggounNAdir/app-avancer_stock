@@ -14,6 +14,20 @@ import {
   revoquerToken,
   verifierTentatives,
   verifyPassword,
+  // 2FA
+  create2FAPendingToken,
+  verify2FAPendingToken,
+  decryptTotpSecret,
+  encryptTotpSecret,
+  verifyTotpCode,
+  verifyBackupCode,
+  hashBackupCode,
+  buildTotpUri,
+  generateTotpSecret,
+  generateBackupCodes,
+  verifierTentatives2FA,
+  enregistrerEchec2FA,
+  effacerEchecs2FA,
 } from '../security.ts';
 import { ROLES } from '../rbac.ts';
 import {
@@ -327,8 +341,22 @@ portalRouter.post('/auth/login-admin', (req, res) => {
     utilisateur: user.nom_complet,
     cible_type: 'utilisateur',
     cible_id: user.id,
-    details: 'Connexion web/API',
+    details: 'Connexion web/API (étape 1/2)',
   });
+
+  // Si 2FA activée : ne pas délivrer le token complet, retourner un challenge 2fa_pending
+  if (user.totp_enabled === 1) {
+    const challenge = create2FAPendingToken(user.id, user.username);
+    res.json({
+      require_2fa: true,
+      challenge,
+      username: user.username,
+      message: '2FA requise : fournissez un code TOTP ou un code de secours.',
+    });
+    return;
+  }
+
+  // Pas de 2FA : délivrer le token complet
   const token = createAdminToken(
     user.id,
     user.username,
@@ -391,6 +419,267 @@ portalRouter.post(
       username: user.username,
       nom_complet: user.nom_complet,
       role: user.role,
+    });
+  }
+);
+
+// ========================================================================
+// 2FA TOTP Routes
+// ========================================================================
+
+// Middleware pour valider le challenge 2fa_pending
+function require2FAPending(
+  req: AuthedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  const challenge = String(req.headers['x-2fa-challenge'] || req.body?.challenge || '');
+  if (!challenge) {
+    res.status(400).json({ detail: 'Challenge 2FA manquant (header X-2FA-Challenge ou body.challenge).' });
+    return;
+  }
+  const payload = verify2FAPendingToken(challenge);
+  if (!payload) {
+    res.status(401).json({ detail: 'Challenge 2FA invalide ou expiré (5 min).' });
+    return;
+  }
+  const user = store.utilisateurs.find((u) => u.id === Number(payload.sub));
+  if (!user || !user.actif || user.username !== payload.username) {
+    res.status(401).json({ detail: 'Utilisateur du challenge introuvable.' });
+    return;
+  }
+  if (user.totp_enabled !== 1) {
+    res.status(400).json({ detail: '2FA non activée pour cet utilisateur.' });
+    return;
+  }
+  (req as any)._2faUser = user;
+  (req as any)._2faChallenge = challenge;
+  next();
+}
+
+// POST /auth/2fa/setup — Génère un nouveau secret TOTP + URI otpauth (protégé par auth admin)
+portalRouter.post(
+  '/auth/2fa/setup',
+  requireAdminUser,
+  (req: AuthedRequest, res) => {
+    const user = req.adminUser!;
+    if (user.totp_enabled === 1) {
+      res.status(400).json({ detail: '2FA déjà activée. Désactivez-la d\'abord pour en générer une nouvelle.' });
+      return;
+    }
+    const secret = generateTotpSecret();
+    const uri = buildTotpUri(secret, user.username);
+    // On ne stocke PAS encore le secret ; il sera stocké après vérification du premier code
+    // On le renvoie au client (front) qui affiche le QR code
+    res.json({
+      secret,
+      uri,
+      message: 'Scannez ce QR code avec votre application d\'authentification (Google Authenticator, Authy, Bitwarden, etc.), puis appelez /auth/2fa/verify-setup avec le code à 6 chiffres.',
+    });
+  }
+);
+
+// POST /auth/2fa/verify-setup — Valide le premier code TOTP et active définitivement la 2FA
+portalRouter.post(
+  '/auth/2fa/verify-setup',
+  requireAdminUser,
+  async (req: AuthedRequest, res) => {
+    const user = req.adminUser!;
+    const code = String(req.body?.code || '').trim();
+    if (!code) {
+      res.status(400).json({ detail: 'Code TOTP à 6 chiffres requis.' });
+      return;
+    }
+    // Le secret temporaire doit être fourni par le front (stocké côté client lors du setup)
+    const tempSecret = String(req.body?.secret || '').trim();
+    if (!tempSecret) {
+      res.status(400).json({ detail: 'Secret temporaire manquant (retourné par /auth/2fa/setup).' });
+      return;
+    }
+    const { valid, timeStep } = verifyTotpCode(tempSecret, code);
+    if (!valid) {
+      res.status(401).json({ detail: 'Code TOTP invalide ou expiré.' });
+      return;
+    }
+    // Code valide : chiffrer le secret, générer codes de secours, activer 2FA
+    const encryptedSecret = encryptTotpSecret(tempSecret);
+    const backupCodesPlain = generateBackupCodes();
+    const backupCodesHashed = await Promise.all(backupCodesPlain.map((c) => hashBackupCode(c)));
+    user.totp_secret_enc = encryptedSecret;
+    user.totp_enabled = 1;
+    user.totp_backup_codes = JSON.stringify(backupCodesHashed);
+    user.totp_last_used_step = timeStep ?? null;
+    ajouterAudit({
+      action: '2FA_ACTIVATION',
+      utilisateur: user.nom_complet,
+      cible_type: 'utilisateur',
+      cible_id: user.id,
+      details: 'Activation 2FA TOTP',
+    });
+    res.json({
+      success: true,
+      backup_codes: backupCodesPlain, // SEULE fois où les codes en clair sont retournés
+      message: '2FA activée avec succès. Conservez vos codes de secours en lieu sûr (usage unique).',
+    });
+  }
+);
+
+// POST /auth/2fa/verify-login — Valide code TOTP ou code secours lors de la connexion (challenge 2fa_pending)
+portalRouter.post(
+  '/auth/2fa/verify-login',
+  require2FAPending,
+  async (req: AuthedRequest, res) => {
+    const user = (req as any)._2faUser as Utilisateur;
+    const challenge = (req as any)._2faChallenge as string;
+    const code = String(req.body?.code || '').trim();
+    const isBackup = Boolean(req.body?.backup_code);
+    if (!code) {
+      res.status(400).json({ detail: 'Code TOTP à 6 chiffres ou code de secours requis.' });
+      return;
+    }
+    const cle = `2fa:user:${user.id}`;
+    if (!verifierTentatives2FA(cle, 5)) {
+      res.status(429).json({ detail: 'Trop de tentatives 2FA. Réessayez dans 15 minutes.' });
+      return;
+    }
+    // 1. Essayer TOTP normal
+    if (!isBackup && user.totp_secret_enc) {
+      const secret = decryptTotpSecret(user.totp_secret_enc);
+      if (secret) {
+        const { valid, timeStep } = verifyTotpCode(secret, code);
+        if (valid) {
+          // Anti-replay : le time-step doit être strictement supérieur au dernier utilisé
+          const lastStep = user.totp_last_used_step ?? null;
+          if (lastStep !== null && timeStep !== undefined && timeStep <= lastStep) {
+            res.status(401).json({ detail: 'Code déjà utilisé (anti-replay).' });
+            return;
+          }
+          user.totp_last_used_step = timeStep ?? null;
+          effacerEchecs2FA(cle);
+          // Délivrer le token complet
+          const token = createAdminToken(user.id, user.username, empreinteMotDePasse(user.password_hash));
+          setSessionCookie(req, res, ADMIN_COOKIE_NAME, token);
+          ajouterAudit({
+            action: 'CONNEXION_2FA',
+            utilisateur: user.nom_complet,
+            cible_type: 'utilisateur',
+            cible_id: user.id,
+            details: 'Connexion 2FA TOTP validée',
+          });
+          res.json({
+            access_token: token,
+            token_type: 'bearer',
+            username: user.username,
+            nom_complet: user.nom_complet,
+            role: user.role,
+            doit_changer_mdp: !!user.doit_changer_mdp,
+          });
+          return;
+        }
+      }
+    }
+    // 2. Essayer code de secours
+    if (user.totp_backup_codes) {
+      try {
+        const hashedCodes: string[] = JSON.parse(user.totp_backup_codes);
+        const { valid, index } = await verifyBackupCode(code, hashedCodes);
+        if (valid && index !== undefined) {
+          // Marquer le code comme utilisé (retirer du tableau)
+          hashedCodes.splice(index, 1);
+          user.totp_backup_codes = JSON.stringify(hashedCodes);
+          effacerEchecs2FA(cle);
+          const token = createAdminToken(user.id, user.username, empreinteMotDePasse(user.password_hash));
+          setSessionCookie(req, res, ADMIN_COOKIE_NAME, token);
+          ajouterAudit({
+            action: 'CONNEXION_2FA_BACKUP',
+            utilisateur: user.nom_complet,
+            cible_type: 'utilisateur',
+            cible_id: user.id,
+            details: 'Connexion 2FA via code de secours',
+          });
+          res.json({
+            access_token: token,
+            token_type: 'bearer',
+            username: user.username,
+            nom_complet: user.nom_complet,
+            role: user.role,
+            doit_changer_mdp: !!user.doit_changer_mdp,
+            warning: 'Code de secours utilisé. Il ne peut plus être réutilisé. Pensez à régénérer vos codes si besoin.',
+          });
+          return;
+        }
+      } catch {
+        // JSON invalide, ignorer
+      }
+    }
+    // Échec
+    enregistrerEchec2FA(cle);
+    res.status(401).json({ detail: 'Code invalide ou expiré.' });
+  }
+);
+
+// POST /auth/2fa/disable — Désactive la 2FA (exige mot de passe OU code TOTP valide)
+portalRouter.post(
+  '/auth/2fa/disable',
+  requireAdminUser,
+  async (req: AuthedRequest, res) => {
+    const user = req.adminUser!;
+    if (user.totp_enabled !== 1) {
+      res.status(400).json({ detail: '2FA non activée.' });
+      return;
+    }
+    const password = String(req.body?.password || '');
+    const code = String(req.body?.code || '').trim();
+    const isBackup = Boolean(req.body?.backup_code);
+    let authorized = false;
+    // Option 1 : mot de passe
+    if (password && verifyPassword(password, user.password_hash)) {
+      authorized = true;
+    }
+    // Option 2 : code TOTP (si pas de mot de passe fourni)
+    if (!authorized && code && user.totp_secret_enc) {
+      const secret = decryptTotpSecret(user.totp_secret_enc);
+      if (secret) {
+        const { valid } = verifyTotpCode(secret, code);
+        if (valid) authorized = true;
+      }
+    }
+    // Option 3 : code de secours
+    if (!authorized && isBackup && code && user.totp_backup_codes) {
+      try {
+        const hashedCodes: string[] = JSON.parse(user.totp_backup_codes);
+        const { valid, index } = await verifyBackupCode(code, hashedCodes);
+        if (valid && index !== undefined) {
+          hashedCodes.splice(index, 1);
+          user.totp_backup_codes = JSON.stringify(hashedCodes);
+          authorized = true;
+        }
+      } catch {
+        // ignorer
+      }
+    }
+    if (!authorized) {
+      res.status(401).json({ detail: 'Mot de passe, code TOTP ou code de secours invalide.' });
+      return;
+    }
+    // Désactiver
+    user.totp_enabled = 0;
+    user.totp_secret_enc = null;
+    user.totp_backup_codes = null;
+    user.totp_last_used_step = null;
+    ajouterAudit({
+      action: '2FA_DESACTIVATION',
+      utilisateur: user.nom_complet,
+      cible_type: 'utilisateur',
+      cible_id: user.id,
+      details: 'Désactivation 2FA TOTP',
+    });
+    // Nouveau token (hash password inchangé, mais 2FA désactivée)
+    const token = createAdminToken(user.id, user.username, empreinteMotDePasse(user.password_hash));
+    setSessionCookie(req, res, ADMIN_COOKIE_NAME, token);
+    res.json({
+      success: true,
+      message: '2FA désactivée.',
     });
   }
 );

@@ -67,3 +67,31 @@ export const PRIX_CONTROLE_COMMANDES: 'off' | 'warn' | 'enforce' = (() => {
   if (m === 'off' || m === 'warn' || m === 'enforce') return m;
   return 'enforce';
 })();
+
+/**
+ * Configuration 2FA TOTP (RFC 6238).
+ * - TOTP_SECRET_KEY : clé maître pour chiffrer les secrets TOTP au repos (32+ chars).
+ *   Si absente, dérivée de API_SECRET_KEY (non recommandé en production).
+ * - TOTP_ISSUER : nom affiché dans l'application d'authentification (ex. Google Authenticator).
+ * - TOTP_WINDOW : fenêtre de tolérance en pas de 30s (±N). Défaut 1 = ±30s.
+ * - TOTP_BACKUP_CODES_COUNT : nombre de codes de secours générés à l'activation.
+ */
+export const TOTP_ISSUER = (process.env.TOTP_ISSUER || 'GestStock').trim();
+export const TOTP_WINDOW = Number(process.env.TOTP_WINDOW || 1);
+export const TOTP_BACKUP_CODES_COUNT = Number(process.env.TOTP_BACKUP_CODES_COUNT || 8);
+
+function resolveTotpSecretKey(): string {
+  const envKey = (process.env.TOTP_SECRET_KEY || '').trim();
+  if (envKey) {
+    if (envKey.length < 32) {
+      throw new Error(
+        'TOTP_SECRET_KEY trop courte (32 caractères minimum). Démarrage refusé.'
+      );
+    }
+    return envKey;
+  }
+  // Fallback : dériver de API_SECRET_KEY (déconseillé en prod, OK en dev)
+  return crypto.createHash('sha256').update(SECRET_KEY).digest('hex').slice(0, 32);
+}
+
+export const TOTP_SECRET_KEY = resolveTotpSecretKey();

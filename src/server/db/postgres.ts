@@ -618,7 +618,12 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
   doit_changer_mdp INTEGER NOT NULL DEFAULT 0,
   date_creation TEXT NOT NULL,
   derniere_connexion TEXT,
-  cree_par TEXT
+  cree_par TEXT,
+  -- 2FA TOTP
+  totp_secret_enc TEXT,
+  totp_enabled INTEGER NOT NULL DEFAULT 0,
+  totp_backup_codes TEXT,
+  totp_last_used_step BIGINT
 );
 
 CREATE TABLE IF NOT EXISTS journal_audit (
@@ -1445,11 +1450,16 @@ function buildTableData(): Record<
       columns: [
         'id', 'username', 'nom_complet', 'password_hash', 'role', 'actif',
         'doit_changer_mdp', 'date_creation', 'derniere_connexion', 'cree_par',
+        'totp_secret_enc', 'totp_enabled', 'totp_backup_codes', 'totp_last_used_step',
       ],
       rows: store.utilisateurs.map((u) => [
         u.id, u.username, u.nom_complet, u.password_hash, u.role, u.actif,
         u.doit_changer_mdp, u.date_creation, u.derniere_connexion ?? null,
         u.cree_par ?? null,
+        u.totp_secret_enc ?? null,
+        u.totp_enabled ?? 0,
+        u.totp_backup_codes ?? null,
+        u.totp_last_used_step ?? null,
       ]),
     },
     journal_audit: tableJournalAudit(),
