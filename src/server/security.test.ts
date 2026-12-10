@@ -282,13 +282,25 @@ describe('Sécurité RBAC, Révocation JWT & Politique Mots de Passe', () => {
       });
       assert.equal(csrfFailRes.status, 403);
 
-      // 5. Mutation via cookie avec X-Requested-With -> autorisée (erreur métier 400 si champ manquant, mais pas 401/403)
-      const csrfOkRes = await fetch(base + '/api/bureau/clients', {
+      // 5. Mutation via cookie avec X-Requested-With seul -> bloquée (403 CSRF) : X-Requested-With ne suffit plus
+      const csrfXrwRes = await fetch(base + '/api/bureau/clients', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Cookie: cookiePair,
           'X-Requested-With': 'GestStock',
+        },
+        body: JSON.stringify({}),
+      });
+      assert.equal(csrfXrwRes.status, 403, 'X-Requested-With seul ne doit plus suffire');
+
+      // 5b. Mutation via cookie avec Origin valide -> autorisée (erreur métier 400 si champ manquant, mais pas 401/403)
+      const csrfOkRes = await fetch(base + '/api/bureau/clients', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookiePair,
+          Origin: 'http://localhost:3000',
         },
         body: JSON.stringify({}),
       });
@@ -301,7 +313,7 @@ describe('Sécurité RBAC, Révocation JWT & Politique Mots de Passe', () => {
         headers: {
           'Content-Type': 'application/json',
           Cookie: cookiePair,
-          'X-Requested-With': 'GestStock',
+          Origin: 'http://localhost:3000',
         },
         body: JSON.stringify({ mode: 'bureau' }),
       });

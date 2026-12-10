@@ -11,28 +11,29 @@ export const ACCESS_TOKEN_EXPIRE_MINUTES = Number(
 
 function resolveSecretKey(): string {
   const envKey = (process.env.API_SECRET_KEY || '').trim();
+  const envMode = (process.env.API_ENV || 'development').trim().toLowerCase();
+  const isProduction = envMode === 'production' || process.env.NODE_ENV === 'production';
+  const isDevelopment = envMode === 'development';
+
   if (envKey) {
-    if (envKey.length < 32 && (process.env.API_ENV === 'production' || process.env.NODE_ENV === 'production')) {
-      throw new Error('API_SECRET_KEY trop courte (32 caractères minimum) en production.');
-    }
     if (envKey.length < 32) {
-      console.warn(
-        '[config] API_SECRET_KEY < 32 caractères — utilisation d’une clé dérivée pour le mode local.'
+      throw new Error(
+        'API_SECRET_KEY trop courte (32 caractères minimum). Démarrage refusé.'
       );
-      return crypto.createHash('sha256').update(envKey).digest('hex');
     }
     return envKey;
   }
-  const envMode = (process.env.API_ENV || 'development').trim().toLowerCase();
-  if (envMode === 'production' || process.env.NODE_ENV === 'production') {
+  if (isProduction) {
     // Une clé aléatoire invaliderait toutes les sessions à chaque redémarrage.
     throw new Error(
       'API_SECRET_KEY obligatoire en production (32 caractères minimum). Démarrage refusé.'
     );
   }
-  if (envMode !== 'development') {
-    console.warn(
-      '[config] API_SECRET_KEY manquante — génération d’une clé éphémère en mémoire.'
+  if (!isDevelopment) {
+    throw new Error(
+      'API_SECRET_KEY obligatoire pour l’environnement ' +
+        envMode +
+        ' (32 caractères minimum). Démarrage refusé.'
     );
   }
   return crypto.randomBytes(32).toString('hex');

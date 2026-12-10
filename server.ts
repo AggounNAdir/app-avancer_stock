@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,7 +109,13 @@ async function startServer() {
       res.status(404).end();
       return;
     }
-    if (token && req.headers.authorization !== `Bearer ${token}`) {
+    const fourni = Buffer.from(String(req.headers.authorization || ''));
+    const attendu = Buffer.from(`Bearer ${token}`);
+    if (
+      token &&
+      (fourni.length !== attendu.length ||
+        !crypto.timingSafeEqual(fourni, attendu))
+    ) {
       res.status(401).end();
       return;
     }
@@ -151,7 +158,20 @@ async function startServer() {
       }
     })
   );
-  app.use(express.json({ limit: '25mb' }));
+  const jsonPetit = express.json({ limit: '2mb' });
+  // Corps plus volumineux pour les routes d’import/sauvegarde (logos, Excel, snapshots JSON).
+  const jsonGros = express.json({ limit: '25mb' });
+  const estRouteGrosse = (p: string) =>
+    p.startsWith('/api/bureau/produits/importer') ||
+    p.startsWith('/api/bureau/systeme/sauvegardes') ||
+    p.startsWith('/api/bureau/systeme/restaurer');
+  app.use((req, res, next) => {
+    if (estRouteGrosse(req.originalUrl || req.url)) {
+      jsonGros(req, res, next);
+    } else {
+      jsonPetit(req, res, next);
+    }
+  });
 
   // Écritures atomiques : sérialisées, validées en base AVANT la réponse, annulées en cas d'échec.
   app.use(attendreRechargement);

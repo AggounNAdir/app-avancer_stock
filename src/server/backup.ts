@@ -1,7 +1,10 @@
+
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { execFile } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { BACKUP_DIR, BACKUP_STATUS_FILE } from './backupStatus.ts';
 
@@ -150,12 +153,63 @@ export function appliquerRotation(dir: string, jours: number, mois: number, now 
   return supprimees;
 }
 
+function envMinimal(): NodeJS.ProcessEnv {
+  // Sous-ensemble d’environnement sans les secrets : la commande externe
+  // hors-serveur ne doit pas recevoir API_SECRET_KEY ni PGPASSWORD.
+  return {
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+  };
+}
+
+function validerCheminSauvegarde(fichier: string): void {
+  const absolu = path.resolve(fichier);
+  if (
+    absolu !== BACKUP_DIR &&
+    !absolu.startsWith(BACKUP_DIR + path.sep)
+  ) {
+    throw new Error('Chemin de sauvegarde hors du dossier autorisé.');
+  }
+}
+
+function validerCommandeHorsServeur(cmd: string): void {
+  if (!/^[A-Za-z0-9._-]+$/.test(cmd)) {
+    throw new Error(`Commande hors-serveur non autorisée : ${cmd}`);
+  }
+}
+
 async function copieHorsServeur(fichier: string): Promise<boolean> {
   const tpl = (process.env.BACKUP_OFFSITE_CMD || '').trim();
   if (!tpl) return false;
-  // Exemples : "rclone copy {file} s3:bucket/geststock" ou "aws s3 cp {file} s3://bucket/"
-  const cmd = tpl.replaceAll('{file}', `'${fichier}'`).replaceAll('{checksum}', `'${fichier}.sha256'`);
-  await run('sh', ['-c', cmd], process.env);
+  validerCheminSauvegarde(fichier);
+  const checksum = `${fichier}.sha256`;
+  validerCheminSauvegarde(checksum);
+  // Remplacement des placeholders puis découpe en arguments (pas de shell).
+  const instancie = tpl
+    .replaceAll('{file}', fichier)
+    .replaceAll('{checksum}', checksum);
+  const parties = instancie.split(/\s+/).filter(Boolean);
+  if (parties.length === 0) return false;
+  const [cmd, ...args] = parties;
+  validerCommandeHorsServeur(cmd);
+  await new Promise<void>((resolve, reject) => {
+    // execFile(file: string, args: readonly string[], options: ExecFileOptions)
+    const opts = {
+      env: envMinimal(),
+      stdio: ['ignore', 'inherit', 'pipe'] as const,
+    };
+    const p = execFile(cmd, args as readonly string[], opts);
+    let err = '';
+    if (p.stderr) p.stderr.on('data', (d) => (err += d.toString()));
+    p.on('error', (e) =>
+      reject(new Error(`${cmd} introuvable ou non exécutable : ${e.message}`))
+    );
+    p.on('close', (code) =>
+      code === 0
+        ? resolve()
+        : reject(new Error(`${cmd} a échoué (code ${code}) : ${err.trim().slice(-800)}`))
+    );
+  });
   return true;
 }
 
@@ -260,6 +314,9 @@ export async function verifierRestauration(
 ): Promise<Record<string, number>> {
   const { Client } = await import('pg');
   const nom = `restore_check_${Date.now()}`;
+  if (!/^[a-z0-9_]+$/.test(nom)) {
+    throw new Error(`Nom de base de données non valide : ${nom}`);
+  }
   const root = new Client({ ...admin, database: 'postgres' });
   await root.connect();
   try {

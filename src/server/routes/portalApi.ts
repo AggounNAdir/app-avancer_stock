@@ -128,25 +128,22 @@ function hasValidCookieCsrf(req: Request): boolean {
     .trim()
     .toLowerCase();
   const origin = String(req.headers.origin || '').trim();
-  let originMatched = false;
-  if (origin) {
+  const referer = String(req.headers.referer || '').trim();
+  let origineValide = false;
+  const verifierOrigine = (o: string): boolean => {
+    if (!o) return false;
     try {
-      const parsed = new URL(origin);
-      if (reqHost && parsed.host.toLowerCase() === reqHost) {
-        originMatched = true;
-      } else if (CORS_ORIGINS.includes(origin)) {
-        originMatched = true;
-      } else {
-        return false;
-      }
+      const parsed = new URL(o);
+      if (reqHost && parsed.host.toLowerCase() === reqHost) return true;
+      return CORS_ORIGINS.includes(o);
     } catch {
       return false;
     }
+  };
+  if (verifierOrigine(origin) || verifierOrigine(referer)) {
+    origineValide = true;
   }
-  const hasCustomHeader = Boolean(
-    String(req.headers['x-requested-with'] || '').trim()
-  );
-  return hasCustomHeader || originMatched;
+  return origineValide;
 }
 
 function getClientIp(req: Request): string {

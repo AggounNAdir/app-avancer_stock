@@ -56,6 +56,71 @@ let verrouEcrivain: PoolClient | null = null;
 const ID_VERROU_ECRIVAIN = 727002;
 
 /**
+ * Whitelist stricte des tables et colonnes autorisées à l’interpolation SQL.
+ * Tous les noms de tables/colonnes interpolés dans des requêtes dynamiques
+ * (${table}, ${colList}, ${pk}, …) doivent y figurer, sinon l’application
+ * échoue au démarrage plutôt que de risquer une injection SQL.
+ */
+const TABLES_AUTORISEES = new Set<string>([
+  'produits', 'clients', 'compteurs', 'marques', 'fournisseurs',
+  'prix_speciaux_clients', 'prix_paliers', 'bons_vente', 'lignes_vente',
+  'bons_achat', 'lignes_achat', 'factures', 'devis',
+  'versements_clients', 'versements_fournisseurs', 'versements_prospects',
+  'versements_vendeurs', 'commandes_clients', 'commandes_prospects',
+  'vendeurs', 'stock_camion_vendeur', 'bons_chargement',
+  'dechargements_camion', 'retours_vente', 'retours_achat', 'retours_vendeur',
+  'prospects_clients', 'tournee_pointages', 'mouvements_stock', 'depots',
+  'stock_depots', 'transferts_depots', 'caisses', 'sessions_caisse',
+  'mouvements_caisse', 'transferts_caisse', 'utilisateurs', 'journal_audit',
+  'profils_entreprise',
+]);
+
+/**
+ * Colonnes autorisées par table (établies à partir de buildTableData).
+ * Construites paresseusement à partir des colonnes déclarées dans buildTableData.
+ */
+let COLONNES_PAR_TABLE: Map<string, Set<string>> | null = null;
+
+function colonnesParTable(): Map<string, Set<string>> {
+  if (COLONNES_PAR_TABLE) return COLONNES_PAR_TABLE;
+  const map = new Map<string, Set<string>>();
+  // On construit la whitelist en inspectant buildTableData (constantes internes).
+  const tables = buildTableData();
+  for (const [nom, data] of Object.entries(tables)) {
+    map.set(nom, new Set(data.columns.map(String)));
+  }
+  COLONNES_PAR_TABLE = map;
+  return map;
+}
+
+/**
+ * Valide un nom de table contre la whitelist avant toute interpolation SQL.
+ * Lève une erreur si le nom n’est pas autorisé.
+ */
+function validerTable(table: string): void {
+  if (!TABLES_AUTORISEES.has(table)) {
+    throw new Error(`Table SQL non autorisée : ${table}`);
+  }
+}
+
+/**
+ * Valide une liste de noms de colonnes pour une table donnée.
+ * Lève une erreur si une colonne n’est pas autorisée pour cette table.
+ */
+function validerColonnes(table: string, colonnes: string[]): void {
+  validerTable(table);
+  const autorisees = colonnesParTable().get(table);
+  if (!autorisees) {
+    throw new Error(`Aucune whitelist de colonnes pour la table : ${table}`);
+  }
+  for (const col of colonnes) {
+    if (!autorisees.has(col)) {
+      throw new Error(`Colonne SQL non autorisée pour ${table} : ${col}`);
+    }
+  }
+}
+
+/**
  * Le magasin est chargé en mémoire puis recopié dans PostgreSQL : deux instances écrivant
  * en parallèle s'écraseraient. Un verrou consultatif garantit une seule instance active.
  */
@@ -111,6 +176,7 @@ const TABLES_NUMEROTEES = [
 
 async function creerIndexUniquesNumeros(): Promise<void> {
   for (const table of TABLES_NUMEROTEES) {
+    validerTable(table);
     try {
       await pool!.query(
         `CREATE UNIQUE INDEX IF NOT EXISTS ux_${table}_numero ON ${table} (numero)`
@@ -751,6 +817,7 @@ async function replaceTableRows(
   columns: string[],
   rows: unknown[][]
 ): Promise<void> {
+  validerColonnes(table, columns);
   await client.query(`DELETE FROM ${table}`);
   if (rows.length === 0) return;
 
@@ -785,6 +852,7 @@ async function appliquerDiff(
   columns: string[],
   d: DiffTable
 ): Promise<void> {
+  validerColonnes(table, columns);
   const pk = columns[0];
   if (table === 'journal_audit') {
     await appliquerAuditAjoutSeul(client, columns, d);
@@ -1824,6 +1892,7 @@ export async function initPostgresStore(): Promise<void> {
     await pool.query(SCHEMA_SQL); // socle historique, idempotent
     await appliquerMigrations(pool); // migrations versionnées : échec = pas de démarrage
     await creerIndexUniquesNumeros();
+    validerTable('utilisateurs');
     const countRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM utilisateurs');
     const cnt = Number(countRes.rows[0]?.cnt || 0);
 
@@ -1832,6 +1901,7 @@ export async function initPostgresStore(): Promise<void> {
       const tables = buildTableData();
       const nonEmpty = new Set<string>();
       for (const tableName of Object.keys(tables)) {
+        validerTable(tableName);
         const r = await pool.query(`SELECT COUNT(*)::int AS cnt FROM ${tableName}`);
         if (Number(r.rows[0]?.cnt || 0) > 0) {
           nonEmpty.add(tableName);
