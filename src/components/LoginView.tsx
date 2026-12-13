@@ -287,7 +287,7 @@ export function LoginView({
           }}
         >
           <div>
-            <h1 className="icon-inline" style={{ margin: 0, fontSize: 20 }}>
+            <h1 className="icon-inline" style={{ margin: 0, fontSize: 20, color: '#ffffff' }}>
               <HeaderIcon size={20} style={{ color: 'var(--accent)' }} />
               <span>{headerTitle}</span>
             </h1>

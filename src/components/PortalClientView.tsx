@@ -44,6 +44,7 @@ interface CommandeOut {
   statut: string;
   montant_total: number;
   observations?: string;
+  reservation_expire_a?: string | null;
   lignes: {
     produit_id: number;
     designation: string;
@@ -422,6 +423,7 @@ export function PortalClientView({
                     <th>{translateStatic("Numéro")}</th>
                     <th>{translateStatic("Date")}</th>
                     <th>{translateStatic("Statut")}</th>
+                    <th>{translateStatic("Expiration réservation")}</th>
                     <th>{translateStatic("Montant Total")}</th>
                     <th>{translateStatic("Observations")}</th>
                   </tr>
@@ -434,15 +436,20 @@ export function PortalClientView({
                       <td>
                         <span
                           className={`badge ${
-                            c.statut === 'Validée'
+                            typeof c.statut === 'string' && c.statut.startsWith('Validée')
                               ? 'badge-green'
-                              : c.statut === 'Refusée'
+                              : c.statut === 'Refusée' || c.statut === 'Expirée' || c.statut === 'Annulée'
                                 ? 'badge-red'
                                 : 'badge-orange'
                           }`}
                         >
-                          {c.statut}
+                          {typeof c.statut === 'string' ? c.statut : translateStatic("Inconnu")}
                         </span>
+                      </td>
+                      <td>
+                        {c.reservation_expire_a && ['En attente', 'Expirée'].includes(c.statut)
+                          ? new Date(c.reservation_expire_a).toLocaleString()
+                          : '—'}
                       </td>
                       <td>{fmtDA(c.montant_total)}</td>
                       <td>{c.observations || '—'}</td>

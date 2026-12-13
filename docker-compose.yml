@@ -48,6 +48,7 @@ services:
       PGUSER: "${PGUSER:-postgres}"
       PGPASSWORD: "${PGPASSWORD:?PGPASSWORD manquant, definissez-le dans le fichier .env}"
       PGDATABASE: "${PGDATABASE:-gestion_stock}"
+      INITIAL_ADMIN_PASSWORD: "${INITIAL_ADMIN_PASSWORD:?INITIAL_ADMIN_PASSWORD manquant, definissez-le dans le fichier .env}"
 
   # Sauvegarde quotidienne chiffrée + rotation + copie hors serveur + test de restauration hebdomadaire.
   backup:
@@ -75,6 +76,7 @@ services:
       PGUSER: "${PGUSER:-postgres}"
       PGPASSWORD: "${PGPASSWORD:?PGPASSWORD manquant, definissez-le dans le fichier .env}"
       PGDATABASE: "${PGDATABASE:-gestion_stock}"
+      INITIAL_ADMIN_PASSWORD: "${INITIAL_ADMIN_PASSWORD:?INITIAL_ADMIN_PASSWORD manquant, definissez-le dans le fichier .env}"
 
 volumes:
   gestion_stock_pgdata:

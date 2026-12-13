@@ -22,6 +22,7 @@ import {
   getStocksParDepotProduit,
   incrementerStock,
   refuserSiStockInsuffisant,
+  reservationCommandeExpiree,
   resolveDepotId,
 } from '../stock.ts';
 import {
@@ -1769,6 +1770,7 @@ bureauRouter.get('/commandes-portail', checkPage('cmd_portail'), (_req, res) => 
     store.commandes_clients
       .map((c) => ({
         ...c,
+        statut: reservationCommandeExpiree(c) ? 'Expirée' : c.statut,
         client_nom: store.clients.find((cl) => cl.id === c.client_id)?.nom || '',
         client_code:
           store.clients.find((cl) => cl.id === c.client_id)?.code || '',
@@ -1796,6 +1798,10 @@ bureauRouter.post(
       res.status(400).json({ detail: 'Commande déjà traitée.' });
       return;
     }
+    if (reservationCommandeExpiree(cmd)) {
+      res.status(409).json({ detail: 'La réservation de cette commande a expiré. Le stock a été libéré.' });
+      return;
+    }
     const client = store.clients.find((c) => c.id === cmd.client_id);
     if (!client) {
       res.status(404).json({ detail: 'Client introuvable.' });
@@ -1815,7 +1821,7 @@ bureauRouter.post(
       return;
     }
 
-    const depotId = resolveDepotId(req.body?.depot_id);
+    const depotId = resolveDepotId(cmd.reservation_depot_id ?? req.body?.depot_id);
     const depotNom = getDepotNom(depotId);
 
     if (
@@ -1826,7 +1832,8 @@ bureauRouter.post(
           quantite: l.quantite * (l.facteur_conversion || 1),
         })),
         [],
-        depotId
+        depotId,
+        cmd.id
       )
     )
       return;
@@ -1911,6 +1918,8 @@ bureauRouter.post(
     client.solde = Number((client.solde + cmd.montant_total).toFixed(2));
     cmd.statut = 'Validée';
     cmd.bon_vente_id = bon.id;
+    cmd.reservation_depot_id = null;
+    cmd.reservation_expire_a = null;
 
     if (creditCheck.force_applique) {
       ajouterAudit({
@@ -1947,6 +1956,39 @@ bureauRouter.post(
       return;
     }
     cmd.statut = 'Refusée';
+    cmd.reservation_depot_id = null;
+    cmd.reservation_expire_a = null;
+    res.json(cmd);
+  }
+);
+
+bureauRouter.post(
+  '/commandes-portail/:id/annuler',
+  checkPage('cmd_portail'),
+  (req: AdminReq, res) => {
+    if (!peut(req.adminUser?.role, 'valider_commandes')) {
+      res.status(403).json({ detail: 'Permission insuffisante.' });
+      return;
+    }
+    const cmd = store.commandes_clients.find((c) => c.id === Number(req.params.id));
+    if (!cmd) {
+      res.status(404).json({ detail: 'Commande introuvable.' });
+      return;
+    }
+    if (cmd.statut !== 'En attente') {
+      res.status(400).json({ detail: 'Seules les commandes en attente peuvent être annulées.' });
+      return;
+    }
+    cmd.statut = 'Annulée';
+    cmd.reservation_depot_id = null;
+    cmd.reservation_expire_a = null;
+    ajouterAudit({
+      action: 'ANNULATION_COMMANDE_PORTAIL',
+      utilisateur: req.adminUser!.nom_complet,
+      cible_type: 'commande_client',
+      cible_id: cmd.id,
+      details: cmd.numero,
+    });
     res.json(cmd);
   }
 );

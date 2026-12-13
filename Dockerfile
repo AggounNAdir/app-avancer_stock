@@ -1,6 +1,6 @@
 FROM node:22-alpine
-# Client PostgreSQL 16 : pg_dump / pg_restore pour les sauvegardes (service "backup")
-RUN apk add --no-cache postgresql16-client tini
+# Client PostgreSQL : pg_dump / pg_restore pour les sauvegardes (service "backup")
+RUN apk add --no-cache postgresql-client tini
 WORKDIR /app
 
 COPY package*.json ./

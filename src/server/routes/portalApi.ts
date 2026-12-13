@@ -37,6 +37,12 @@ import {
   resoudrePrix,
   verifierPlafondCredit,
 } from '../pricing.ts';
+import {
+  getDepotPrincipalId,
+  premiereRuptureStock,
+  reservationCommandeExpiree,
+  stockDisponible,
+} from '../stock.ts';
 import type { Client, Utilisateur } from '../store.ts';
 import { store } from '../store.ts';
 
@@ -832,7 +838,7 @@ portalRouter.get(
           unite: p.unite || 'Pièce',
           facteur_conversion: p.facteur_conversion > 0 ? p.facteur_conversion : 1,
           prix_unitaire: prix,
-          stock_actuel: p.stock_actuel,
+          stock_actuel: stockDisponible(p.id, getDepotPrincipalId()),
           tva: p.tva,
         };
       })
@@ -1033,7 +1039,7 @@ portalRouter.post(
     for (const item of lignesIn) {
       const pid = Number(item.produit_id);
       const qte = Number(item.quantite || 0);
-      if (qte <= 0) {
+      if (!Number.isFinite(qte) || qte <= 0) {
         res.status(400).json({
           detail: 'Chaque quantité commandée doit être supérieure à zéro.',
         });
@@ -1113,8 +1119,26 @@ portalRouter.post(
       return;
     }
 
+    const depotReservationId = getDepotPrincipalId();
+    const rupture = premiereRuptureStock(
+      lignesData.map((ligne) => ({
+        produitId: ligne.produit_id,
+        quantite: ligne.quantite * ligne.facteur_conversion,
+      })),
+      [],
+      depotReservationId
+    );
+    if (rupture) {
+      res.status(409).json({
+        ...rupture.toJSON(),
+        detail: `Stock insuffisant pour réserver cette commande : ${rupture.message}`,
+      });
+      return;
+    }
+
     const numero = prochainNumero(`CMD-${numDate}-`
     );
+    const dateReservation = new Date();
     const cmd = {
       id: store.nextId('commandes_clients'),
       numero,
@@ -1125,6 +1149,10 @@ portalRouter.post(
       montant_total,
       observations: body.observations || '',
       bon_vente_id: null,
+      reservation_depot_id: depotReservationId,
+      reservation_expire_a: new Date(
+        dateReservation.getTime() + store.delai_reservation_commandes_heures * 60 * 60 * 1000
+      ).toISOString(),
       lignes: lignesData,
     };
     store.commandes_clients.push(cmd);
@@ -1140,6 +1168,10 @@ portalRouter.get('/commandes', requireClient, (req: AuthedRequest, res) => {
   res.json(
     store.commandes_clients
       .filter((c) => c.client_id === req.client!.id)
+      .map((c) => ({
+        ...c,
+        statut: reservationCommandeExpiree(c) ? 'Expirée' : c.statut,
+      }))
       .sort((a, b) => b.id - a.id)
   );
 });
@@ -1151,6 +1183,10 @@ portalRouter.get(
     res.json(
       store.commandes_clients
         .filter((c) => c.client_id === req.client!.id)
+        .map((c) => ({
+          ...c,
+          statut: reservationCommandeExpiree(c) ? 'Expirée' : c.statut,
+        }))
         .sort((a, b) => b.id - a.id)
     );
   }

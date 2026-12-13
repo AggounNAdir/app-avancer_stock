@@ -23,10 +23,11 @@ import {
   decrementerStockCamion,
   getDepotNom,
   incrementerStock,
+  reservationCommandeExpiree,
   refuserSiStockInsuffisant,
   resolveDepotId,
   ruptureStockCamion,
-  stockDe,
+  stockDisponible,
 } from '../stock.ts';
 import {
   enregistrerMouvementCaisse,
@@ -1517,6 +1518,10 @@ bureauExtrasRouter.post(
       res.status(400).json({ detail: 'Commande déjà traitée.' });
       return;
     }
+    if (reservationCommandeExpiree(cmd)) {
+      res.status(409).json({ detail: 'La réservation de cette commande a expiré. Le stock a été libéré.' });
+      return;
+    }
     const client = store.clients.find((c) => c.id === cmd.client_id);
     if (!client) {
       res.status(404).json({ detail: 'Client introuvable.' });
@@ -1540,12 +1545,12 @@ bureauExtrasRouter.post(
     const numero = prochainNumero(`BV-${today.replace(/-/g, '')}-`
     );
 
-    const depotId = resolveDepotId(req.body?.depot_id);
+    const depotId = resolveDepotId(cmd.reservation_depot_id ?? req.body?.depot_id);
     const depotNom = getDepotNom(depotId);
 
     for (const l of cmd.lignes) {
       const prod = store.produits.find((p) => p.id === l.produit_id);
-      const dispo = prod ? stockDe(prod.id, depotId) : 0;
+      const dispo = prod ? stockDisponible(prod.id, depotId, cmd.id) : 0;
       if (!prod || dispo <= 0) continue;
       const demandPieces = l.quantite * (l.facteur_conversion || 1);
       const qteReelle = Math.min(demandPieces, dispo);
@@ -1592,7 +1597,8 @@ bureauExtrasRouter.post(
         res,
         preparedAdj.map((i) => ({ produitId: i.prod.id, quantite: i.qteReelle })),
         [],
-        depotId
+        depotId,
+        cmd.id
       )
     )
       return;
@@ -1651,6 +1657,8 @@ bureauExtrasRouter.post(
     client.solde = Number((client.solde + totalTTC).toFixed(2));
     cmd.statut = 'Validée (Ajustée)';
     cmd.bon_vente_id = bonId;
+    cmd.reservation_depot_id = null;
+    cmd.reservation_expire_a = null;
 
     if (creditCheck.force_applique) {
       ajouterAudit({
@@ -3766,6 +3774,26 @@ bureauExtrasRouter.put('/profils-documents', checkPage('profils'), (req: AdminRe
     details: JSON.stringify(store.document_profils),
   });
   res.json(store.document_profils);
+});
+
+bureauExtrasRouter.get('/reservation-commandes', checkPage('profils'), (_req, res) => {
+  res.json({ delai_heures: store.delai_reservation_commandes_heures });
+});
+
+bureauExtrasRouter.put('/reservation-commandes', checkPage('profils'), (req: AdminReq, res) => {
+  if (forbidReadOnly(req, res)) return;
+  const delaiHeures = Number(req.body?.delai_heures);
+  if (!Number.isInteger(delaiHeures) || delaiHeures < 1 || delaiHeures > 720) {
+    res.status(400).json({ detail: 'Le délai doit être un nombre entier entre 1 et 720 heures.' });
+    return;
+  }
+  store.delai_reservation_commandes_heures = delaiHeures;
+  ajouterAudit({
+    action: 'CONFIG_RESERVATION_COMMANDES',
+    utilisateur: req.adminUser!.nom_complet,
+    details: JSON.stringify({ delai_heures: delaiHeures }),
+  });
+  res.json({ delai_heures: delaiHeures });
 });
 
 bureauExtrasRouter.post(
