@@ -288,6 +288,8 @@ export interface CommandeClient {
   montant_total: number;
   observations?: string | null;
   bon_vente_id?: number | null;
+  reservation_depot_id?: number | null;
+  reservation_expire_a?: string | null;
   lignes: LigneCommande[];
 }
 
@@ -749,6 +751,7 @@ export class InMemoryStore {
     devis: 1,
     situation: 1,
   };
+  delai_reservation_commandes_heures = 24;
   marques: Marque[] = ['Cevital', 'Benamor', 'Soummam', 'Ifri', 'Bimo', 'Faderco'].map(
     (nom, i) => ({ id: i + 1, nom, date_creation: new Date().toISOString().slice(0, 10) })
   );
@@ -1912,6 +1915,7 @@ export class InMemoryStore {
         journal_audit: this.journal_audit,
         profils_entreprise: this.profils_entreprise,
         document_profils: this.document_profils,
+        delai_reservation_commandes_heures: this.delai_reservation_commandes_heures,
         marques_custom: this.marques_custom,
         unites_custom: this.unites_custom,
       }),
@@ -2103,6 +2107,10 @@ export class InMemoryStore {
         situation: Number(dp.situation || 1),
       };
     }
+    this.delai_reservation_commandes_heures = Math.min(
+      720,
+      Math.max(1, Math.trunc(Number(d.delai_reservation_commandes_heures) || 24))
+    );
     if (Array.isArray(d.marques_custom)) {
       this.marques_custom = d.marques_custom.map((x) => String(x)).filter(Boolean);
     }
@@ -2501,6 +2509,7 @@ export interface BackupSnapshot {
     journal_audit: JournalAudit[];
     profils_entreprise: ProfilEntreprise[];
     document_profils: DocumentProfilConfig;
+    delai_reservation_commandes_heures?: number;
     marques_custom: string[];
     unites_custom: string[];
   };

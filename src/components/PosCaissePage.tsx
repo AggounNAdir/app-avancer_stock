@@ -1265,10 +1265,10 @@ export function PosCaissePage({
     setDetailModeUnite(scanUnitMode === 'colis' && fc > 1 ? 'colis' : 'piece');
   };
 
-  return (
-    <div className={isFullWindow ? 'pos-fullscreen-shell no-print' : 'no-print'}>
-      {/* TOPBAR PLEIN ÉCRAN */}
-      <div className={isFullWindow ? 'pos-topbar' : 'page-header'}>
+  const content = (
+    <>
+        {/* TOPBAR PLEIN ÉCRAN */}
+        <div className={isFullWindow ? 'pos-topbar' : 'page-header'}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div>
             <h2
@@ -3107,6 +3107,15 @@ export function PosCaissePage({
           }}
         />
       )}
-    </div>
+    </>
+  );
+
+  return isFullWindow ? (
+    createPortal(
+      <div className="pos-fullscreen-shell no-print">{content}</div>,
+      document.body
+    )
+  ) : (
+    <div className="no-print">{content}</div>
   );
 }

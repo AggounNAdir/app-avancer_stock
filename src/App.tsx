@@ -36,7 +36,7 @@ import {
   Lock,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { applyTheme, apiFetch, THEMES } from './api.ts';
+import { applyTheme, apiFetch, THEMES, THEME_OPTIONS } from './api.ts';
 import type { ThemeKey } from './api.ts';
 import { LanguageSelector, useLanguage } from './i18n.tsx';
 import { detectPortalEntryMode, LoginView } from './components/LoginView.tsx';
@@ -187,8 +187,8 @@ export default function App() {
     Administration: true,
   });
   const [themeKey, setThemeKey] = useState<ThemeKey>(() => {
-    const saved = localStorage.getItem('gs_theme') as ThemeKey | null;
-    return saved && saved in THEMES ? saved : 'clair';
+    const saved = localStorage.getItem('gs_theme');
+    return saved === 'clair' || saved === 'bleu_nuit' ? saved : 'clair';
   });
 
   useEffect(() => {
@@ -437,7 +437,7 @@ export default function App() {
             onChange={(e) => setThemeKey(e.target.value as ThemeKey)}
             aria-label={t("Thème d'affichage")}
           >
-            {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
+            {THEME_OPTIONS.map((k) => (
               <option key={k} value={k}>
                 {THEMES[k].name}
               </option>
@@ -460,7 +460,7 @@ export default function App() {
             <Package size={18} strokeWidth={2.2} style={{ color: 'var(--accent)', flexShrink: 0 }} />
             <span>GESTION STOCK</span>
           </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div className="sidebar-brand-controls">
             <select
               className="select"
               style={{ padding: '3px 6px', fontSize: 11 }}
@@ -468,7 +468,7 @@ export default function App() {
               onChange={(e) => setThemeKey(e.target.value as ThemeKey)}
               title={t('Changer le thème')}
             >
-              {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
+              {THEME_OPTIONS.map((k) => (
                 <option key={k} value={k}>
                   {THEMES[k].name}
                 </option>

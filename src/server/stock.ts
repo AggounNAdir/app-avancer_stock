@@ -202,6 +202,54 @@ export function stockDe(produitId: number, depotId?: number | null): number {
   return arrondir(Number(found?.quantite || 0));
 }
 
+export function reservationCommandeExpiree(
+  commande: { statut: string; reservation_expire_a?: string | null },
+  maintenant = Date.now()
+): boolean {
+  if (commande.statut !== 'En attente' || !commande.reservation_expire_a) return false;
+  const expiration = Date.parse(commande.reservation_expire_a);
+  return Number.isFinite(expiration) && expiration <= maintenant;
+}
+
+export function quantiteStockReservee(
+  produitId: number,
+  depotId?: number | null,
+  ignorerCommandeId?: number,
+  maintenant = Date.now()
+): number {
+  const dId = resolveDepotId(depotId);
+  let reservee = 0;
+  for (const commande of store.commandes_clients) {
+    if (
+      commande.id === ignorerCommandeId ||
+      commande.statut !== 'En attente' ||
+      commande.reservation_depot_id !== dId ||
+      !commande.reservation_expire_a
+    ) {
+      continue;
+    }
+    const expiration = Date.parse(commande.reservation_expire_a);
+    if (!Number.isFinite(expiration) || expiration <= maintenant) continue;
+    for (const ligne of commande.lignes || []) {
+      if (ligne.produit_id !== produitId) continue;
+      const quantite = Number(ligne.quantite) * Number(ligne.facteur_conversion || 1);
+      if (Number.isFinite(quantite) && quantite > 0) reservee += quantite;
+    }
+  }
+  return arrondir(reservee);
+}
+
+export function stockDisponible(
+  produitId: number,
+  depotId?: number | null,
+  ignorerCommandeId?: number
+): number {
+  return Math.max(
+    0,
+    arrondir(stockDe(produitId, depotId) - quantiteStockReservee(produitId, depotId, ignorerCommandeId))
+  );
+}
+
 /**
  * Indique si `quantite` est disponible pour `produitId` dans `depotId` (principal par défaut).
  * `restitue` = quantité qui va être remise en stock par la même opération.
@@ -210,9 +258,10 @@ export function verifierStockDisponible(
   produitId: number,
   quantite: number,
   restitue = 0,
-  depotId?: number | null
+  depotId?: number | null,
+  ignorerCommandeId?: number
 ): { ok: boolean; disponible: number } {
-  const disponible = arrondir(stockDe(produitId, depotId) + restitue);
+  const disponible = arrondir(stockDisponible(produitId, depotId, ignorerCommandeId) + restitue);
   const ok = STOCK_NEGATIF_AUTORISE || disponible + EPSILON >= quantite;
   return { ok, disponible };
 }
@@ -233,7 +282,8 @@ function agreger(demandes: DemandeStock[]): Map<number, number> {
 export function premiereRuptureStock(
   demandes: DemandeStock[],
   restitutions: DemandeStock[] = [],
-  depotId?: number | null
+  depotId?: number | null,
+  ignorerCommandeId?: number
 ): StockInsuffisantError | null {
   if (STOCK_NEGATIF_AUTORISE) return null;
   const dem = agreger(demandes);
@@ -245,7 +295,8 @@ export function premiereRuptureStock(
       produitId,
       demande,
       rest.get(produitId) || 0,
-      depotId
+      depotId,
+      ignorerCommandeId
     );
     if (!ok) {
       const designation =
@@ -272,9 +323,10 @@ export function refuserSiStockInsuffisant(
   res: Response,
   demandes: DemandeStock[],
   restitutions: DemandeStock[] = [],
-  depotId?: number | null
+  depotId?: number | null,
+  ignorerCommandeId?: number
 ): boolean {
-  const rupture = premiereRuptureStock(demandes, restitutions, depotId);
+  const rupture = premiereRuptureStock(demandes, restitutions, depotId, ignorerCommandeId);
   if (!rupture) return false;
   res.status(409).json(rupture.toJSON());
   return true;

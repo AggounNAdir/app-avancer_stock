@@ -219,6 +219,14 @@ export function DepotsPage({
     setMessage(null);
     try {
       const lignesValides = trLignes.filter((l) => Number(l.quantite) > 0);
+      if (
+        trSourceId === trDestId ||
+        !activeDepots.some((d) => d.id === trSourceId) ||
+        !activeDepots.some((d) => d.id === trDestId)
+      ) {
+        setError('Sélectionnez un dépôt source et un dépôt destinataire différents.');
+        return;
+      }
       if (lignesValides.length === 0) {
         setError('Ajoutez au moins un article avec une quantité > 0.');
         return;
@@ -724,7 +732,16 @@ export function DepotsPage({
                   <select
                     className="select"
                     value={trSourceId}
-                    onChange={(e) => setTrSourceId(Number(e.target.value))}
+                    onChange={(e) => {
+                      const sourceId = Number(e.target.value);
+                      setTrSourceId(sourceId);
+                      if (
+                        trDestId === sourceId ||
+                        !activeDepots.some((d) => d.id === trDestId && d.id !== sourceId)
+                      ) {
+                        setTrDestId(activeDepots.find((d) => d.id !== sourceId)?.id || 0);
+                      }
+                    }}
                   >
                     {activeDepots.map((d) => (
                       <option key={d.id} value={d.id}>

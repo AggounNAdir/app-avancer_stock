@@ -16,7 +16,7 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react';
-import { apiFetch, THEMES } from '../api.ts';
+import { apiFetch, THEMES, THEME_OPTIONS } from '../api.ts';
 import type { ThemeKey } from '../api.ts';
 
 function downloadCsv(content: string, filename: string) {
@@ -531,6 +531,7 @@ export function ProfilDocsAndSystemSection({
     devis: 1,
     situation: 1,
   });
+  const [reservationDelay, setReservationDelay] = useState(24);
   const [showResetModal, setShowResetModal] = useState(false);
   const [adminPwd, setAdminPwd] = useState('');
   const [resetConfirmationText, setResetConfirmationText] = useState('');
@@ -589,6 +590,9 @@ export function ProfilDocsAndSystemSection({
         if (res) setDocConfig(res);
       })
       .catch(() => {});
+    apiFetch<{ delai_heures: number }>('/api/bureau/reservation-commandes', { token })
+      .then((res) => setReservationDelay(res.delai_heures))
+      .catch((err) => onError(err instanceof Error ? err.message : 'Erreur de chargement du délai de réservation'));
     loadBackups();
   }, [token]);
 
@@ -603,6 +607,21 @@ export function ProfilDocsAndSystemSection({
       onMessage('Association Profil → Document enregistrée.');
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Erreur sauvegarde profils-documents');
+    }
+  };
+
+  const saveReservationDelay = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await apiFetch<{ delai_heures: number }>('/api/bureau/reservation-commandes', {
+        method: 'PUT',
+        token,
+        body: JSON.stringify({ delai_heures: reservationDelay }),
+      });
+      setReservationDelay(res.delai_heures);
+      onMessage('Délai de réservation des commandes enregistré.');
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Erreur de sauvegarde du délai de réservation');
     }
   };
 
@@ -841,12 +860,37 @@ export function ProfilDocsAndSystemSection({
         </form>
       </div>
 
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>{translateStatic("Réservation du stock des commandes portail")}</h3>
+        <p style={{ color: 'var(--muted)', fontSize: 12, marginTop: -6 }}>
+          {translateStatic("Les quantités sont réservées dans le dépôt principal et libérées si la commande n'est pas traitée avant l'expiration.")}
+        </p>
+        <form onSubmit={saveReservationDelay} className="form-grid">
+          <div className="form-field">
+            <label>{translateStatic("Expiration de la réservation (heures)")}</label>
+            <input
+              className="input"
+              type="number"
+              min={1}
+              max={720}
+              step={1}
+              required
+              value={reservationDelay}
+              onChange={(e) => setReservationDelay(Number(e.target.value))}
+            />
+          </div>
+          <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
+            <button type="submit" className="btn btn-green">{translateStatic("✓ Enregistrer le délai")}</button>
+          </div>
+        </form>
+      </div>
+
       {/* Apparence & Thèmes */}
       {onChangeTheme && (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>{translateStatic("🎨 Apparence — Thème de l'Application")}</h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
-            {(Object.keys(THEMES) as ThemeKey[]).map((k) => {
+            {THEME_OPTIONS.map((k) => {
               const t = THEMES[k];
               const isAct = themeKey === k;
               return (

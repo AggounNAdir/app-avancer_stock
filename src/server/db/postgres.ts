@@ -64,8 +64,10 @@ const ID_VERROU_ECRIVAIN = 727002;
  */
 const TABLES_AUTORISEES = new Set<string>([
   'produits', 'clients', 'compteurs', 'marques', 'fournisseurs',
-  'prix_speciaux_clients', 'prix_paliers', 'bons_vente', 'lignes_vente',
+  'prix_speciaux_clients', 'prix_paliers', 'baremes_droit_timbre',
+  'bons_vente', 'lignes_vente',
   'bons_achat', 'lignes_achat', 'factures', 'devis',
+  'lignes_devis',
   'versements_clients', 'versements_fournisseurs', 'versements_prospects',
   'versements_vendeurs', 'commandes_clients', 'commandes_prospects',
   'vendeurs', 'stock_camion_vendeur', 'bons_chargement',
@@ -422,6 +424,22 @@ CREATE TABLE IF NOT EXISTS devis (
   observations TEXT,
   bon_vente_id INTEGER,
   lignes JSONB NOT NULL DEFAULT '[]'::jsonb
+);
+
+CREATE TABLE IF NOT EXISTS lignes_devis (
+  id INTEGER PRIMARY KEY,
+  devis_id INTEGER NOT NULL,
+  produit_id INTEGER NOT NULL,
+  designation TEXT NOT NULL,
+  quantite DOUBLE PRECISION NOT NULL,
+  prix_unitaire DOUBLE PRECISION NOT NULL,
+  remise DOUBLE PRECISION DEFAULT 0,
+  niveau_prix TEXT,
+  total DOUBLE PRECISION NOT NULL,
+  total_ht DOUBLE PRECISION NOT NULL,
+  tva_taux DOUBLE PRECISION NOT NULL,
+  total_tva DOUBLE PRECISION NOT NULL,
+  total_ttc DOUBLE PRECISION NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS versements_clients (
@@ -1269,11 +1287,13 @@ function buildTableData(): Record<
       columns: [
         'id', 'numero', 'client_id', 'vendeur_id', 'date_commande', 'statut',
         'montant_total', 'observations', 'bon_vente_id', 'lignes',
+        'reservation_depot_id', 'reservation_expire_a',
       ],
       rows: store.commandes_clients.map((c) => [
         c.id, c.numero, c.client_id, c.vendeur_id ?? null, c.date_commande,
         c.statut, c.montant_total, c.observations ?? null,
         c.bon_vente_id ?? null, JSON.stringify(c.lignes || []),
+        c.reservation_depot_id ?? null, c.reservation_expire_a ?? null,
       ]),
     },
     commandes_prospects: {
@@ -1528,12 +1548,27 @@ function buildTableData(): Record<
         pr.actif, pr.date_creation ?? null,
       ]),
     },
+    lignes_devis: {
+      columns: [
+        'id', 'devis_id', 'produit_id', 'designation', 'quantite',
+        'prix_unitaire', 'remise', 'niveau_prix', 'total', 'total_ht',
+        'tva_taux', 'total_tva', 'total_ttc',
+      ],
+      rows: store.devis.flatMap((dv) =>
+        (dv.lignes || []).map((l) => [
+          l.id, dv.id, l.produit_id, l.designation, l.quantite,
+          l.prix_unitaire, l.remise ?? 0, l.niveau_prix ?? null,
+          l.total, l.total_ht, l.tva_taux, l.total_tva, l.total_ttc,
+        ])
+      ),
+    },
   };
 }
 
 function getConfigEntries(): Record<string, unknown> {
   return {
     document_profils: store.document_profils,
+    delai_reservation_commandes_heures: store.delai_reservation_commandes_heures,
     unites_custom: store.unites_custom,
     sequences: store.getSeqSnapshot(),
   };
@@ -1635,23 +1670,28 @@ async function hydrateFromPostgres(): Promise<void> {
     actif: Number(p.actif ?? 1),
     supprime: Number(p.supprime ?? 0),
   }));
-  store.clients = (await q<Client>('SELECT * FROM clients ORDER BY id')).map((c) => ({
-    ...c,
-    code: c.code || `CLT-${c.id}`,
-    nom: c.nom || 'Client',
-    adresse: c.adresse ?? '',
-    tel: c.tel ?? '',
-    email: c.email ?? '',
-    rc: c.rc ?? c.nrc ?? '',
-    nrc: c.nrc ?? c.rc ?? '',
-    ai: c.ai ?? '',
-    solde: Number(c.solde || 0),
-    solde_initial: Number(c.solde_initial || 0),
-    niveau_prix: (c.niveau_prix || 'detail') as Client['niveau_prix'],
-    portail_actif: Number(c.portail_actif ?? 1),
-    plafond_credit: Math.max(0, Number(c.plafond_credit || 0)),
-    bloquer_si_depasse: Number(c.bloquer_si_depasse ? 1 : 0),
-  }));
+  store.clients = (await q<Client>('SELECT * FROM clients ORDER BY id')).map((c) => {
+    // Normalisation des champs RC/NRC : conserver les valeurs distinctes si présentes
+    const rcVal = c.rc ?? '';
+    const nrcVal = c.nrc ?? '';
+    return {
+      ...c,
+      code: c.code || `CLT-${c.id}`,
+      nom: c.nom || 'Client',
+      adresse: c.adresse ?? '',
+      tel: c.tel ?? '',
+      email: c.email ?? '',
+      rc: rcVal,
+      nrc: nrcVal,
+      ai: c.ai ?? '',
+      solde: Number(c.solde || 0),
+      solde_initial: Number(c.solde_initial || 0),
+      niveau_prix: (c.niveau_prix || 'detail') as Client['niveau_prix'],
+      portail_actif: Number(c.portail_actif ?? 1),
+      plafond_credit: Math.max(0, Number(c.plafond_credit || 0)),
+      bloquer_si_depasse: Number(c.bloquer_si_depasse ? 1 : 0),
+    };
+  });
   store.fournisseurs = (await q<Fournisseur>('SELECT * FROM fournisseurs ORDER BY id')).map((f) => ({
     ...f,
     code: f.code || `FRN-${f.id}`,
@@ -1720,6 +1760,27 @@ async function hydrateFromPostgres(): Promise<void> {
     remise: Number(dv.remise || 0),
     lignes: Array.isArray(dv.lignes) ? dv.lignes : [],
   }));
+
+  // Charger les lignes de devis depuis la table dédiée (si elle existe)
+  let ldRows: any[] = [];
+  try {
+    ldRows = await q<any>('SELECT * FROM lignes_devis ORDER BY id');
+  } catch {
+    // Table pas encore créée (migration en cours), on garde les lignes JSON
+  }
+  if (ldRows.length > 0) {
+    const ldByDevis = new Map<number, any[]>();
+    for (const l of ldRows) {
+      const arr = ldByDevis.get(l.devis_id) || [];
+      arr.push(l);
+      ldByDevis.set(l.devis_id, arr);
+    }
+    store.devis = store.devis.map((dv) => ({
+      ...dv,
+      lignes: ldByDevis.get(dv.id) || dv.lignes || [],
+    }));
+  }
+
   store.versements_clients = (await q<VersementClient>(
     'SELECT * FROM versements_clients ORDER BY id'
   )).map((v) => ({ ...v, droit_timbre: Number(v.droit_timbre || 0) }));
@@ -1828,6 +1889,12 @@ async function hydrateFromPostgres(): Promise<void> {
   const cfgRows = await q<{ key: string; value: any }>('SELECT key, value FROM app_config');
   for (const row of cfgRows) {
     if (row.key === 'document_profils' && row.value) store.document_profils = row.value;
+    if (row.key === 'delai_reservation_commandes_heures') {
+      store.delai_reservation_commandes_heures = Math.min(
+        720,
+        Math.max(1, Math.trunc(Number(row.value) || 24))
+      );
+    }
     if (row.key === 'unites_custom' && Array.isArray(row.value)) {
       store.unites_custom = row.value;
     }

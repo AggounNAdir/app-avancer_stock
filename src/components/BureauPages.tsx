@@ -2899,6 +2899,7 @@ export function BureauPageContent({
                   <th>{translate("Client")}</th>
                   <th>{translate("Montant Total")}</th>
                   <th>{translate("Statut")}</th>
+                  <th>{translate("Expiration réservation")}</th>
                   <th>{translate("Observations")}</th>
                   <th>{translate("Action")}</th>
                 </tr>
@@ -2915,15 +2916,20 @@ export function BureauPageContent({
                     <td>
                       <span
                         className={`badge ${
-                          c.statut.startsWith('Validée')
+                          typeof c.statut === 'string' && c.statut.startsWith('Validée')
                             ? 'badge-green'
-                            : c.statut === 'Refusée'
+                            : c.statut === 'Refusée' || c.statut === 'Expirée' || c.statut === 'Annulée'
                               ? 'badge-red'
                               : 'badge-orange'
                         }`}
                       >
-                        {c.statut}
+                        {typeof c.statut === 'string' ? c.statut : translate("Inconnu")}
                       </span>
+                    </td>
+                    <td>
+                      {c.reservation_expire_a
+                        ? new Date(c.reservation_expire_a).toLocaleString()
+                        : '—'}
                     </td>
                     <td>{c.observations || '—'}</td>
                     <td style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
@@ -2933,79 +2939,83 @@ export function BureauPageContent({
                         onClick={() => setDetailCmd(c)}
                       >
                         {translate("👁 Détail")}</button>
-                      {c.statut === 'En attente' && (
+                      {['En attente', 'Expirée'].includes(c.statut) && (
                         <>
-                          <button
-                            className="btn btn-green"
-                            style={{ padding: '4px 8px', fontSize: 11 }}
-                            onClick={async () => {
-                              setError(null);
-                              try {
-                                const res = await apiFetch<any>(
-                                  `/api/bureau/commandes-portail/${c.id}/valider`,
-                                  {
-                                    method: 'POST',
-                                    token,
-                                    body: JSON.stringify({
-                                      forcer_plafond: cmdForcerPlafond,
-                                      depot_id: cmdDepotId || undefined,
-                                    }),
+                          {c.statut === 'En attente' && (
+                            <>
+                              <button
+                                className="btn btn-green"
+                                style={{ padding: '4px 8px', fontSize: 11 }}
+                                onClick={async () => {
+                                  setError(null);
+                                  try {
+                                    const res = await apiFetch<any>(
+                                      `/api/bureau/commandes-portail/${c.id}/valider`,
+                                      {
+                                        method: 'POST',
+                                        token,
+                                        body: JSON.stringify({
+                                          forcer_plafond: cmdForcerPlafond,
+                                          depot_id: cmdDepotId || undefined,
+                                        }),
+                                      }
+                                    );
+                                    setMessage(
+                                      `Commande ${c.numero} validée et convertie en Bon de Vente.${
+                                        res?.credit_warning
+                                          ? ` ⚠️ ${res.credit_warning}`
+                                          : ''
+                                      }`
+                                    );
+                                    loadPage();
+                                  } catch (err) {
+                                    setError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Erreur validation commande'
+                                    );
                                   }
-                                );
-                                setMessage(
-                                  `Commande ${c.numero} validée et convertie en Bon de Vente.${
-                                    res?.credit_warning
-                                      ? ` ⚠️ ${res.credit_warning}`
-                                      : ''
-                                  }`
-                                );
-                                loadPage();
-                              } catch (err) {
-                                setError(
-                                  err instanceof Error
-                                    ? err.message
-                                    : 'Erreur validation commande'
-                                );
-                              }
-                            }}
-                          >
-                            {translate("✔ Valider → BL")}</button>
-                          <button
-                            className="btn btn-orange"
-                            style={{ padding: '4px 8px', fontSize: 11 }}
-                            title={translate("Limiter automatiquement aux quantités disponibles en stock")}
-                            onClick={async () => {
-                              setError(null);
-                              try {
-                                const res = await apiFetch<any>(
-                                  `/api/bureau/commandes-portail/${c.id}/valider-ajuste`,
-                                  {
-                                    method: 'POST',
-                                    token,
-                                    body: JSON.stringify({
-                                      forcer_plafond: cmdForcerPlafond,
-                                      depot_id: cmdDepotId || undefined,
-                                    }),
+                                }}
+                              >
+                                {translate("✔ Valider → BL")}</button>
+                              <button
+                                className="btn btn-orange"
+                                style={{ padding: '4px 8px', fontSize: 11 }}
+                                title={translate("Limiter automatiquement aux quantités disponibles en stock")}
+                                onClick={async () => {
+                                  setError(null);
+                                  try {
+                                    const res = await apiFetch<any>(
+                                      `/api/bureau/commandes-portail/${c.id}/valider-ajuste`,
+                                      {
+                                        method: 'POST',
+                                        token,
+                                        body: JSON.stringify({
+                                          forcer_plafond: cmdForcerPlafond,
+                                          depot_id: cmdDepotId || undefined,
+                                        }),
+                                      }
+                                    );
+                                    setMessage(
+                                      `Commande ${c.numero} validée (ajustée stock réel) → ${res.bon_numero}${
+                                        res?.credit_warning
+                                          ? ` ⚠️ ${res.credit_warning}`
+                                          : ''
+                                      }`
+                                    );
+                                    loadPage();
+                                  } catch (err) {
+                                    setError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Erreur validation ajustée'
+                                    );
                                   }
-                                );
-                                setMessage(
-                                  `Commande ${c.numero} validée (ajustée stock réel) → ${res.bon_numero}${
-                                    res?.credit_warning
-                                      ? ` ⚠️ ${res.credit_warning}`
-                                      : ''
-                                  }`
-                                );
-                                loadPage();
-                              } catch (err) {
-                                setError(
-                                  err instanceof Error
-                                    ? err.message
-                                    : 'Erreur validation ajustée'
-                                );
-                              }
-                            }}
-                          >
-                            {translate("⚡ Valider Ajusté")}</button>
+                                }}
+                              >
+                                {translate("⚡ Valider Ajusté")}</button>
+                            </>
+                          )}
                           <button
                             className="btn btn-red"
                             style={{ padding: '4px 8px', fontSize: 11 }}
@@ -3018,6 +3028,24 @@ export function BureauPageContent({
                             }}
                           >
                             {translate("✕ Refuser")}</button>
+                          <button
+                            className="btn btn-muted"
+                            style={{ padding: '4px 8px', fontSize: 11 }}
+                            onClick={async () => {
+                              setError(null);
+                              try {
+                                await apiFetch(
+                                  `/api/bureau/commandes-portail/${c.id}/annuler`,
+                                  { method: 'POST', token }
+                                );
+                                setMessage(`Commande ${c.numero} annulée; sa réservation est libérée.`);
+                                loadPage();
+                              } catch (err) {
+                                setError(err instanceof Error ? err.message : "Erreur d'annulation");
+                              }
+                            }}
+                          >
+                            {translate("Annuler")}</button>
                         </>
                       )}
                     </td>

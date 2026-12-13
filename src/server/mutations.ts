@@ -5,7 +5,6 @@ import {
   annulerModificationsNonValidees,
   commitStore,
   etatModifie,
-  isPostgresActive,
 } from './db/postgres.ts';
 
 /**
@@ -62,7 +61,7 @@ export function nbEcrituresEnAttente(): number {
 }
 
 export function mutationsTransactionnelles(req: Request, res: Response, next: NextFunction): void {
-  if (!METHODES_ECRITURE.has(req.method) || !isPostgresActive()) {
+  if (!METHODES_ECRITURE.has(req.method)) {
     next();
     return;
   }

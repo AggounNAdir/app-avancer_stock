@@ -4,12 +4,19 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import express from 'express';
 import { store } from './store.ts';
-import { createAdminToken, empreinteMotDePasse } from './security.ts';
+import { createAccessToken, createAdminToken, empreinteMotDePasse } from './security.ts';
 import { bureauRouter } from './routes/bureauApi.ts';
+import { portalRouter } from './routes/portalApi.ts';
+import { mutationsTransactionnelles } from './mutations.ts';
 import {
   StockInsuffisantError,
   decrementerStock,
+  definirStockDepot,
+  getDepotPrincipalId,
   premiereRuptureStock,
+  quantiteStockReservee,
+  reservationCommandeExpiree,
+  stockDisponible,
   verifierStockDisponible,
 } from './stock.ts';
 
@@ -18,6 +25,8 @@ const PID = 991001;
 let server: Server;
 let base = '';
 let token = '';
+let portalToken = '';
+let portalClientId = 0;
 let produit: any;
 let clientId = 0;
 
@@ -41,10 +50,27 @@ const vente = (lignes: { quantite: number }[]) =>
     lignes: lignes.map((l) => ({ produit_id: PID, quantite: l.quantite, prix_unitaire: 100 })),
   });
 
+async function portalOrder(quantite: number) {
+  const res = await fetch(base + '/api/portal/commandes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${portalToken}` },
+    body: JSON.stringify({ lignes: [{ produit_id: PID, quantite }] }),
+  });
+  const json = await res.json().catch(() => null);
+  return { status: res.status, body: json as any };
+}
+
 before(async () => {
   const admin = store.utilisateurs.find((u) => u.role === 'admin')!;
   admin.doit_changer_mdp = 0;
   token = createAdminToken(admin.id, admin.username, empreinteMotDePasse(admin.password_hash));
+  const portalClient = store.clients.find((c) => c.code === 'CLT-0003')!;
+  portalClientId = portalClient.id;
+  portalToken = createAccessToken(
+    portalClient.id,
+    portalClient.code,
+    empreinteMotDePasse(portalClient.password_hash)
+  );
 
   produit = {
     ...store.produits[0],
@@ -56,6 +82,7 @@ before(async () => {
     prix_detail: 100,
     prix_gros: 100,
     prix_super_gros: 100,
+    facteur_conversion: 1,
     stock_actuel: 3,
     supprime: 0,
   };
@@ -64,7 +91,9 @@ before(async () => {
 
   const app = express();
   app.use(express.json());
+  app.use(mutationsTransactionnelles);
   app.use('/api/bureau', bureauRouter);
+  app.use('/api/portal', portalRouter);
   await new Promise<void>((resolve) => {
     server = app.listen(0, '127.0.0.1', () => resolve());
   });
@@ -74,6 +103,10 @@ before(async () => {
 after(() => {
   server?.close();
   store.produits = store.produits.filter((p) => p.id !== PID);
+  store.stock_depots = store.stock_depots.filter((s) => s.produit_id !== PID);
+  store.commandes_clients = store.commandes_clients.filter(
+    (c) => !c.lignes.some((l) => l.produit_id === PID)
+  );
   store.bons_vente = store.bons_vente.filter((b) => !b.lignes.some((l) => l.produit_id === PID));
   store.mouvements_stock = store.mouvements_stock.filter((m) => m.produit_id !== PID);
   store.bons_achat = store.bons_achat.filter((b) => b.id !== PID);
@@ -236,5 +269,67 @@ describe('fonctions de stock', () => {
       null
     );
     produit.stock_actuel = 0;
+  });
+
+  it('soustrait les réservations actives et libère le stock après annulation ou expiration', () => {
+    produit.stock_actuel = 3;
+    const commandeId = PID + 1;
+    const commande = {
+      id: commandeId,
+      numero: 'CMD-RESERVATION-TEST',
+      client_id: clientId,
+      date_commande: '2026-01-01',
+      statut: 'En attente',
+      montant_total: 200,
+      reservation_depot_id: getDepotPrincipalId(),
+      reservation_expire_a: new Date(Date.now() + 60_000).toISOString(),
+      lignes: [{
+        produit_id: PID,
+        designation: produit.designation,
+        quantite: 2,
+        facteur_conversion: 1,
+        prix_unitaire: 100,
+        total: 200,
+      }],
+    };
+    store.commandes_clients.push(commande);
+
+    assert.equal(quantiteStockReservee(PID), 2);
+    assert.equal(stockDisponible(PID), 1);
+    assert.equal(premiereRuptureStock([{ produitId: PID, quantite: 2 }])?.disponible, 1);
+    assert.equal(
+      premiereRuptureStock([{ produitId: PID, quantite: 2 }], [], undefined, commandeId),
+      null,
+      'la validation peut consommer sa propre réservation'
+    );
+
+    commande.reservation_expire_a = new Date(Date.now() - 1_000).toISOString();
+    assert.equal(reservationCommandeExpiree(commande), true);
+    assert.equal(stockDisponible(PID), 3);
+
+    commande.statut = 'Annulée';
+    assert.equal(quantiteStockReservee(PID), 0);
+    store.commandes_clients = store.commandes_clients.filter((c) => c.id !== commandeId);
+    produit.stock_actuel = 0;
+  });
+
+  it('réserve le stock une seule fois pour deux commandes portail simultanées', async () => {
+    definirStockDepot(produit, 3);
+    const avant = store.commandes_clients.length;
+    const [premiere, seconde] = await Promise.all([portalOrder(2), portalOrder(2)]);
+
+    assert.deepEqual([premiere.status, seconde.status].sort(), [201, 409], JSON.stringify({ premiere, seconde }));
+    const commandesCreees = store.commandes_clients.slice(avant);
+    assert.equal(commandesCreees.length, 1);
+    assert.equal(commandesCreees[0].reservation_depot_id, getDepotPrincipalId());
+    assert.equal(stockDisponible(PID), 1);
+    assert.ok(Date.parse(commandesCreees[0].reservation_expire_a!) > Date.now());
+    assert.equal(
+      [premiere, seconde].find((r) => r.status === 409)?.body.code,
+      'STOCK_INSUFFISANT'
+    );
+
+    store.commandes_clients = store.commandes_clients.filter((c) => c.id !== commandesCreees[0].id);
+    definirStockDepot(produit, 0);
   });
 });
