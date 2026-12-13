@@ -41,6 +41,16 @@ describe('intégration PostgreSQL', { skip: !dispo }, () => {
   });
 
   it('applique les migrations une fois, de façon idempotente', async () => {
+    await pool.query(`
+      CREATE TABLE utilisateurs (id INTEGER PRIMARY KEY);
+      CREATE TABLE clients (id INTEGER PRIMARY KEY);
+      CREATE TABLE bons_vente (id INTEGER PRIMARY KEY);
+      CREATE TABLE versements_clients (id INTEGER PRIMARY KEY);
+      CREATE TABLE versements_prospects (id INTEGER PRIMARY KEY);
+      CREATE TABLE mouvements_caisse (id INTEGER PRIMARY KEY);
+      CREATE TABLE factures (id INTEGER PRIMARY KEY);
+      CREATE TABLE commandes_clients (id INTEGER PRIMARY KEY);
+    `);
     const { appliquerMigrations } = await import('./db/migrate.ts');
     const a = await appliquerMigrations(pool);
     assert.ok(a.appliquees.length >= 2);

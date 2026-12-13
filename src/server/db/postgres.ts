@@ -64,7 +64,8 @@ const ID_VERROU_ECRIVAIN = 727002;
  */
 const TABLES_AUTORISEES = new Set<string>([
   'produits', 'clients', 'compteurs', 'marques', 'fournisseurs',
-  'prix_speciaux_clients', 'prix_paliers', 'bons_vente', 'lignes_vente',
+  'prix_speciaux_clients', 'prix_paliers', 'baremes_droit_timbre',
+  'bons_vente', 'lignes_vente',
   'bons_achat', 'lignes_achat', 'factures', 'devis',
   'lignes_devis',
   'versements_clients', 'versements_fournisseurs', 'versements_prospects',
