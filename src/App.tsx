@@ -51,6 +51,9 @@ const BureauPageContent = lazy(() =>
 const PortalClientView = lazy(() =>
   import('./components/PortalClientView.tsx').then((m) => ({ default: m.PortalClientView }))
 );
+const PortalVendeurView = lazy(() =>
+  import('./components/PortalVendeurView.tsx').then((m) => ({ default: m.PortalVendeurView }))
+);
 
 function ChargementModule() {
   return (
@@ -219,6 +222,13 @@ export default function App() {
           kind: 'client';
           code_client: string;
         }
+      | {
+          authenticated: true;
+          kind: 'vendeur';
+          id: number;
+          code_vendeur: string;
+          nom: string;
+        }
     >(`/api/portal/auth/session?mode=${portalMode}`)
       .then((res) => {
         if (cancelled) return;
@@ -250,6 +260,14 @@ export default function App() {
               return 'comptabilite';
             }
             return prev;
+          });
+        } else if (res.kind === 'vendeur') {
+          setPendingPasswordUser(null);
+          setSession({
+            kind: 'vendeur',
+            token: '',
+            code_vendeur: res.code_vendeur,
+            nom: res.nom,
           });
         } else {
           setPendingPasswordUser(null);
@@ -348,7 +366,11 @@ export default function App() {
     if (!session) return;
     let cancelled = false;
     const url =
-      session.kind === 'client' ? '/api/portal/clients/me' : '/api/bureau/me';
+      session.kind === 'client'
+        ? '/api/portal/clients/me'
+        : session.kind === 'vendeur'
+        ? '/api/portal/vendeur/me'
+        : '/api/bureau/me';
     fetch(url, {
       credentials: 'include',
       headers: { 'X-Requested-With': 'GestStock' },
@@ -399,6 +421,17 @@ export default function App() {
             token={session.token}
             onLogout={handleLogout}
           />
+        </Suspense>
+        <OfflineIndicator />
+      </>
+    );
+  }
+
+  if (session.kind === 'vendeur') {
+    return (
+      <>
+        <Suspense fallback={<ChargementModule />}>
+          <PortalVendeurView token={session.token} onLogout={handleLogout} />
         </Suspense>
         <OfflineIndicator />
       </>

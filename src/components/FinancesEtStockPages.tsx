@@ -133,7 +133,12 @@ export function VersementsPage({ token }: { token: string }) {
     : [];
 
   const totalFiltre = unifiedRows
-    .filter((r) => r.statut !== 'Annulé')
+    .filter(
+      (r) =>
+        r.statut !== 'Annulé' &&
+        r.statut !== 'En attente' &&
+        r.statut !== 'Rejeté'
+    )
     .reduce((acc, r) => acc + Number(r.montant || 0) + Number(r.droit_timbre || 0), 0);
 
   const submitCreate = async (e: React.FormEvent) => {
@@ -180,6 +185,24 @@ export function VersementsPage({ token }: { token: string }) {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur modification');
+    }
+  };
+
+  const traiterRemiseVendeur = async (id: number, action: 'valider' | 'rejeter') => {
+    setError(null);
+    setMessage(null);
+    try {
+      await apiFetch(`/api/bureau/versements-vendeurs/${id}/${action}`, {
+        method: 'POST',
+        token,
+        ...(action === 'valider'
+          ? { body: JSON.stringify({ caisse_id: form.caisse_id || undefined }) }
+          : {}),
+      });
+      setMessage(action === 'valider' ? 'Remise vendeur validée et enregistrée en caisse.' : 'Remise vendeur rejetée.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur de traitement de la remise.');
     }
   };
 
@@ -406,7 +429,13 @@ export function VersementsPage({ token }: { token: string }) {
                   <td>{Number(v.droit_timbre || 0) > 0 ? fmtDA(v.droit_timbre) : '—'}</td>
                   <td>{v.reference || '—'}</td>
                   <td>
-                    <span className={`badge ${v.statut === 'Annulé' ? 'badge-red' : 'badge-green'}`}>
+                    <span className={`badge ${
+                      v.statut === 'Annulé' || v.statut === 'Rejeté'
+                        ? 'badge-red'
+                        : v.statut === 'En attente'
+                        ? 'badge-orange'
+                        : 'badge-green'
+                    }`}>
                       {v.statut || 'Validé'}
                     </span>
                   </td>
@@ -419,7 +448,24 @@ export function VersementsPage({ token }: { token: string }) {
                     >
                       👁
                     </button>
-                    {v.statut !== 'Annulé' && (
+                    {v._kind === 'vendeur' && v.statut === 'En attente' ? (
+                      <>
+                        <button
+                          className="btn btn-green"
+                          style={{ padding: '4px 7px', fontSize: 11 }}
+                          onClick={() => traiterRemiseVendeur(v.id, 'valider')}
+                        >
+                          Valider
+                        </button>
+                        <button
+                          className="btn btn-red"
+                          style={{ padding: '4px 7px', fontSize: 11 }}
+                          onClick={() => traiterRemiseVendeur(v.id, 'rejeter')}
+                        >
+                          Rejeter
+                        </button>
+                      </>
+                    ) : v.statut !== 'Annulé' && v.statut !== 'Rejeté' && (
                       <button
                         className="btn"
                         style={{ padding: '4px 7px', fontSize: 11 }}
@@ -439,7 +485,7 @@ export function VersementsPage({ token }: { token: string }) {
                         ✏
                       </button>
                     )}
-                    {v._kind === 'vendeur' && v.statut !== 'Annulé' && (
+                    {v._kind === 'vendeur' && v.statut !== 'Annulé' && v.statut !== 'Rejeté' && v.statut !== 'En attente' && (
                       <button
                         className="btn btn-orange"
                         style={{ padding: '4px 7px', fontSize: 11 }}
@@ -455,7 +501,7 @@ export function VersementsPage({ token }: { token: string }) {
                       >
                         {translateStatic("Annuler")}</button>
                     )}
-                    {confirmDelKey === delKey ? (
+                    {v.statut === 'En attente' || v.statut === 'Rejeté' ? null : confirmDelKey === delKey ? (
                       <>
                         <button
                           className="btn btn-red"
@@ -1318,6 +1364,16 @@ export function MouvementsStockPage({
               <div>{translateStatic("Stock Avant → Après :")}{" "}<strong>{detailMvt.stock_avant} → {detailMvt.stock_apres} {" "}{translateStatic("pcs")}</strong></div>
               <div>{translateStatic("Coût unitaire :")}{" "}{fmtDA(detailMvt.cout_unitaire)}</div>
               <div>{translateStatic("Document :")}{" "}{detailMvt.document_numero || '—'} ({detailMvt.document_type || '—'})</div>
+              {Array.isArray(detailMvt.lots) && detailMvt.lots.length > 0 && (
+                <div>
+                  {translateStatic("Lots :")}{" "}
+                  <strong>
+                    {detailMvt.lots
+                      .map((lot: any) => `${lot.numero_lot} · ${lot.date_expiration} · ${lot.quantite} pcs`)
+                      .join(' ; ')}
+                  </strong>
+                </div>
+              )}
               <div>{translateStatic("Tiers :")}{" "}{detailMvt.tiers_nom || '—'}</div>
               <div>{translateStatic("Motif :")}{" "}{detailMvt.motif || '—'}</div>
               <div>{translateStatic("Opérateur :")}{" "}{detailMvt.utilisateur}</div>

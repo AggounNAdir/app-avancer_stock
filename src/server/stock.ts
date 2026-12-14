@@ -11,6 +11,7 @@
  */
 import type { Response } from 'express';
 import { store } from './store.ts';
+import type { StockLot } from './store.ts';
 
 const EPSILON = 1e-6;
 
@@ -83,6 +84,81 @@ export class StockInsuffisantError extends Error {
 }
 
 const arrondir = (n: number) => Number(n.toFixed(4));
+
+export interface AllocationLot {
+  numero_lot: string;
+  date_expiration: string;
+  quantite: number;
+}
+
+function dateDuJour(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function dateLotValide(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function lotsDuDepot(produitId: number, depotId: number): StockLot[] {
+  return store.lots_stock.filter(
+    (lot) => lot.produit_id === produitId && lot.depot_id === depotId && lot.quantite > EPSILON
+  );
+}
+
+function lotsDisponibles(produitId: number, depotId: number): StockLot[] {
+  const today = dateDuJour();
+  return lotsDuDepot(produitId, depotId)
+    .filter((lot) => lot.date_expiration !== null && lot.date_expiration >= today)
+    .sort((a, b) =>
+      a.date_expiration!.localeCompare(b.date_expiration!) ||
+      a.date_reception.localeCompare(b.date_reception) ||
+      a.id - b.id
+    );
+}
+
+export function quantiteLotsAffectee(produitId: number, depotId: number): number {
+  return arrondir(
+    lotsDuDepot(produitId, depotId).reduce((total, lot) => total + Number(lot.quantite || 0), 0)
+  );
+}
+
+export function ajouterLotStock(
+  produitId: number,
+  depotId: number,
+  numeroLot: string,
+  dateExpiration: string,
+  quantite: number,
+  dateReception = dateDuJour()
+): StockLot {
+  const numero = numeroLot.trim();
+  if (!numero || !dateLotValide(dateExpiration) || !Number.isFinite(quantite) || quantite <= 0) {
+    throw new Error('Numéro de lot, date d’expiration ou quantité invalide.');
+  }
+  const existant = store.lots_stock.find(
+    (lot) =>
+      lot.produit_id === produitId &&
+      lot.depot_id === depotId &&
+      lot.numero_lot === numero &&
+      lot.date_expiration === dateExpiration
+  );
+  if (existant) {
+    existant.quantite = arrondir(existant.quantite + quantite);
+    return existant;
+  }
+  const lot: StockLot = {
+    id: store.nextId('lots_stock'),
+    produit_id: produitId,
+    depot_id: depotId,
+    numero_lot: numero,
+    date_expiration: dateExpiration,
+    quantite: arrondir(quantite),
+    date_reception: dateReception,
+  };
+  store.lots_stock.push(lot);
+  return lot;
+}
 
 export function getDepotPrincipalId(): number {
   const principal =
@@ -244,9 +320,22 @@ export function stockDisponible(
   depotId?: number | null,
   ignorerCommandeId?: number
 ): number {
+  const resolvedDepotId = resolveDepotId(depotId);
+  const produit = store.produits.find((p) => p.id === produitId);
+  const stockAffecte = produit?.suivi_lots
+    ? Math.min(
+        stockDe(produitId, resolvedDepotId),
+        arrondir(
+          lotsDisponibles(produitId, resolvedDepotId).reduce(
+            (total, lot) => total + Number(lot.quantite || 0),
+            0
+          )
+        )
+      )
+    : stockDe(produitId, resolvedDepotId);
   return Math.max(
     0,
-    arrondir(stockDe(produitId, depotId) - quantiteStockReservee(produitId, depotId, ignorerCommandeId))
+    arrondir(stockAffecte - quantiteStockReservee(produitId, resolvedDepotId, ignorerCommandeId))
   );
 }
 
@@ -340,12 +429,60 @@ export function decrementerStock(
   produit: { id: number; designation: string; stock_actuel: number },
   quantite: number,
   depotId?: number | null
-): { avant: number; apres: number } {
+): { avant: number; apres: number; lots: AllocationLot[] } {
   const resolvedId = resolveDepotId(depotId);
   const row = ensureStockDepotRow(produit.id, resolvedId);
   const avant = arrondir(Number(row.quantite || 0));
+  const produitComplet = store.produits.find((p) => p.id === produit.id);
+  const allocations: AllocationLot[] = [];
+  if (produitComplet?.suivi_lots) {
+    let restante = quantite;
+    for (const lot of lotsDisponibles(produit.id, resolvedId)) {
+      if (restante <= EPSILON) break;
+      const retiree = Math.min(Number(lot.quantite || 0), restante);
+      lot.quantite = arrondir(lot.quantite - retiree);
+      restante = arrondir(restante - retiree);
+      allocations.push({
+        numero_lot: lot.numero_lot,
+        date_expiration: lot.date_expiration!,
+        quantite: retiree,
+      });
+    }
+    if (restante > EPSILON) {
+      for (const allocation of allocations) {
+        const lot = store.lots_stock.find(
+          (item) =>
+            item.produit_id === produit.id &&
+            item.depot_id === resolvedId &&
+            item.numero_lot === allocation.numero_lot &&
+            item.date_expiration === allocation.date_expiration
+        );
+        if (lot) lot.quantite = arrondir(lot.quantite + allocation.quantite);
+      }
+      const disponible = arrondir(quantite - restante);
+      throw new StockInsuffisantError(
+        produit.id,
+        produit.designation,
+        disponible,
+        quantite,
+        undefined,
+        depotId ? resolvedId : undefined,
+        depotId ? getDepotNom(resolvedId) : undefined
+      );
+    }
+  }
   const apres = arrondir(avant - quantite);
   if (!STOCK_NEGATIF_AUTORISE && apres < -EPSILON) {
+    for (const allocation of allocations) {
+      const lot = store.lots_stock.find(
+        (item) =>
+          item.produit_id === produit.id &&
+          item.depot_id === resolvedId &&
+          item.numero_lot === allocation.numero_lot &&
+          item.date_expiration === allocation.date_expiration
+      );
+      if (lot) lot.quantite = arrondir(lot.quantite + allocation.quantite);
+    }
     throw new StockInsuffisantError(
       produit.id,
       produit.designation,
@@ -359,6 +496,59 @@ export function decrementerStock(
   row.quantite = !STOCK_NEGATIF_AUTORISE && apres < 0 ? 0 : apres;
   row.date_maj = new Date().toISOString().replace('T', ' ').slice(0, 19);
   syncProduitStockGlobal(produit.id);
+  return { avant, apres: row.quantite, lots: allocations };
+}
+
+export function quantiteLotStock(
+  produitId: number,
+  depotId: number,
+  numeroLot: string,
+  dateExpiration: string
+): number {
+  return arrondir(
+    store.lots_stock.find(
+      (lot) =>
+        lot.produit_id === produitId &&
+        lot.depot_id === depotId &&
+        lot.numero_lot === numeroLot &&
+        lot.date_expiration === dateExpiration
+    )?.quantite || 0
+  );
+}
+
+export function decrementerLotStock(
+  produit: { id: number; designation: string; stock_actuel: number },
+  quantite: number,
+  depotId: number,
+  numeroLot: string,
+  dateExpiration: string
+): { avant: number; apres: number } {
+  const resolvedId = resolveDepotId(depotId);
+  const row = ensureStockDepotRow(produit.id, resolvedId);
+  const lot = store.lots_stock.find(
+    (item) =>
+      item.produit_id === produit.id &&
+      item.depot_id === resolvedId &&
+      item.numero_lot === numeroLot &&
+      item.date_expiration === dateExpiration
+  );
+  const disponible = Number(lot?.quantite || 0);
+  if (!lot || disponible + EPSILON < quantite) {
+    throw new StockInsuffisantError(
+      produit.id,
+      `${produit.designation} (lot ${numeroLot})`,
+      disponible,
+      quantite,
+      undefined,
+      resolvedId,
+      getDepotNom(resolvedId)
+    );
+  }
+  const avant = arrondir(Number(row.quantite || 0));
+  lot.quantite = arrondir(lot.quantite - quantite);
+  row.quantite = arrondir(avant - quantite);
+  row.date_maj = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  syncProduitStockGlobal(produit.id);
   return { avant, apres: row.quantite };
 }
 
@@ -369,7 +559,8 @@ export function decrementerStock(
 export function incrementerStock(
   produit: { id: number; designation: string; stock_actuel: number },
   quantite: number,
-  depotId?: number | null
+  depotId?: number | null,
+  options?: { numero_lot?: string; date_expiration?: string; lots?: AllocationLot[] }
 ): { avant: number; apres: number } {
   const resolvedId = resolveDepotId(depotId);
   const row = ensureStockDepotRow(produit.id, resolvedId);
@@ -377,6 +568,26 @@ export function incrementerStock(
   const apres = arrondir(avant + quantite);
   row.quantite = apres;
   row.date_maj = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  if (store.produits.find((p) => p.id === produit.id)?.suivi_lots) {
+    if (options?.numero_lot && options.date_expiration) {
+      ajouterLotStock(
+        produit.id,
+        resolvedId,
+        options.numero_lot,
+        options.date_expiration,
+        quantite
+      );
+    }
+    for (const lot of options?.lots || []) {
+      ajouterLotStock(
+        produit.id,
+        resolvedId,
+        lot.numero_lot,
+        lot.date_expiration,
+        lot.quantite
+      );
+    }
+  }
   syncProduitStockGlobal(produit.id);
   return { avant, apres: row.quantite };
 }
@@ -393,7 +604,28 @@ export function definirStockDepot(
   const resolvedId = resolveDepotId(depotId);
   const row = ensureStockDepotRow(produit.id, resolvedId);
   const avant = arrondir(Number(row.quantite || 0));
-  row.quantite = arrondir(nouvelleQuantite);
+  const cible = arrondir(nouvelleQuantite);
+  const produitComplet = store.produits.find((p) => p.id === produit.id);
+  if (produitComplet?.suivi_lots && cible < avant) {
+    let aRetirer = arrondir(avant - cible);
+    const affectee = quantiteLotsAffectee(produit.id, resolvedId);
+    aRetirer = arrondir(
+      aRetirer - Math.min(aRetirer, Math.max(0, avant - affectee))
+    );
+    const lots = lotsDuDepot(produit.id, resolvedId).sort(
+      (a, b) =>
+        (a.date_expiration || '').localeCompare(b.date_expiration || '') ||
+        a.date_reception.localeCompare(b.date_reception) ||
+        a.id - b.id
+    );
+    for (const lot of lots) {
+      if (aRetirer <= EPSILON) break;
+      const retiree = Math.min(lot.quantite, aRetirer);
+      lot.quantite = arrondir(lot.quantite - retiree);
+      aRetirer = arrondir(aRetirer - retiree);
+    }
+  }
+  row.quantite = cible;
   row.date_maj = new Date().toISOString().replace('T', ' ').slice(0, 19);
   syncProduitStockGlobal(produit.id);
   return { avant, apres: row.quantite };
@@ -403,6 +635,7 @@ type StockCamion = {
   produit_id: number;
   quantite_colis: number;
   quantite_pieces: number;
+  lots?: AllocationLot[];
 };
 
 /** Contrôle préalable du stock embarqué : renvoie la première rupture ou null. */
@@ -419,6 +652,14 @@ export function ruptureStockCamion(
     if (sc.quantite_colis + EPSILON < colis) {
       return new StockInsuffisantError(sc.produit_id, nom, sc.quantite_colis, colis, 'camion');
     }
+    if (prod?.suivi_lots) {
+      const disponibleLots = (sc.lots || [])
+        .filter((lot) => lot.date_expiration >= dateDuJour())
+        .reduce((total, lot) => total + lot.quantite, 0);
+      if (disponibleLots + EPSILON < pieces) {
+        return new StockInsuffisantError(sc.produit_id, nom, disponibleLots, pieces, 'camion');
+      }
+    }
   }
   return null;
 }
@@ -427,12 +668,69 @@ export function ruptureStockCamion(
 export function decrementerStockCamion(
   sc: StockCamion,
   champ: 'quantite_colis' | 'quantite_pieces',
-  quantite: number
-): void {
+  quantite: number,
+  lotsAretirer?: AllocationLot[]
+): AllocationLot[] {
+  const produit = store.produits.find((p) => p.id === sc.produit_id);
+  const allocations: AllocationLot[] = [];
+  if (champ === 'quantite_pieces' && produit?.suivi_lots) {
+    let restante = quantite;
+    const lots = lotsAretirer
+      ? [...lotsAretirer]
+      : (sc.lots || [])
+          .filter((lot) => lot.date_expiration >= dateDuJour())
+          .sort((a, b) => a.date_expiration.localeCompare(b.date_expiration));
+    for (const lotCible of lots) {
+      if (restante <= EPSILON) break;
+      const lot = (sc.lots || []).find(
+        (item) =>
+          item.numero_lot === lotCible.numero_lot &&
+          item.date_expiration === lotCible.date_expiration
+      );
+      if (!lot) continue;
+      const retiree = Math.min(lot.quantite, lotCible.quantite, restante);
+      lot.quantite = arrondir(lot.quantite - retiree);
+      restante = arrondir(restante - retiree);
+      allocations.push({
+        numero_lot: lot.numero_lot,
+        date_expiration: lot.date_expiration,
+        quantite: retiree,
+      });
+    }
+    if (restante > EPSILON) {
+      for (const allocation of allocations) {
+        const lot = (sc.lots || []).find(
+          (item) =>
+            item.numero_lot === allocation.numero_lot &&
+            item.date_expiration === allocation.date_expiration
+        );
+        if (lot) lot.quantite = arrondir(lot.quantite + allocation.quantite);
+      }
+      throw new StockInsuffisantError(
+        sc.produit_id,
+        produit.designation,
+        quantite - restante,
+        quantite,
+        'camion'
+      );
+    }
+    sc.lots = (sc.lots || []).filter((lot) => lot.quantite > EPSILON);
+  }
   const apres = Number((sc[champ] - quantite).toFixed(2));
   if (apres < -EPSILON) {
-    const nom = store.produits.find((p) => p.id === sc.produit_id)?.designation ?? `#${sc.produit_id}`;
+    const nom = produit?.designation ?? `#${sc.produit_id}`;
+    for (const allocation of allocations) {
+      sc.lots = sc.lots || [];
+      const lot = sc.lots.find(
+        (item) =>
+          item.numero_lot === allocation.numero_lot &&
+          item.date_expiration === allocation.date_expiration
+      );
+      if (lot) lot.quantite = arrondir(lot.quantite + allocation.quantite);
+      else sc.lots.push(allocation);
+    }
     throw new StockInsuffisantError(sc.produit_id, nom, sc[champ], quantite, 'camion');
   }
   sc[champ] = apres < 0 ? 0 : apres;
+  return allocations;
 }

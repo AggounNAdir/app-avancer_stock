@@ -27,6 +27,7 @@ export interface Produit {
   tva: number;
   stock_actuel: number;
   stock_min: number;
+  suivi_lots?: number;
   stock_retours_pieces: number;
   actif: number;
   supprime: number;
@@ -82,6 +83,7 @@ export interface Fournisseur {
   email: string;
   ville?: string;
   nif?: string;
+  delai_approvisionnement_jours?: number;
   solde: number;
   solde_initial?: number;
 }
@@ -120,6 +122,7 @@ export interface LigneVente {
   tva_taux: number;
   total_tva: number;
   total_ttc: number;
+  lots?: { numero_lot: string; date_expiration: string; quantite: number }[];
 }
 
 export interface BonVente {
@@ -155,6 +158,7 @@ export interface BonVente {
   caisse_id?: number | null;
   caisse_nom?: string | null;
   session_caisse_id?: number | null;
+  cle_idempotence?: string | null;
   lignes: LigneVente[];
 }
 
@@ -169,6 +173,8 @@ export interface LigneAchat {
   tva_taux: number;
   total_ht: number;
   total_ttc: number;
+  numero_lot?: string | null;
+  date_expiration?: string | null;
 }
 
 export interface BonAchat {
@@ -290,6 +296,7 @@ export interface CommandeClient {
   bon_vente_id?: number | null;
   reservation_depot_id?: number | null;
   reservation_expire_a?: string | null;
+  cle_idempotence?: string | null;
   lignes: LigneCommande[];
 }
 
@@ -321,6 +328,7 @@ export interface StockCamionItem {
   produit_id: number;
   quantite_colis: number;
   quantite_pieces: number;
+  lots?: { numero_lot: string; date_expiration: string; quantite: number }[];
   date_maj: string;
 }
 
@@ -340,6 +348,7 @@ export interface BonChargement {
     designation: string;
     quantite_colis: number;
     quantite_pieces: number;
+    lots?: { numero_lot: string; date_expiration: string; quantite: number }[];
   }[];
 }
 
@@ -390,6 +399,7 @@ export interface MouvementStock {
   document_numero?: string | null;
   tiers_nom?: string | null;
   motif?: string | null;
+  lots?: { numero_lot: string; date_expiration: string; quantite: number }[];
   utilisateur: string;
 }
 
@@ -546,6 +556,7 @@ export interface LigneDechargement {
   casse_pieces?: number;
   ecart_pieces: number;
   motif_ecart?: string | null;
+  lots?: { numero_lot: string; date_expiration: string; quantite: number }[];
 }
 
 export interface DechargementCamion {
@@ -583,11 +594,26 @@ export interface StockDepot {
   date_maj: string;
 }
 
+export interface StockLot {
+  id: number;
+  produit_id: number;
+  depot_id: number;
+  numero_lot: string;
+  date_expiration: string | null;
+  quantite: number;
+  date_reception: string;
+}
+
 export interface LigneTransfertDepot {
   produit_id: number;
   designation: string;
   quantite: number;
   cout_unitaire: number;
+  lots?: {
+    numero_lot: string;
+    date_expiration: string;
+    quantite: number;
+  }[];
 }
 
 export interface TransfertDepot {
@@ -783,6 +809,7 @@ export class InMemoryStore {
   devis: Devis[] = [];
   depots: Depot[] = [];
   stock_depots: StockDepot[] = [];
+  lots_stock: StockLot[] = [];
   transferts_depots: TransfertDepot[] = [];
   caisses: Caisse[] = [];
   sessions_caisse: SessionCaisse[] = [];
@@ -1905,6 +1932,7 @@ export class InMemoryStore {
         mouvements_stock: this.mouvements_stock,
         depots: this.depots,
         stock_depots: this.stock_depots,
+        lots_stock: this.lots_stock,
         transferts_depots: this.transferts_depots,
         caisses: this.caisses,
         sessions_caisse: this.sessions_caisse,
@@ -2016,6 +2044,7 @@ export class InMemoryStore {
       'mouvements_stock',
       'depots',
       'stock_depots',
+      'lots_stock',
       'transferts_depots',
       'caisses',
       'sessions_caisse',
@@ -2084,6 +2113,7 @@ export class InMemoryStore {
     this.mouvements_stock = structuredClone((d.mouvements_stock as MouvementStock[]) || []);
     this.depots = structuredClone((d.depots as Depot[]) || []);
     this.stock_depots = structuredClone((d.stock_depots as StockDepot[]) || []);
+    this.lots_stock = structuredClone((d.lots_stock as StockLot[]) || []);
     this.transferts_depots = structuredClone((d.transferts_depots as TransfertDepot[]) || []);
     this.caisses = structuredClone((d.caisses as Caisse[]) || []);
     this.sessions_caisse = structuredClone((d.sessions_caisse as SessionCaisse[]) || []);
@@ -2157,6 +2187,7 @@ export class InMemoryStore {
       mouvements_stock: maxId(this.mouvements_stock),
       depots: maxId(this.depots),
       stock_depots: maxId(this.stock_depots),
+      lots_stock: maxId(this.lots_stock),
       transferts_depots: maxId(this.transferts_depots),
       caisses: maxId(this.caisses),
       sessions_caisse: maxId(this.sessions_caisse),
@@ -2202,6 +2233,7 @@ export class InMemoryStore {
     this.stock_camion_vendeur = [];
     this.tournee_pointages = [];
     this.mouvements_stock = [];
+    this.lots_stock = [];
     this.transferts_depots = [];
     this.sessions_caisse = [];
     this.mouvements_caisse = [];
@@ -2307,12 +2339,14 @@ export class InMemoryStore {
     if (clearProduits) {
       this.produits = [];
       this.stock_depots = [];
+      this.lots_stock = [];
       this.prix_paliers = [];
       this.prix_speciaux_clients = [];
     } else if (clearTransactions) {
       for (const sd of this.stock_depots) {
         sd.quantite = 0;
       }
+      this.lots_stock = [];
       for (const p of this.produits) {
         p.stock_actuel = 0;
         p.cout_total_stock = 0;
@@ -2499,6 +2533,7 @@ export interface BackupSnapshot {
     mouvements_stock: MouvementStock[];
     depots?: Depot[];
     stock_depots?: StockDepot[];
+    lots_stock?: StockLot[];
     transferts_depots?: TransfertDepot[];
     caisses?: Caisse[];
     sessions_caisse?: SessionCaisse[];

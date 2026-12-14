@@ -44,6 +44,7 @@ import type {
   VersementVendeur,
   Depot,
   StockDepot,
+  StockLot,
   TransfertDepot,
   Caisse,
   SessionCaisse,
@@ -74,6 +75,7 @@ const TABLES_AUTORISEES = new Set<string>([
   'dechargements_camion', 'retours_vente', 'retours_achat', 'retours_vendeur',
   'prospects_clients', 'tournee_pointages', 'mouvements_stock', 'depots',
   'stock_depots', 'transferts_depots', 'caisses', 'sessions_caisse',
+  'lots_stock',
   'mouvements_caisse', 'transferts_caisse', 'utilisateurs', 'journal_audit',
   'profils_entreprise',
 ]);
@@ -232,6 +234,7 @@ CREATE TABLE IF NOT EXISTS produits (
   tva DOUBLE PRECISION NOT NULL DEFAULT 0,
   stock_actuel DOUBLE PRECISION NOT NULL DEFAULT 0,
   stock_min DOUBLE PRECISION NOT NULL DEFAULT 0,
+  suivi_lots INTEGER NOT NULL DEFAULT 0,
   stock_retours_pieces DOUBLE PRECISION NOT NULL DEFAULT 0,
   actif INTEGER NOT NULL DEFAULT 1,
   supprime INTEGER NOT NULL DEFAULT 0
@@ -285,6 +288,7 @@ CREATE TABLE IF NOT EXISTS fournisseurs (
   email TEXT NOT NULL DEFAULT '',
   ville TEXT,
   nif TEXT,
+  delai_approvisionnement_jours INTEGER NOT NULL DEFAULT 7,
   solde DOUBLE PRECISION NOT NULL DEFAULT 0,
   solde_initial DOUBLE PRECISION DEFAULT 0
 );
@@ -336,7 +340,8 @@ CREATE TABLE IF NOT EXISTS bons_vente (
   observations TEXT,
   signature_bl TEXT,
   signataire_nom TEXT,
-  date_signature TEXT
+  date_signature TEXT,
+  cle_idempotence TEXT
 );
 
 CREATE TABLE IF NOT EXISTS lignes_vente (
@@ -352,7 +357,8 @@ CREATE TABLE IF NOT EXISTS lignes_vente (
   total_ht DOUBLE PRECISION NOT NULL,
   tva_taux DOUBLE PRECISION NOT NULL,
   total_tva DOUBLE PRECISION NOT NULL,
-  total_ttc DOUBLE PRECISION NOT NULL
+  total_ttc DOUBLE PRECISION NOT NULL,
+  lots JSONB NOT NULL DEFAULT '[]'::jsonb
 );
 
 CREATE TABLE IF NOT EXISTS bons_achat (
@@ -375,7 +381,9 @@ CREATE TABLE IF NOT EXISTS lignes_achat (
   total DOUBLE PRECISION NOT NULL,
   tva_taux DOUBLE PRECISION NOT NULL,
   total_ht DOUBLE PRECISION NOT NULL,
-  total_ttc DOUBLE PRECISION NOT NULL
+  total_ttc DOUBLE PRECISION NOT NULL,
+  numero_lot TEXT,
+  date_expiration TEXT
 );
 
 CREATE TABLE IF NOT EXISTS factures (
@@ -502,6 +510,7 @@ CREATE TABLE IF NOT EXISTS commandes_clients (
   montant_total DOUBLE PRECISION NOT NULL,
   observations TEXT,
   bon_vente_id INTEGER,
+  cle_idempotence TEXT,
   lignes JSONB NOT NULL DEFAULT '[]'::jsonb
 );
 
@@ -533,6 +542,7 @@ CREATE TABLE IF NOT EXISTS stock_camion_vendeur (
   produit_id INTEGER NOT NULL,
   quantite_colis DOUBLE PRECISION NOT NULL DEFAULT 0,
   quantite_pieces DOUBLE PRECISION NOT NULL DEFAULT 0,
+  lots JSONB NOT NULL DEFAULT '[]'::jsonb,
   date_maj TEXT NOT NULL
 );
 
@@ -649,6 +659,7 @@ CREATE TABLE IF NOT EXISTS mouvements_stock (
   document_numero TEXT,
   tiers_nom TEXT,
   motif TEXT,
+  lots JSONB NOT NULL DEFAULT '[]'::jsonb,
   utilisateur TEXT NOT NULL
 );
 
@@ -780,6 +791,18 @@ CREATE TABLE IF NOT EXISTS stock_depots (
   stock_min DOUBLE PRECISION DEFAULT 0,
   date_maj TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS lots_stock (
+  id INTEGER PRIMARY KEY,
+  produit_id INTEGER NOT NULL,
+  depot_id INTEGER NOT NULL,
+  numero_lot TEXT NOT NULL,
+  date_expiration TEXT,
+  quantite DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (quantite >= 0),
+  date_reception TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_lots_stock_produit_depot_expiration
+  ON lots_stock(produit_id, depot_id, date_expiration, id);
 
 CREATE TABLE IF NOT EXISTS transferts_depots (
   id INTEGER PRIMARY KEY,
@@ -1070,14 +1093,14 @@ function buildTableData(): Record<
         'id', 'code', 'barcode', 'designation', 'marque', 'fournisseur', 'unite',
         'facteur_conversion', 'prix_achat', 'prix_moyen_pondere', 'cout_total_stock',
         'prix_super_gros', 'prix_gros', 'prix_detail', 'prix_special', 'prix_vente',
-        'tva', 'stock_actuel', 'stock_min', 'stock_retours_pieces', 'actif', 'supprime',
+        'tva', 'stock_actuel', 'stock_min', 'suivi_lots', 'stock_retours_pieces', 'actif', 'supprime',
       ],
       rows: store.produits.map((p) => [
         p.id, p.code, p.barcode ?? null, p.designation, p.marque ?? null,
         p.fournisseur ?? null, p.unite, p.facteur_conversion, p.prix_achat,
         p.prix_moyen_pondere, p.cout_total_stock, p.prix_super_gros, p.prix_gros,
         p.prix_detail, p.prix_special, p.prix_vente, p.tva, p.stock_actuel,
-        p.stock_min, p.stock_retours_pieces, p.actif, p.supprime,
+        p.stock_min, p.suivi_lots ?? 0, p.stock_retours_pieces, p.actif, p.supprime,
       ]),
     },
     clients: {
@@ -1113,11 +1136,11 @@ function buildTableData(): Record<
     fournisseurs: {
       columns: [
         'id', 'code', 'nom', 'adresse', 'tel', 'email', 'ville', 'nif',
-        'solde', 'solde_initial',
+        'delai_approvisionnement_jours', 'solde', 'solde_initial',
       ],
       rows: store.fournisseurs.map((f) => [
         f.id, f.code, f.nom, f.adresse, f.tel, f.email, f.ville ?? null,
-        f.nif ?? null, f.solde, f.solde_initial ?? 0,
+        f.nif ?? null, f.delai_approvisionnement_jours ?? 7, f.solde, f.solde_initial ?? 0,
       ]),
     },
     prix_speciaux_clients: {
@@ -1155,7 +1178,7 @@ function buildTableData(): Record<
         'reste_payer', 'statut', 'date_echeance', 'observations', 'signature_bl',
         'signataire_nom', 'date_signature',
         'depot_id', 'depot_nom', 'caisse_id', 'caisse_nom', 'session_caisse_id',
-        'droit_timbre',
+        'droit_timbre', 'cle_idempotence',
       ],
       rows: store.bons_vente.map((b) => [
         b.id, b.numero, b.date_bon, b.client_id, b.prospect_id ?? null,
@@ -1167,18 +1190,20 @@ function buildTableData(): Record<
         b.signature_bl ?? null, b.signataire_nom ?? null, b.date_signature ?? null,
         b.depot_id ?? null, b.depot_nom ?? null, b.caisse_id ?? null,
         b.caisse_nom ?? null, b.session_caisse_id ?? null, b.droit_timbre ?? 0,
+        b.cle_idempotence ?? null,
       ]),
     },
     lignes_vente: {
       columns: [
         'id', 'bon_id', 'produit_id', 'designation', 'quantite',
         'prix_unitaire', 'remise', 'niveau_prix', 'total', 'total_ht',
-        'tva_taux', 'total_tva', 'total_ttc',
+        'tva_taux', 'total_tva', 'total_ttc', 'lots',
       ],
       rows: lignesVente.map((l) => [
         l.id, l.bon_id, l.produit_id, l.designation, l.quantite,
         l.prix_unitaire, l.remise ?? 0, l.niveau_prix ?? null, l.total,
         l.total_ht, l.tva_taux, l.total_tva, l.total_ttc,
+        JSON.stringify(l.lots || []),
       ]),
     },
     bons_achat: {
@@ -1195,10 +1220,12 @@ function buildTableData(): Record<
       columns: [
         'id', 'bon_id', 'produit_id', 'designation', 'quantite',
         'prix_unitaire', 'total', 'tva_taux', 'total_ht', 'total_ttc',
+        'numero_lot', 'date_expiration',
       ],
       rows: lignesAchat.map((l) => [
         l.id, l.bon_id, l.produit_id, l.designation, l.quantite,
         l.prix_unitaire, l.total, l.tva_taux, l.total_ht, l.total_ttc,
+        l.numero_lot ?? null, l.date_expiration ?? null,
       ]),
     },
     factures: {
@@ -1287,13 +1314,14 @@ function buildTableData(): Record<
       columns: [
         'id', 'numero', 'client_id', 'vendeur_id', 'date_commande', 'statut',
         'montant_total', 'observations', 'bon_vente_id', 'lignes',
-        'reservation_depot_id', 'reservation_expire_a',
+        'reservation_depot_id', 'reservation_expire_a', 'cle_idempotence',
       ],
       rows: store.commandes_clients.map((c) => [
         c.id, c.numero, c.client_id, c.vendeur_id ?? null, c.date_commande,
         c.statut, c.montant_total, c.observations ?? null,
         c.bon_vente_id ?? null, JSON.stringify(c.lignes || []),
         c.reservation_depot_id ?? null, c.reservation_expire_a ?? null,
+        c.cle_idempotence ?? null,
       ]),
     },
     commandes_prospects: {
@@ -1319,11 +1347,11 @@ function buildTableData(): Record<
     stock_camion_vendeur: {
       columns: [
         'id', 'vendeur_id', 'produit_id', 'quantite_colis', 'quantite_pieces',
-        'date_maj',
+        'lots', 'date_maj',
       ],
       rows: store.stock_camion_vendeur.map((s) => [
         s.id, s.vendeur_id, s.produit_id, s.quantite_colis, s.quantite_pieces,
-        s.date_maj,
+        JSON.stringify(s.lots || []), s.date_maj,
       ]),
     },
     bons_chargement: {
@@ -1420,7 +1448,7 @@ function buildTableData(): Record<
         'id', 'date_mouvement', 'date_document', 'produit_id', 'depot_id', 'depot_nom',
         'type_mouvement', 'quantite', 'stock_avant', 'stock_apres', 'cout_unitaire',
         'valeur', 'pmp_apres', 'document_type', 'document_id', 'document_numero',
-        'tiers_nom', 'motif', 'utilisateur',
+        'tiers_nom', 'motif', 'lots', 'utilisateur',
       ],
       rows: store.mouvements_stock.map((m) => [
         m.id, m.date_mouvement, m.date_document ?? null, m.produit_id,
@@ -1429,7 +1457,7 @@ function buildTableData(): Record<
         m.cout_unitaire, m.valeur, m.pmp_apres ?? null,
         m.document_type ?? null, m.document_id ?? null,
         m.document_numero ?? null, m.tiers_nom ?? null, m.motif ?? null,
-        m.utilisateur,
+        JSON.stringify(m.lots || []), m.utilisateur,
       ]),
     },
     depots: {
@@ -1446,6 +1474,16 @@ function buildTableData(): Record<
       columns: ['id', 'produit_id', 'depot_id', 'quantite', 'stock_min', 'date_maj'],
       rows: store.stock_depots.map((sd) => [
         sd.id, sd.produit_id, sd.depot_id, sd.quantite, sd.stock_min ?? 0, sd.date_maj,
+      ]),
+    },
+    lots_stock: {
+      columns: [
+        'id', 'produit_id', 'depot_id', 'numero_lot',
+        'date_expiration', 'quantite', 'date_reception',
+      ],
+      rows: store.lots_stock.map((lot) => [
+        lot.id, lot.produit_id, lot.depot_id, lot.numero_lot,
+        lot.date_expiration, lot.quantite, lot.date_reception,
       ]),
     },
     transferts_depots: {
@@ -1699,6 +1737,7 @@ async function hydrateFromPostgres(): Promise<void> {
     adresse: f.adresse ?? '',
     tel: f.tel ?? '',
     email: f.email ?? '',
+    delai_approvisionnement_jours: Number(f.delai_approvisionnement_jours ?? 7),
     solde: Number(f.solde || 0),
     solde_initial: Number(f.solde_initial || 0),
   }));
@@ -1800,9 +1839,12 @@ async function hydrateFromPostgres(): Promise<void> {
     'SELECT * FROM commandes_prospects ORDER BY id'
   );
   store.vendeurs = await q<Vendeur>('SELECT * FROM vendeurs ORDER BY id');
-  store.stock_camion_vendeur = await q<StockCamionItem>(
+  store.stock_camion_vendeur = (await q<StockCamionItem>(
     'SELECT * FROM stock_camion_vendeur ORDER BY id'
-  );
+  )).map((s) => ({
+    ...s,
+    lots: Array.isArray(s.lots) ? s.lots : [],
+  }));
   store.bons_chargement = await q<BonChargement>(
     'SELECT * FROM bons_chargement ORDER BY id'
   );
@@ -1835,6 +1877,7 @@ async function hydrateFromPostgres(): Promise<void> {
       stock_min: Number(sd.stock_min || 0),
     })
   );
+  store.lots_stock = await q<StockLot>('SELECT * FROM lots_stock ORDER BY id');
   store.transferts_depots = (
     await q<TransfertDepot>('SELECT * FROM transferts_depots ORDER BY id')
   ).map((t) => ({
@@ -2067,6 +2110,7 @@ export async function initPostgresStore(): Promise<void> {
           commandes_prospects: store.commandes_prospects,
           vendeurs: store.vendeurs,
           stock_camion_vendeur: store.stock_camion_vendeur,
+          lots_stock: store.lots_stock,
           bons_chargement: store.bons_chargement,
           dechargements_camion: store.dechargements_camion,
           retours_vente: store.retours_vente,
@@ -2103,6 +2147,7 @@ export async function initPostgresStore(): Promise<void> {
         if (!nonEmpty.has('commandes_prospects')) store.commandes_prospects = backup.commandes_prospects;
         if (!nonEmpty.has('vendeurs')) store.vendeurs = backup.vendeurs;
         if (!nonEmpty.has('stock_camion_vendeur')) store.stock_camion_vendeur = backup.stock_camion_vendeur;
+        if (!nonEmpty.has('lots_stock')) store.lots_stock = backup.lots_stock;
         if (!nonEmpty.has('bons_chargement')) store.bons_chargement = backup.bons_chargement;
         if (!nonEmpty.has('dechargements_camion')) store.dechargements_camion = backup.dechargements_camion;
         if (!nonEmpty.has('retours_vente')) store.retours_vente = backup.retours_vente;

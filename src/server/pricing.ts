@@ -219,6 +219,7 @@ export function enregistrerMouvementStock(params: {
   tiers_nom?: string | null;
   date_document?: string | null;
   motif?: string | null;
+  lots?: { numero_lot: string; date_expiration: string; quantite: number }[];
   utilisateur?: string;
 }): void {
   const quantite = Number((params.stock_apres - params.stock_avant).toFixed(6));
@@ -248,6 +249,7 @@ export function enregistrerMouvementStock(params: {
     document_numero: params.document_numero ?? null,
     tiers_nom: params.tiers_nom ?? null,
     motif: params.motif ?? null,
+    lots: params.lots ? structuredClone(params.lots) : [],
     utilisateur: params.utilisateur || 'Système',
   });
 }

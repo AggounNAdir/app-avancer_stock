@@ -3,9 +3,11 @@ import type { Request, Response } from 'express';
 import { peut, peutVoirPage } from '../rbac.ts';
 import { ajouterAudit, enregistrerMouvementStock, prochainNumero } from '../pricing.ts';
 import {
+  decrementerLotStock,
   decrementerStock,
   getDepotPrincipalId,
   incrementerStock,
+  quantiteLotStock,
   refuserSiStockInsuffisant,
   stockDe,
 } from '../stock.ts';
@@ -365,10 +367,13 @@ depotsCaissesRouter.post('/transferts-depots', checkPage('depots'), (req: AdminR
       tiers_nom: `Vers ${dst.nom}`,
       date_document: today,
       motif: b.observations || `Transfert vers ${dst.nom}`,
+      lots: dec.lots,
       utilisateur: req.adminUser!.nom_complet,
     });
 
-    const inc = incrementerStock(item.prod, item.qte, dst.id);
+    const inc = incrementerStock(item.prod, item.qte, dst.id, {
+      lots: dec.lots,
+    });
     enregistrerMouvementStock({
       produit_id: item.prod.id,
       depot_id: dst.id,
@@ -384,6 +389,7 @@ depotsCaissesRouter.post('/transferts-depots', checkPage('depots'), (req: AdminR
       tiers_nom: `Depuis ${src.nom}`,
       date_document: today,
       motif: b.observations || `Réception depuis ${src.nom}`,
+      lots: dec.lots,
       utilisateur: req.adminUser!.nom_complet,
     });
 
@@ -392,6 +398,7 @@ depotsCaissesRouter.post('/transferts-depots', checkPage('depots'), (req: AdminR
       designation: item.prod.designation,
       quantite: item.qte,
       cout_unitaire: r2(item.cout),
+      lots: dec.lots,
     };
   });
 
@@ -441,15 +448,41 @@ depotsCaissesRouter.post(
       res.status(400).json({ detail: 'Ce transfert est déjà annulé.' });
       return;
     }
+    for (const l of tr.lignes) {
+      const prod = store.produits.find((p) => p.id === l.produit_id);
+      if (!prod?.suivi_lots) continue;
+      if (!l.lots?.length) {
+        res.status(409).json({
+          detail: `Le transfert ${tr.numero} ne contient pas l’affectation des lots nécessaire à son annulation.`,
+        });
+        return;
+      }
+      for (const lot of l.lots) {
+        if (
+          quantiteLotStock(
+            l.produit_id,
+            tr.depot_dest_id,
+            lot.numero_lot,
+            lot.date_expiration
+          ) + 1e-6 < lot.quantite
+        ) {
+          res.status(409).json({
+            detail: `Le lot ${lot.numero_lot} du transfert ${tr.numero} n’est plus disponible au dépôt destinataire.`,
+          });
+          return;
+        }
+      }
+    }
     if (
       refuserSiStockInsuffisant(
         res,
-        tr.lignes.map((l) => ({ produitId: l.produit_id, quantite: l.quantite })),
+        tr.lignes
+          .filter((l) => !store.produits.find((p) => p.id === l.produit_id)?.suivi_lots)
+          .map((l) => ({ produitId: l.produit_id, quantite: l.quantite })),
         [],
         tr.depot_dest_id
       )
-    )
-      return;
+    ) return;
 
     const src = store.depots.find((d) => d.id === tr.depot_source_id);
     const dst = store.depots.find((d) => d.id === tr.depot_dest_id);
@@ -458,7 +491,21 @@ depotsCaissesRouter.post(
     for (const l of tr.lignes) {
       const prod = store.produits.find((p) => p.id === l.produit_id);
       if (!prod) continue;
-      const dec = decrementerStock(prod, l.quantite, tr.depot_dest_id);
+      const avant = stockDe(prod.id, tr.depot_dest_id);
+      if (prod.suivi_lots && l.lots?.length) {
+        for (const lot of l.lots) {
+          decrementerLotStock(
+            prod,
+            lot.quantite,
+            tr.depot_dest_id,
+            lot.numero_lot,
+            lot.date_expiration
+          );
+        }
+      } else {
+        decrementerStock(prod, l.quantite, tr.depot_dest_id);
+      }
+      const dec = { avant, apres: stockDe(prod.id, tr.depot_dest_id) };
       enregistrerMouvementStock({
         produit_id: prod.id,
         depot_id: tr.depot_dest_id,
@@ -473,10 +520,13 @@ depotsCaissesRouter.post(
         tiers_nom: src?.nom || null,
         date_document: today,
         motif: `Annulation transfert ${tr.numero}`,
+        lots: l.lots || [],
         utilisateur: req.adminUser!.nom_complet,
       });
 
-      const inc = incrementerStock(prod, l.quantite, tr.depot_source_id);
+      const inc = incrementerStock(prod, l.quantite, tr.depot_source_id, {
+        lots: l.lots || [],
+      });
       enregistrerMouvementStock({
         produit_id: prod.id,
         depot_id: tr.depot_source_id,
@@ -491,6 +541,7 @@ depotsCaissesRouter.post(
         tiers_nom: dst?.nom || null,
         date_document: today,
         motif: `Retour stock annulation transfert ${tr.numero}`,
+        lots: l.lots || [],
         utilisateur: req.adminUser!.nom_complet,
       });
     }

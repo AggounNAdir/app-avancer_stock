@@ -1,5 +1,5 @@
 import { translateStatic } from '../i18n.tsx';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   CheckCircle2,
@@ -54,6 +54,17 @@ interface CommandeOut {
   }[];
 }
 
+function nouvelleCleIdempotence(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return [
+    Date.now().toString(36),
+    Math.random().toString(36).slice(2),
+    Math.random().toString(36).slice(2),
+  ].join('-');
+}
+
 export function PortalClientView({
   token,
   onLogout,
@@ -71,10 +82,13 @@ export function PortalClientView({
   const [situation, setSituation] = useState<any>(null);
   const [panier, setPanier] = useState<Record<number, number>>({});
   const [obs, setObs] = useState('');
+  const [submittingOrder, setSubmittingOrder] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const submittingOrderRef = useRef(false);
+  const pendingOrderKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -124,6 +138,7 @@ export function PortalClientView({
   }, 0);
 
   const passerCommande = async () => {
+    if (submittingOrderRef.current) return;
     setErr(null);
     setMsg(null);
     const lignes = Object.entries(panier).map(([pidStr, quantite]) => ({
@@ -131,15 +146,24 @@ export function PortalClientView({
       quantite,
     }));
     if (lignes.length === 0) return;
+    submittingOrderRef.current = true;
+    setSubmittingOrder(true);
     try {
+      const fingerprint = JSON.stringify({ lignes, observations: obs });
+      const pending = pendingOrderKeyRef.current;
+      const idempotencyKey =
+        pending?.fingerprint === fingerprint ? pending.key : nouvelleCleIdempotence();
+      pendingOrderKeyRef.current = { fingerprint, key: idempotencyKey };
       const created = await apiFetch<CommandeOut & { credit_warning?: string | null }>(
         '/api/portal/commandes',
         {
           method: 'POST',
           token,
+          headers: { 'Idempotency-Key': idempotencyKey },
           body: JSON.stringify({ lignes, observations: obs }),
         }
       );
+      pendingOrderKeyRef.current = null;
       setPanier({});
       setObs('');
       setMsg(
@@ -151,6 +175,9 @@ export function PortalClientView({
       setSection('commandes');
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Erreur commande');
+    } finally {
+      submittingOrderRef.current = false;
+      setSubmittingOrder(false);
     }
   };
 
@@ -329,9 +356,18 @@ export function PortalClientView({
                       value={obs}
                       onChange={(e) => setObs(e.target.value)}
                     />
-                    <button type="button" className="btn btn-green" onClick={passerCommande}>
+                    <button
+                      type="button"
+                      className="btn btn-green"
+                      onClick={passerCommande}
+                      disabled={submittingOrder}
+                    >
                       <CheckCircle2 size={15} />
-                      <span>{translateStatic("Envoyer la commande")}</span>
+                      <span>
+                        {submittingOrder
+                          ? translateStatic("Envoi en cours...")
+                          : translateStatic("Envoyer la commande")}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -440,7 +476,11 @@ export function PortalClientView({
                               ? 'badge-green'
                               : c.statut === 'Refusée' || c.statut === 'Expirée' || c.statut === 'Annulée'
                                 ? 'badge-red'
-                                : 'badge-orange'
+                                : c.statut === 'Livrée'
+                                  ? 'badge-green'
+                                  : c.statut === 'En préparation' || c.statut === 'Expédiée'
+                                    ? 'badge-blue'
+                                    : 'badge-orange'
                           }`}
                         >
                           {typeof c.statut === 'string' ? c.statut : translateStatic("Inconnu")}

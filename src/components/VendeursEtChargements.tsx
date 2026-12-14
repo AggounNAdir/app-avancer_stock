@@ -591,13 +591,15 @@ export function VendeursPage({ token }: { token: string }) {
               <div className="form-field">
                 <label>
                   {editingVendeur
-                    ? '🔑 Nouveau mot de passe portail (laisser vide pour conserver)'
-                    : '🔑 Mot de passe portail (défaut: vendeur123)'}
+                    ? '🔑 Nouveau mot de passe portail (8 caractères minimum, laisser vide pour conserver)'
+                    : '🔑 Mot de passe portail (8 caractères minimum)'}
                 </label>
                 <input
                   type="password"
                   className="input"
                   value={vForm.password}
+                  minLength={8}
+                  required={!editingVendeur}
                   onChange={(e) =>
                     setVForm({ ...vForm, password: e.target.value })
                   }
@@ -896,6 +898,20 @@ export function ChargementsPage({ token }: { token: string }) {
     }
   };
 
+  const traiterDemandeChargement = async (id: number, action: 'valider' | 'rejeter') => {
+    try {
+      await apiFetch(`/api/bureau/chargements/${id}/${action}`, {
+        method: 'POST',
+        token,
+        ...(action === 'valider' ? { body: JSON.stringify({ depot_id: depotId || undefined }) } : {}),
+      });
+      setMessage(action === 'valider' ? 'Demande validée et stock transféré au camion.' : 'Demande de chargement rejetée.');
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Erreur de traitement');
+    }
+  };
+
   const supprimerChg = async (id: number) => {
     try {
       await apiFetch(`/api/bureau/chargements/${id}`, {
@@ -1077,7 +1093,11 @@ export function ChargementsPage({ token }: { token: string }) {
                 <td>
                   <span
                     className={`badge ${
-                      c.statut === 'Annulé' ? 'badge-red' : 'badge-green'
+                      c.statut === 'Annulé' || c.statut === 'Rejeté'
+                        ? 'badge-red'
+                        : c.statut === 'En attente'
+                        ? 'badge-orange'
+                        : 'badge-green'
                     }`}
                   >
                     {c.statut}
@@ -1090,7 +1110,24 @@ export function ChargementsPage({ token }: { token: string }) {
                     onClick={() => setDetailChg(c)}
                   >
                     {translateStatic("👁 Détail / Imprimer")}</button>
-                  {c.statut !== 'Annulé' && (
+                  {c.statut === 'En attente' ? (
+                    <>
+                      <button
+                        className="btn btn-green"
+                        style={{ padding: '4px 8px' }}
+                        onClick={() => traiterDemandeChargement(c.id, 'valider')}
+                      >
+                        Valider la demande
+                      </button>
+                      <button
+                        className="btn btn-red"
+                        style={{ padding: '4px 8px' }}
+                        onClick={() => traiterDemandeChargement(c.id, 'rejeter')}
+                      >
+                        Rejeter
+                      </button>
+                    </>
+                  ) : c.statut !== 'Annulé' && (
                     <button
                       className="btn btn-orange"
                       style={{ padding: '4px 8px' }}

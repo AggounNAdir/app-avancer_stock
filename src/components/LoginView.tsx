@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Building2,
+  Briefcase,
   Calculator,
   ClipboardList,
   Eye,
@@ -27,9 +28,15 @@ export type SessionState =
       kind: 'client';
       token: string;
       code_client: string;
+    }
+  | {
+      kind: 'vendeur';
+      token: string;
+      code_vendeur: string;
+      nom: string;
     };
 
-export type PortalEntryMode = 'client' | 'bureau';
+export type PortalEntryMode = 'client' | 'bureau' | 'vendeur';
 
 export function detectPortalEntryMode(pathname?: string): PortalEntryMode {
   const path = (
@@ -42,6 +49,7 @@ export function detectPortalEntryMode(pathname?: string): PortalEntryMode {
   if (path === '/bureau' || path.startsWith('/bureau/') || path === '/admin' || path.startsWith('/admin/')) {
     return 'bureau';
   }
+  if (path === '/vendeur' || path.startsWith('/vendeur/')) return 'vendeur';
   return 'client';
 }
 
@@ -79,6 +87,7 @@ export function LoginView({
 }) {
   const { t } = useLanguage();
   const isBureauOnly = portalMode === 'bureau';
+  const isVendeurOnly = portalMode === 'vendeur';
   const [ident, setIdent] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -139,6 +148,20 @@ export function LoginView({
           nom_complet: res.nom_complet,
           role: res.role,
         });
+      } else if (isVendeurOnly) {
+        const res = await apiFetch<{ code_vendeur: string; nom: string }>(
+          '/api/portal/auth/login-vendeur',
+          {
+            method: 'POST',
+            body: JSON.stringify({ code_vendeur: ident, password }),
+          }
+        );
+        onLogin({
+          kind: 'vendeur',
+          token: '',
+          code_vendeur: res.code_vendeur,
+          nom: res.nom,
+        });
       } else {
         const res = await apiFetch<{ code_client?: string }>(
           '/api/portal/auth/login',
@@ -192,13 +215,21 @@ export function LoginView({
       setLoading(false);
     }
   };
-  const HeaderIcon = isBureauOnly ? Building2 : Globe;
+  const HeaderIcon = isBureauOnly
+    ? Building2
+    : isVendeurOnly
+    ? Briefcase
+    : Globe;
   const headerTitle = isBureauOnly
     ? t('Espace Bureau & Gestion')
+    : isVendeurOnly
+    ? t('Portail Vendeur')
     : t('Portail Client');
 
   const headerSubtitle = isBureauOnly
     ? t('Connexion sécurisée — Administration, Comptabilité & Caisse')
+    : isVendeurOnly
+    ? t('Ventes, stock camion, tournées et remises')
     : t('Suivi de vos commandes, factures et situation client');
 
   if (pending) {
@@ -327,7 +358,11 @@ export function LoginView({
 
           <div className="form-field">
             <label>
-              {isBureauOnly ? t("Nom d'utilisateur") : t('Code Client')}
+              {isBureauOnly
+                ? t("Nom d'utilisateur")
+                : isVendeurOnly
+                ? t('Code vendeur')
+                : t('Code Client')}
             </label>
             <input
               className="input"
@@ -336,6 +371,8 @@ export function LoginView({
               placeholder={
                 isBureauOnly
                   ? t('Ex: admin, comptable, gestionnaire...')
+                  : isVendeurOnly
+                  ? 'Ex: VND-0001'
                   : 'Ex: CLT-0001'
               }
               autoComplete="username"

@@ -119,6 +119,9 @@ export function BureauPageContent({
   const [message, setMessage] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
+  const [reapproSuggestions, setReapproSuggestions] = useState<any>(null);
+  const [showReapproSuggestions, setShowReapproSuggestions] = useState(false);
+  const [loadingReapproSuggestions, setLoadingReapproSuggestions] = useState(false);
 
   // Produits filters & referentiels
   const [unitFilter, setUnitFilter] = useState('Tous');
@@ -154,6 +157,14 @@ export function BureauPageContent({
   const [showProdModal, setShowProdModal] = useState(false);
   const [showImportProdModal, setShowImportProdModal] = useState(false);
   const [editingProdId, setEditingProdId] = useState<number | null>(null);
+  const [lotModalProd, setLotModalProd] = useState<any>(null);
+  const [lotModalData, setLotModalData] = useState<any>(null);
+  const [lotForm, setLotForm] = useState({
+    depot_id: '',
+    numero_lot: '',
+    date_expiration: '',
+    quantite: '',
+  });
   const [uniteChoice, setUniteChoice] = useState('carton');
   const [uniteCustom, setUniteCustom] = useState('');
   const [margePct, setMargePct] = useState('25');
@@ -172,6 +183,9 @@ export function BureauPageContent({
     stock_actuel: '100',
     stock_min: '20',
     tva: '19',
+    suivi_lots: false,
+    numero_lot: '',
+    date_expiration: '',
   });
 
   // Ajustement stock modal
@@ -218,6 +232,7 @@ export function BureauPageContent({
     password: '',
     plafond_credit: '0',
     bloquer_si_depasse: false,
+    delai_approvisionnement_jours: '7',
   });
   const [clientsDepasseOnly, setClientsDepasseOnly] = useState(false);
   const [detteTiers, setDetteTiers] = useState<{ kind: 'client' | 'fournisseur'; item: any } | null>(null);
@@ -284,6 +299,8 @@ export function BureauPageContent({
       quantite: number;
       prix_unitaire: number;
       mode_unite?: 'piece' | 'colis';
+      numero_lot?: string;
+      date_expiration?: string;
     }[]
   >([]);
 
@@ -457,6 +474,22 @@ export function BureauPageContent({
     }
   };
 
+  const chargerSuggestionsReappro = async () => {
+    setLoadingReapproSuggestions(true);
+    try {
+      const suggestions = await apiFetch<any>(
+        '/api/bureau/reapprovisionnement/suggestions',
+        { token }
+      );
+      setReapproSuggestions(suggestions);
+      setShowReapproSuggestions(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Erreur de chargement des suggestions');
+    } finally {
+      setLoadingReapproSuggestions(false);
+    }
+  };
+
   const chargerDepotsEtCaisses = async () => {
     const [deps, caiss] = await Promise.all([
       apiFetch<any[]>('/api/bureau/depots', { token }).catch(() => []),
@@ -525,6 +558,9 @@ export function BureauPageContent({
       stock_actuel: '100',
       stock_min: '20',
       tva: '19',
+      suivi_lots: false,
+      numero_lot: '',
+      date_expiration: '',
     });
     setShowProdModal(true);
   };
@@ -554,8 +590,52 @@ export function BureauPageContent({
       stock_actuel: String(p.stock_actuel ?? 0),
       stock_min: String(p.stock_min ?? 0),
       tva: String(p.tva ?? 19),
+      suivi_lots: Boolean(p.suivi_lots),
+      numero_lot: '',
+      date_expiration: '',
     });
     setShowProdModal(true);
+  };
+
+  const ouvrirLotsProduit = async (p: any) => {
+    try {
+      const details = await apiFetch<any>(`/api/bureau/produits/${p.id}/lots`, { token });
+      setLotModalData(details);
+      setLotModalProd(p);
+      setLotForm({
+        depot_id: String(
+          details.stocks.find((s: any) => s.quantite_a_affecter > 0)?.depot_id ||
+            details.stocks[0]?.depot_id ||
+            ''
+        ),
+        numero_lot: '',
+        date_expiration: '',
+        quantite: '',
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur de chargement des lots');
+    }
+  };
+
+  const affecterLotProduit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lotModalProd) return;
+    try {
+      await apiFetch(`/api/bureau/produits/${lotModalProd.id}/lots`, {
+        method: 'POST',
+        token,
+        body: JSON.stringify({
+          ...lotForm,
+          depot_id: Number(lotForm.depot_id),
+          quantite: Number(lotForm.quantite),
+        }),
+      });
+      setMessage(`Lot ${lotForm.numero_lot} affecté à ${lotModalProd.designation}.`);
+      await ouvrirLotsProduit(lotModalProd);
+      await loadPage();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur d’affectation du lot');
+    }
   };
 
   const appliquerMargeSurPrixAchat = () => {
@@ -778,6 +858,8 @@ export function BureauPageContent({
               prix_unitaire: prods[0].prix_achat,
               mode_unite:
                 Number(prods[0].facteur_conversion || 1) > 1 ? 'colis' : 'piece',
+              numero_lot: '',
+              date_expiration: '',
             },
           ]
         : []
@@ -804,6 +886,8 @@ export function BureauPageContent({
         quantite: l.quantite,
         prix_unitaire: l.prix_unitaire,
         mode_unite: 'piece',
+        numero_lot: l.numero_lot || '',
+        date_expiration: l.date_expiration || '',
       }))
     );
     setShowAchatModal(true);
@@ -904,6 +988,8 @@ export function BureauPageContent({
           produit_id: l.produit_id,
           quantite: qtePieces,
           prix_unitaire: Number(l.prix_unitaire || 0),
+          numero_lot: l.numero_lot || '',
+          date_expiration: l.date_expiration || '',
         };
       });
       const payload = {
@@ -947,7 +1033,12 @@ export function BureauPageContent({
               plafond_credit: Math.max(0, Number(tiersForm.plafond_credit || 0)),
               bloquer_si_depasse: tiersForm.bloquer_si_depasse ? 1 : 0,
             }
-          : tiersForm;
+          : {
+              ...tiersForm,
+              delai_approvisionnement_jours: Number(
+                tiersForm.delai_approvisionnement_jours || 7
+              ),
+            };
       if (editingTiersId) {
         await apiFetch(`${base}/${editingTiersId}`, {
           method: 'PUT',
@@ -1459,7 +1550,7 @@ export function BureauPageContent({
                       style={{
                         fontWeight: 700,
                         color:
-                          p.stock_actuel <= p.stock_min
+                          (p.stock_disponible ?? p.stock_actuel) <= p.stock_min
                             ? 'var(--red)'
                             : 'var(--green)',
                       }}
@@ -1471,9 +1562,24 @@ export function BureauPageContent({
                             .join(' · ')}
                         </div>
                       )}
+                      {Boolean(p.suivi_lots) && (
+                        <div style={{ fontSize: 10, fontWeight: 500, color: 'var(--muted)' }}>
+                          {translate("Vendable :")} {p.stock_disponible ?? 0}
+                        </div>
+                      )}
                     </td>
                     <td>{p.stock_min}</td>
                     <td style={{ display: 'flex', gap: 4, flexWrap: 'nowrap' }}>
+                      {p.suivi_lots === 1 && (
+                        <button
+                          className="btn btn-orange"
+                          style={{ padding: '4px 7px', fontSize: 11 }}
+                          title={translate("Voir et affecter les lots")}
+                          onClick={() => ouvrirLotsProduit(p)}
+                        >
+                          {translate("Lots")}
+                        </button>
+                      )}
                       <button
                         className="btn"
                         style={{ padding: '4px 7px', fontSize: 11 }}
@@ -1824,6 +1930,7 @@ export function BureauPageContent({
                     password: '',
                     plafond_credit: '0',
                     bloquer_si_depasse: false,
+                    delai_approvisionnement_jours: '7',
                   });
                   setShowTiersModal(true);
                 }}
@@ -1876,6 +1983,7 @@ export function BureauPageContent({
                     <th>{translate("Nom")}</th>
                     <th>{translate("Téléphone")}</th>
                     <th>{translate("Adresse")}</th>
+                    {pageKey === 'fournisseurs' && <th>{translate("Délai fournisseur")}</th>}
                     {pageKey === 'clients' && <th>{translate("Niveau Tarif")}</th>}
                     {pageKey === 'clients' && <th>{translate("Portail")}</th>}
                     <th>{translate("Solde")}</th>
@@ -1936,6 +2044,9 @@ export function BureauPageContent({
                               {translate("📍 Maps")}</a>
                           )}
                         </td>
+                        {pageKey === 'fournisseurs' && (
+                          <td>{Number(t.delai_approvisionnement_jours ?? 7)} j</td>
+                        )}
                         {pageKey === 'clients' && (
                           <td>
                             <span className="badge badge-blue">
@@ -2033,6 +2144,9 @@ export function BureauPageContent({
                                 password: '',
                                 plafond_credit: String(t.plafond_credit || 0),
                                 bloquer_si_depasse: Boolean(t.bloquer_si_depasse),
+                                delai_approvisionnement_jours: String(
+                                  t.delai_approvisionnement_jours ?? 7
+                                ),
                               });
                               setShowTiersModal(true);
                             }}
@@ -2534,10 +2648,150 @@ export function BureauPageContent({
                 <Download size={15} strokeWidth={1.8} /> {" "}{translate("Export CSV")}</button>
               <button className="btn btn-muted" onClick={() => window.print()}>
                 <Printer size={15} strokeWidth={1.8} /> {" "}{translate("Imprimer")}</button>
+              <button
+                className="btn btn-muted"
+                onClick={() =>
+                  showReapproSuggestions
+                    ? setShowReapproSuggestions(false)
+                    : void chargerSuggestionsReappro()
+                }
+                disabled={loadingReapproSuggestions}
+              >
+                {loadingReapproSuggestions
+                  ? translate("Calcul...")
+                  : showReapproSuggestions
+                    ? translate("Masquer suggestions")
+                    : translate("Suggestions réappro")}
+              </button>
               <button className="btn btn-green" onClick={openNewAchat}>
                 {translate("+ Nouveau Bon d'Achat")}</button>
             </div>
           </div>
+          {showReapproSuggestions && reapproSuggestions && (
+            <section
+              style={{
+                marginBottom: 16,
+                padding: 16,
+                border: '1px solid var(--border)',
+                borderRadius: 12,
+                background: 'var(--surface)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  marginBottom: 8,
+                }}
+              >
+                <div>
+                  <strong>{translate("Suggestions de réapprovisionnement")}</strong>
+                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
+                    {translate("Calcul basé sur les ventes nettes des 90 derniers jours. La suggestion couvre le délai fournisseur et 30 jours de stock; elle ne crée pas de bon d'achat.")}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    className="btn btn-muted"
+                    onClick={() => {
+                      const header = [
+                        'Code',
+                        'Produit',
+                        'Fournisseur',
+                        'Délai (jours)',
+                        'Ventes 90 jours',
+                        'Stock disponible',
+                        'Stock cible',
+                        'Quantité suggérée',
+                      ].join(';');
+                      const rows = (reapproSuggestions.suggestions || []).map((s: any) =>
+                        [
+                          s.code,
+                          `"${String(s.designation || '').replace(/"/g, '""')}"`,
+                          `"${String(s.fournisseur_nom || '').replace(/"/g, '""')}"`,
+                          s.delai_approvisionnement_jours,
+                          s.ventes_90_jours,
+                          s.stock_disponible,
+                          s.stock_cible,
+                          s.quantite_suggeree,
+                        ].join(';')
+                      );
+                      downloadTextFile(
+                        [header, ...rows].join('\n'),
+                        `suggestions_reappro_${new Date().toISOString().slice(0, 10)}.csv`,
+                        'text/csv;charset=utf-8;'
+                      );
+                    }}
+                    disabled={!reapproSuggestions.suggestions?.length}
+                  >
+                    {translate("Exporter CSV")}
+                  </button>
+                  <button
+                    className="btn btn-muted"
+                    onClick={() => void chargerSuggestionsReappro()}
+                    disabled={loadingReapproSuggestions}
+                  >
+                    {translate("Actualiser")}
+                  </button>
+                </div>
+              </div>
+              {reapproSuggestions.suggestions?.length ? (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{translate("Produit")}</th>
+                        <th>{translate("Fournisseur")}</th>
+                        <th>{translate("Délai")}</th>
+                        <th>{translate("Ventes / 90 j")}</th>
+                        <th>{translate("Stock disponible")}</th>
+                        <th>{translate("Autonomie")}</th>
+                        <th>{translate("À commander")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {reapproSuggestions.suggestions.map((suggestion: any) => (
+                        <tr key={suggestion.produit_id}>
+                          <td>
+                            <strong>{suggestion.designation}</strong>
+                            <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+                              {suggestion.code}
+                            </div>
+                          </td>
+                          <td>{suggestion.fournisseur_nom || '—'}</td>
+                          <td>
+                            {suggestion.delai_approvisionnement_jours} j
+                            {!suggestion.delai_fournisseur_connu && (
+                              <div style={{ fontSize: 10, color: 'var(--muted)' }}>
+                                {translate("délai par défaut")}
+                              </div>
+                            )}
+                          </td>
+                          <td>{Number(suggestion.ventes_90_jours).toFixed(1)} pcs</td>
+                          <td>{Number(suggestion.stock_disponible).toFixed(1)} pcs</td>
+                          <td>
+                            {suggestion.jours_autonomie == null
+                              ? '—'
+                              : `${suggestion.jours_autonomie} j`}
+                          </td>
+                          <td style={{ fontWeight: 700, color: 'var(--orange)' }}>
+                            {suggestion.quantite_suggeree} pcs
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div style={{ padding: 12, color: 'var(--muted)', fontSize: 13 }}>
+                  {translate("Aucun produit ne nécessite de réapprovisionnement pour le moment.")}
+                </div>
+              )}
+            </section>
+          )}
           <div className="table-wrap">
             <table>
               <thead>
@@ -2920,7 +3174,11 @@ export function BureauPageContent({
                             ? 'badge-green'
                             : c.statut === 'Refusée' || c.statut === 'Expirée' || c.statut === 'Annulée'
                               ? 'badge-red'
-                              : 'badge-orange'
+                              : c.statut === 'Livrée'
+                                ? 'badge-green'
+                                : c.statut === 'En préparation' || c.statut === 'Expédiée'
+                                  ? 'badge-blue'
+                                  : 'badge-orange'
                         }`}
                       >
                         {typeof c.statut === 'string' ? c.statut : translate("Inconnu")}
@@ -3048,6 +3306,47 @@ export function BureauPageContent({
                             {translate("Annuler")}</button>
                         </>
                       )}
+                      {typeof c.statut === 'string' &&
+                        (c.statut.startsWith('Validée') ||
+                          c.statut === 'En préparation' ||
+                          c.statut === 'Expédiée') && (
+                          <button
+                            className="btn btn-muted"
+                            style={{ padding: '4px 8px', fontSize: 11 }}
+                            onClick={async () => {
+                              const statutSuivant = c.statut.startsWith('Validée')
+                                ? 'En préparation'
+                                : c.statut === 'En préparation'
+                                  ? 'Expédiée'
+                                  : 'Livrée';
+                              setError(null);
+                              try {
+                                await apiFetch(
+                                  `/api/bureau/commandes-portail/${c.id}/statut`,
+                                  {
+                                    method: 'POST',
+                                    token,
+                                    body: JSON.stringify({ statut: statutSuivant }),
+                                  }
+                                );
+                                setMessage(`Commande ${c.numero} : ${statutSuivant}.`);
+                                loadPage();
+                              } catch (err) {
+                                setError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Erreur de mise à jour du suivi'
+                                );
+                              }
+                            }}
+                          >
+                            {c.statut.startsWith('Validée')
+                              ? translate("📦 Démarrer préparation")
+                              : c.statut === 'En préparation'
+                                ? translate("🚚 Marquer expédiée")
+                                : translate("✔ Marquer livrée")}
+                          </button>
+                        )}
                     </td>
                   </tr>
                 ))}
@@ -4123,6 +4422,45 @@ export function BureauPageContent({
                   )}
                 </>
               )}
+              <div className="form-field" style={{ gridColumn: '1 / -1' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={prodForm.suivi_lots}
+                    onChange={(e) =>
+                      setProdForm({ ...prodForm, suivi_lots: e.target.checked })
+                    }
+                  />
+                  {translate("Produit périssable : suivre les lots et dates d’expiration")}
+                </label>
+                {prodForm.suivi_lots && !editingProdId && Number(prodForm.stock_actuel) > 0 && (
+                  <div className="form-grid" style={{ marginTop: 8 }}>
+                    <div className="form-field">
+                      <label>{translate("Lot du stock initial")}</label>
+                      <input
+                        className="input"
+                        value={prodForm.numero_lot}
+                        required
+                        onChange={(e) =>
+                          setProdForm({ ...prodForm, numero_lot: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label>{translate("Expiration du stock initial")}</label>
+                      <input
+                        type="date"
+                        className="input"
+                        value={prodForm.date_expiration}
+                        required
+                        onChange={(e) =>
+                          setProdForm({ ...prodForm, date_expiration: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
               <div className="form-field">
                 <label>{translate("Stock Minimum Alerte (pcs)")}</label>
                 <input
@@ -4168,6 +4506,154 @@ export function BureauPageContent({
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {lotModalProd && lotModalData && (
+        <div className="modal-backdrop">
+          <div className="modal-panel" style={{ maxWidth: 720 }}>
+            <h3 style={{ marginTop: 0 }}>
+              {translate("Lots et expirations —")} {lotModalProd.designation}
+            </h3>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{translate("Dépôt")}</th>
+                    <th>{translate("Lot")}</th>
+                    <th>{translate("Expiration")}</th>
+                    <th>{translate("Quantité")}</th>
+                    <th>{translate("État")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lotModalData.lots.map((lot: any) => (
+                    <tr key={lot.id}>
+                      <td>{depotsList.find((d) => d.id === lot.depot_id)?.nom || lot.depot_id}</td>
+                      <td>{lot.numero_lot}</td>
+                      <td>{lot.date_expiration || '—'}</td>
+                      <td>{lot.quantite}</td>
+                      <td>
+                        <span
+                          className={`badge ${
+                            lot.date_expiration && lot.date_expiration < new Date().toISOString().slice(0, 10)
+                              ? 'badge-red'
+                              : 'badge-green'
+                          }`}
+                        >
+                          {lot.date_expiration && lot.date_expiration < new Date().toISOString().slice(0, 10)
+                            ? translate("Expiré")
+                            : translate("Valide")}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {lotModalData.lots.length === 0 && (
+                    <tr>
+                      <td colSpan={5} style={{ textAlign: 'center', color: 'var(--muted)' }}>
+                        {translate("Aucun lot affecté. Le stock non affecté ne peut pas être vendu.")}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <div style={{ margin: '12px 0', fontSize: 12, color: 'var(--muted)' }}>
+              {lotModalData.stocks.map((stock: any) => (
+                <div key={stock.depot_id}>
+                  {stock.depot_nom}: {translate("à affecter")} {stock.quantite_a_affecter}
+                </div>
+              ))}
+            </div>
+            {(userRole === 'admin' || userRole === 'gestionnaire') && (
+              <form onSubmit={affecterLotProduit} className="form-grid">
+                <div className="form-field">
+                  <label>{translate("Dépôt")}</label>
+                  <select
+                    className="select"
+                    value={lotForm.depot_id}
+                    onChange={(e) => setLotForm({ ...lotForm, depot_id: e.target.value })}
+                  >
+                    {lotModalData.stocks.map((stock: any) => (
+                      <option key={stock.depot_id} value={stock.depot_id}>
+                        {stock.depot_nom} ({translate("à affecter")}: {stock.quantite_a_affecter})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label>{translate("Numéro de lot")}</label>
+                  <input
+                    className="input"
+                    required
+                    value={lotForm.numero_lot}
+                    onChange={(e) => setLotForm({ ...lotForm, numero_lot: e.target.value })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>{translate("Date d’expiration")}</label>
+                  <input
+                    type="date"
+                    className="input"
+                    required
+                    value={lotForm.date_expiration}
+                    onChange={(e) => setLotForm({ ...lotForm, date_expiration: e.target.value })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label>{translate("Quantité à affecter")}</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.0001"
+                    max={lotModalData.stocks.find((s: any) => s.depot_id === Number(lotForm.depot_id))?.quantite_a_affecter || 0}
+                    className="input"
+                    required
+                    value={lotForm.quantite}
+                    onChange={(e) => setLotForm({ ...lotForm, quantite: e.target.value })}
+                  />
+                </div>
+                <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-muted"
+                    onClick={() => {
+                      setLotModalProd(null);
+                      setLotModalData(null);
+                    }}
+                  >
+                    {translate("Fermer")}
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-green"
+                    disabled={
+                      Number(lotForm.quantite) <= 0 ||
+                      Number(lotForm.quantite) >
+                        (lotModalData.stocks.find((s: any) => s.depot_id === Number(lotForm.depot_id))
+                          ?.quantite_a_affecter || 0)
+                    }
+                  >
+                    {translate("Affecter le lot")}
+                  </button>
+                </div>
+              </form>
+            )}
+            {userRole !== 'admin' && userRole !== 'gestionnaire' && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="btn btn-muted"
+                  onClick={() => {
+                    setLotModalProd(null);
+                    setLotModalData(null);
+                  }}
+                >
+                  {translate("Fermer")}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -4452,16 +4938,35 @@ export function BureauPageContent({
                   </div>
                 </>
               ) : (
-                <div className="form-field">
-                  <label>{translate("NIF")}</label>
-                  <input
-                    className="input"
-                    value={tiersForm.nif}
-                    onChange={(e) =>
-                      setTiersForm({ ...tiersForm, nif: e.target.value })
-                    }
-                  />
-                </div>
+                <>
+                  <div className="form-field">
+                    <label>{translate("NIF")}</label>
+                    <input
+                      className="input"
+                      value={tiersForm.nif}
+                      onChange={(e) =>
+                        setTiersForm({ ...tiersForm, nif: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label>{translate("Délai d’approvisionnement (jours)")}</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="3650"
+                      step="1"
+                      className="input"
+                      value={tiersForm.delai_approvisionnement_jours}
+                      onChange={(e) =>
+                        setTiersForm({
+                          ...tiersForm,
+                          delai_approvisionnement_jours: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </>
               )}
               <div
                 style={{
@@ -5628,6 +6133,8 @@ export function BureauPageContent({
                             produit_id: pid,
                             prix_unitaire: nextPr?.prix_achat || 0,
                             mode_unite: nextFact > 1 ? modeUnite : 'piece',
+                            numero_lot: '',
+                            date_expiration: '',
                           };
                           setAchatLignes(copy);
                         }}
@@ -5741,6 +6248,37 @@ export function BureauPageContent({
                       <strong>+{fmtDA(lineTVA)}</strong> {" "}{translate("→ TTC :")}{' '}
                       <strong style={{ color: 'var(--text)' }}>{fmtDA(lineTTC)}</strong>
                     </div>
+                    {pr?.suivi_lots && (
+                      <div className="form-grid">
+                        <div className="form-field">
+                          <label>{translate("Numéro de lot")}</label>
+                          <input
+                            className="input"
+                            value={l.numero_lot || ''}
+                            required
+                            onChange={(e) => {
+                              const copy = [...achatLignes];
+                              copy[idx] = { ...copy[idx], numero_lot: e.target.value };
+                              setAchatLignes(copy);
+                            }}
+                          />
+                        </div>
+                        <div className="form-field">
+                          <label>{translate("Date d’expiration")}</label>
+                          <input
+                            type="date"
+                            className="input"
+                            value={l.date_expiration || ''}
+                            required
+                            onChange={(e) => {
+                              const copy = [...achatLignes];
+                              copy[idx] = { ...copy[idx], date_expiration: e.target.value };
+                              setAchatLignes(copy);
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -5789,6 +6327,8 @@ export function BureauPageContent({
                               Number(venteProduits[0].facteur_conversion || 1) > 1
                                 ? 'colis'
                                 : 'piece',
+                            numero_lot: '',
+                            date_expiration: '',
                           },
                         ])
                       }

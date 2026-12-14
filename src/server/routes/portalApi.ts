@@ -3,13 +3,16 @@ import type { NextFunction, Request, Response } from 'express';
 import { ACCESS_TOKEN_EXPIRE_MINUTES, CORS_ORIGINS } from '../config.ts';
 import {
   createAccessToken,
+  createVendeurToken,
   createAdminToken,
   decodeAccessToken,
+  decodeVendeurToken,
   decodeAdminToken,
   effacerEchecs,
   empreinteMotDePasse,
   enregistrerEchec,
   hashPassword,
+  nouveauSelSession,
   MAX_ESSAIS_IP,
   revoquerToken,
   verifierTentatives,
@@ -33,29 +36,53 @@ import { ROLES } from '../rbac.ts';
 import {
   ajouterAudit,
   controlerLignesCommande,
+  enregistrerMouvementStock,
   prochainNumero,
   resoudrePrix,
   verifierPlafondCredit,
 } from '../pricing.ts';
 import {
+  getDepotNom,
   getDepotPrincipalId,
   premiereRuptureStock,
   reservationCommandeExpiree,
+  ruptureStockCamion,
   stockDisponible,
+  decrementerStockCamion,
 } from '../stock.ts';
-import type { Client, Utilisateur } from '../store.ts';
+import {
+  determinerPrixLigne,
+  refusDePrix,
+  tracerControlesPrix,
+} from '../prixLigne.ts';
+import { calculerDroitTimbrePaiement } from '../droitTimbre.ts';
+import type {
+  BonChargement,
+  BonVente,
+  Client,
+  LigneVente,
+  ProspectClient,
+  RetourVendeur,
+  TourneePointage,
+  Utilisateur,
+  Vendeur,
+  VersementClient,
+  VersementVendeur,
+} from '../store.ts';
 import { store } from '../store.ts';
 
 export const portalRouter = express.Router();
 
 interface AuthedRequest extends Request {
   client?: Client;
+  vendeur?: Vendeur;
   adminUser?: Utilisateur;
-  authType?: 'client';
+  authType?: 'client' | 'vendeur';
 }
 
 export const ADMIN_COOKIE_NAME = 'gs_admin_token';
 export const CLIENT_COOKIE_NAME = 'gs_client_token';
+export const VENDEUR_COOKIE_NAME = 'gs_vendeur_token';
 const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 function parseCookies(req: Request): Record<string, string> {
@@ -206,6 +233,36 @@ function requireClient(
   next();
 }
 
+function requireVendeur(
+  req: AuthedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  const { token, viaCookie } = extractAuthToken(req, VENDEUR_COOKIE_NAME);
+  if (viaCookie && !hasValidCookieCsrf(req)) {
+    res.status(403).json({ detail: 'Requête CSRF non autorisée.' });
+    return;
+  }
+  const payload = token ? decodeVendeurToken(token) : null;
+  if (!payload) {
+    res.status(401).json({ detail: 'Session vendeur invalide ou expirée, veuillez vous reconnecter.' });
+    return;
+  }
+  const vendeur = store.vendeurs.find((item) => item.id === Number(payload.sub));
+  if (
+    !vendeur ||
+    vendeur.actif !== 1 ||
+    !vendeur.session_salt ||
+    payload.sv !== vendeur.session_salt
+  ) {
+    res.status(401).json({ detail: 'Session vendeur invalide ou expirée, veuillez vous reconnecter.' });
+    return;
+  }
+  req.vendeur = vendeur;
+  req.authType = 'vendeur';
+  next();
+}
+
 function chargerAdmin(
   req: AuthedRequest,
   res: Response,
@@ -296,6 +353,55 @@ portalRouter.post('/auth/login', (req, res) => {
   );
   setSessionCookie(req, res, CLIENT_COOKIE_NAME, token);
   res.json({ access_token: token, token_type: 'bearer', code_client: client.code });
+});
+
+portalRouter.post('/auth/login-vendeur', (req, res) => {
+  const codeVendeur = String(req.body?.code_vendeur || '').trim().toUpperCase();
+  const password = String(req.body?.password || '');
+  const ip = getClientIp(req);
+  const cleIp = `vendeur-ip:${ip}`;
+  const cleId = `vendeur:${ip}:${codeVendeur}`;
+  if (!verifierTentatives(cleIp, MAX_ESSAIS_IP) || !verifierTentatives(cleId)) {
+    res.status(429).json({ detail: 'Trop de tentatives. Réessayez plus tard.' });
+    return;
+  }
+
+  const vendeur = store.vendeurs.find(
+    (item) => item.code.toUpperCase() === codeVendeur
+  );
+  if (
+    vendeur?.password_hash &&
+    verifyPassword('vendeur123', vendeur.password_hash)
+  ) {
+    res.status(403).json({
+      detail: 'Le mot de passe initial doit être remplacé par le bureau avant la première connexion.',
+    });
+    return;
+  }
+  if (!vendeur || !verifyPassword(password, vendeur.password_hash)) {
+    enregistrerEchec(cleId);
+    enregistrerEchec(cleIp);
+    res.status(401).json({ detail: 'Code vendeur ou mot de passe incorrect.' });
+    return;
+  }
+  if (vendeur.actif !== 1) {
+    res.status(403).json({ detail: 'Accès désactivé. Contactez le bureau.' });
+    return;
+  }
+  if (!vendeur.session_salt) vendeur.session_salt = nouveauSelSession();
+  effacerEchecs(cleId);
+  const token = createVendeurToken(
+    vendeur.id,
+    vendeur.code,
+    vendeur.session_salt
+  );
+  setSessionCookie(req, res, VENDEUR_COOKIE_NAME, token);
+  res.json({
+    access_token: token,
+    token_type: 'bearer',
+    code_vendeur: vendeur.code,
+    nom: vendeur.nom,
+  });
 });
 
 portalRouter.post('/auth/login-admin', (req, res) => {
@@ -691,10 +797,7 @@ portalRouter.post(
 );
 
 portalRouter.get('/auth/session', (req, res) => {
-  const mode =
-    String(req.query.mode || 'client').toLowerCase() === 'bureau'
-      ? 'bureau'
-      : 'client';
+  const mode = String(req.query.mode || 'client').toLowerCase();
 
   if (mode === 'bureau') {
     const { token } = extractAuthToken(req, ADMIN_COOKIE_NAME);
@@ -720,6 +823,34 @@ portalRouter.get('/auth/session', (req, res) => {
       nom_complet: user.nom_complet,
       role: user.role,
       doit_changer_mdp: !!user.doit_changer_mdp,
+    });
+    return;
+  }
+
+  if (mode === 'vendeur') {
+    const { token } = extractAuthToken(req, VENDEUR_COOKIE_NAME);
+    const payload = token ? decodeVendeurToken(token) : null;
+    if (!payload) {
+      res.json({ authenticated: false });
+      return;
+    }
+    const vendeur = store.vendeurs.find((item) => item.id === Number(payload.sub));
+    if (
+      !vendeur ||
+      vendeur.actif !== 1 ||
+      !vendeur.session_salt ||
+      payload.sv !== vendeur.session_salt
+    ) {
+      clearSessionCookie(req, res, VENDEUR_COOKIE_NAME);
+      res.json({ authenticated: false });
+      return;
+    }
+    res.json({
+      authenticated: true,
+      kind: 'vendeur',
+      id: vendeur.id,
+      code_vendeur: vendeur.code,
+      nom: vendeur.nom,
     });
     return;
   }
@@ -752,7 +883,12 @@ portalRouter.post('/auth/logout', (req, res) => {
   const cookies = parseCookies(req);
   const mode = String(req.body?.mode || '').toLowerCase();
   const hasCookieAuth =
-    !bearer && Boolean(cookies[ADMIN_COOKIE_NAME] || cookies[CLIENT_COOKIE_NAME]);
+    !bearer &&
+    Boolean(
+      cookies[ADMIN_COOKIE_NAME] ||
+        cookies[CLIENT_COOKIE_NAME] ||
+        cookies[VENDEUR_COOKIE_NAME]
+    );
 
   if (hasCookieAuth && !hasValidCookieCsrf(req)) {
     res.status(403).json({ detail: 'Requête CSRF non autorisée.' });
@@ -766,6 +902,9 @@ portalRouter.post('/auth/logout', (req, res) => {
   }
   if ((!mode || mode === 'client') && cookies[CLIENT_COOKIE_NAME]) {
     tokensToRevoke.push(cookies[CLIENT_COOKIE_NAME]);
+  }
+  if ((!mode || mode === 'vendeur') && cookies[VENDEUR_COOKIE_NAME]) {
+    tokensToRevoke.push(cookies[VENDEUR_COOKIE_NAME]);
   }
 
   for (const tok of tokensToRevoke) {
@@ -793,8 +932,755 @@ portalRouter.post('/auth/logout', (req, res) => {
   if (!mode || mode === 'client') {
     clearSessionCookie(req, res, CLIENT_COOKIE_NAME);
   }
+  if (!mode || mode === 'vendeur') {
+    clearSessionCookie(req, res, VENDEUR_COOKIE_NAME);
+  }
   res.json({ ok: true });
 });
+
+portalRouter.use('/vendeur', requireVendeur);
+
+portalRouter.get('/vendeur/me', (req: AuthedRequest, res) => {
+  const vendeur = req.vendeur!;
+  const ventes = store.bons_vente.filter(
+    (bon) => bon.vendeur_id === vendeur.id && bon.statut !== 'Annulé'
+  );
+  const recettes = ventes.reduce(
+    (total, bon) => total + bon.montant_verse + (bon.droit_timbre || 0),
+    0
+  );
+  const remises = store.versements_vendeurs
+    .filter(
+      (versement) =>
+        versement.vendeur_id === vendeur.id &&
+        versement.statut !== 'Rejeté' &&
+        versement.statut !== 'Annulé'
+    )
+    .reduce((total, versement) => total + versement.montant, 0);
+  res.json({
+    vendeur: { id: vendeur.id, code: vendeur.code, nom: vendeur.nom },
+    nombre_ventes: ventes.length,
+    montant_ventes: ventes.reduce((total, bon) => total + bon.total_ttc, 0),
+    recettes_a_remettre: Number(Math.max(0, recettes - remises).toFixed(2)),
+    demandes_chargement: store.bons_chargement.filter(
+      (item) => item.vendeur_id === vendeur.id && item.statut === 'En attente'
+    ).length,
+    demandes_retour: store.retours_vendeur.filter(
+      (item) => item.vendeur_id === vendeur.id && item.statut === 'En attente'
+    ).length,
+  });
+});
+
+portalRouter.get('/vendeur/stock', (req: AuthedRequest, res) => {
+  const vendeurId = req.vendeur!.id;
+  const rows = store.stock_camion_vendeur
+    .filter((item) => item.vendeur_id === vendeurId)
+    .map((item) => {
+      const produit = store.produits.find((p) => p.id === item.produit_id);
+      if (!produit) return null;
+      const lots = (item.lots || []).filter(
+        (lot) => lot.date_expiration >= new Date().toISOString().slice(0, 10)
+      );
+      return {
+        id: produit.id,
+        produit_id: produit.id,
+        code: produit.code,
+        designation: produit.designation,
+        unite: produit.unite,
+        facteur_conversion: produit.facteur_conversion,
+        quantite_colis: item.quantite_colis,
+        quantite_pieces: item.quantite_pieces,
+        suivi_lots: Boolean(produit.suivi_lots),
+        lots,
+      };
+    })
+    .filter((item) => item !== null);
+  res.json(rows);
+});
+
+portalRouter.get('/vendeur/clients', (req: AuthedRequest, res) => {
+  const vendeurId = req.vendeur!.id;
+  res.json(
+    store.clients
+      .filter((client) => client.vendeur_id === vendeurId)
+      .map(({ id, code, nom, adresse, tel, ville, solde, niveau_prix }) => ({
+        id,
+        code,
+        nom,
+        adresse,
+        tel,
+        ville,
+        solde,
+        niveau_prix,
+      }))
+  );
+});
+
+portalRouter.get('/vendeur/ventes', (req: AuthedRequest, res) => {
+  const vendeurId = req.vendeur!.id;
+  res.json(
+    store.bons_vente
+      .filter((bon) => bon.vendeur_id === vendeurId)
+      .sort((a, b) => b.date_bon.localeCompare(a.date_bon) || b.id - a.id)
+      .map((bon) => ({
+        ...bon,
+        client_nom: store.clients.find((client) => client.id === bon.client_id)?.nom || '',
+      }))
+  );
+});
+
+portalRouter.get('/vendeur/tournee', (req: AuthedRequest, res) => {
+  const vendeurId = req.vendeur!.id;
+  res.json({
+    clients: store.clients
+      .filter((client) => client.vendeur_id === vendeurId)
+      .map(({ id, code, nom, tel, adresse, latitude, longitude }) => ({
+        id,
+        code,
+        nom,
+        tel,
+        adresse,
+        latitude,
+        longitude,
+      })),
+    prospects: store.prospects_clients
+      .filter((prospect) => prospect.vendeur_id === vendeurId)
+      .map(({ id, code, nom, tel, adresse, latitude, longitude, statut }) => ({
+        id,
+        code,
+        nom,
+        tel,
+        adresse,
+        latitude,
+        longitude,
+        statut,
+      })),
+    pointages: store.tournee_pointages
+      .filter((pointage) => pointage.vendeur_id === vendeurId)
+      .sort((a, b) => b.date_pointage.localeCompare(a.date_pointage)),
+  });
+});
+
+portalRouter.post('/vendeur/pointages', (req: AuthedRequest, res) => {
+  const vendeur = req.vendeur!;
+  const clientId = req.body?.client_id ? Number(req.body.client_id) : null;
+  const prospectId = req.body?.prospect_id ? Number(req.body.prospect_id) : null;
+  const client = clientId
+    ? store.clients.find(
+        (item) => item.id === clientId && item.vendeur_id === vendeur.id
+      )
+    : undefined;
+  const prospect = prospectId
+    ? store.prospects_clients.find(
+        (item) => item.id === prospectId && item.vendeur_id === vendeur.id
+      )
+    : undefined;
+  if ((clientId && !client) || (prospectId && !prospect) || (clientId && prospectId)) {
+    res.status(404).json({ detail: 'Client ou prospect introuvable.' });
+    return;
+  }
+  const nom = String(req.body?.nom_client || client?.nom || prospect?.nom || '').trim();
+  if (!nom || nom.length > 120) {
+    res.status(400).json({ detail: 'Le nom du client visité est requis.' });
+    return;
+  }
+  const latitude =
+    req.body?.latitude === undefined || req.body?.latitude === null
+      ? null
+      : Number(req.body.latitude);
+  const longitude =
+    req.body?.longitude === undefined || req.body?.longitude === null
+      ? null
+      : Number(req.body.longitude);
+  if (
+    (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) ||
+    (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))
+  ) {
+    res.status(400).json({ detail: 'Coordonnées GPS invalides.' });
+    return;
+  }
+  const pointage: TourneePointage = {
+    id: store.nextId('tournee_pointages'),
+    client_id: client?.id ?? null,
+    vendeur_id: vendeur.id,
+    code_client: client?.code ?? prospect?.code ?? null,
+    nom_client: nom,
+    latitude,
+    longitude,
+    date_pointage: new Date().toISOString(),
+    observations: String(req.body?.observations || '').trim().slice(0, 500) || null,
+  };
+  store.tournee_pointages.push(pointage);
+  res.status(201).json(pointage);
+});
+
+portalRouter.get('/vendeur/catalogue', (req: AuthedRequest, res) => {
+  const clientId = req.query.client_id ? Number(req.query.client_id) : null;
+  const client = clientId
+    ? store.clients.find(
+        (item) => item.id === clientId && item.vendeur_id === req.vendeur!.id
+      )
+    : undefined;
+  if (clientId && !client) {
+    res.status(404).json({ detail: 'Client non affecté à ce vendeur.' });
+    return;
+  }
+  res.json(
+    store.produits
+      .filter((produit) => produit.actif && !produit.supprime)
+      .map((produit) => ({
+        id: produit.id,
+        code: produit.code,
+        designation: produit.designation,
+        unite: produit.unite,
+        facteur_conversion: produit.facteur_conversion,
+        prix_unitaire: client
+          ? resoudrePrix(produit.id, {
+              clientId: client.id,
+              niveau: client.niveau_prix,
+            }).prix
+          : null,
+      }))
+  );
+});
+
+portalRouter.get('/vendeur/chargements', (req: AuthedRequest, res) => {
+  res.json(
+    store.bons_chargement
+      .filter((item) => item.vendeur_id === req.vendeur!.id)
+      .sort((a, b) => b.date_chargement.localeCompare(a.date_chargement))
+  );
+});
+
+portalRouter.post('/vendeur/chargements', (req: AuthedRequest, res) => {
+  const vendeur = req.vendeur!;
+  const entrees = Array.isArray(req.body?.lignes) ? req.body.lignes : [];
+  if (entrees.length === 0 || entrees.length > 100) {
+    res.status(400).json({ detail: 'Ajoutez au moins un produit à charger.' });
+    return;
+  }
+  const lignes: BonChargement['lignes'] = [];
+  const parProduit = new Map<number, BonChargement['lignes'][number]>();
+  for (const entree of entrees) {
+    const produitId = Number(entree?.produit_id);
+    const produit = store.produits.find(
+      (item) => item.id === produitId && item.actif && !item.supprime
+    );
+    const colis = Number(entree?.quantite_colis || 0);
+    const pieces = Number(entree?.quantite_pieces || 0);
+    if (
+      !produit ||
+      !Number.isFinite(colis) ||
+      !Number.isFinite(pieces) ||
+      colis < 0 ||
+      pieces < 0 ||
+      (colis === 0 && pieces === 0)
+    ) {
+      res.status(400).json({ detail: 'Produit ou quantité de chargement invalide.' });
+      return;
+    }
+    const existante = parProduit.get(produit.id);
+    if (existante) {
+      existante.quantite_colis += colis;
+      existante.quantite_pieces += pieces;
+    } else {
+      const ligne = {
+        produit_id: produit.id,
+        designation: produit.designation,
+        quantite_colis: colis,
+        quantite_pieces: pieces,
+      };
+      parProduit.set(produit.id, ligne);
+      lignes.push(ligne);
+    }
+  }
+  const date = new Date().toISOString();
+  const request: BonChargement = {
+    id: store.nextId('bons_chargement'),
+    numero: prochainNumero(`CHG-${date.slice(0, 10).replace(/-/g, '')}-`),
+    date_chargement: date,
+    vendeur_id: vendeur.id,
+    statut: 'En attente',
+    total_colis: lignes.reduce((total, ligne) => total + ligne.quantite_colis, 0),
+    total_pieces: lignes.reduce((total, ligne) => total + ligne.quantite_pieces, 0),
+    observations: String(req.body?.observations || '').trim().slice(0, 500) || null,
+    depot_id: getDepotPrincipalId(),
+    depot_nom: getDepotNom(getDepotPrincipalId()),
+    lignes,
+  };
+  store.bons_chargement.push(request);
+  res.status(201).json(request);
+});
+
+portalRouter.post('/vendeur/chargements/:id/annuler', (req: AuthedRequest, res) => {
+  const request = store.bons_chargement.find(
+    (item) =>
+      item.id === Number(req.params.id) && item.vendeur_id === req.vendeur!.id
+  );
+  if (!request) {
+    res.status(404).json({ detail: 'Demande de chargement introuvable.' });
+    return;
+  }
+  if (request.statut !== 'En attente') {
+    res.status(409).json({ detail: 'Seule une demande en attente peut être annulée.' });
+    return;
+  }
+  request.statut = 'Annulé';
+  res.json(request);
+});
+
+portalRouter.get('/vendeur/retours', (req: AuthedRequest, res) => {
+  res.json(
+    store.retours_vendeur
+      .filter((item) => item.vendeur_id === req.vendeur!.id)
+      .sort((a, b) => b.date_retour.localeCompare(a.date_retour))
+  );
+});
+
+portalRouter.post('/vendeur/retours', (req: AuthedRequest, res) => {
+  const vendeur = req.vendeur!;
+  const entrees = Array.isArray(req.body?.lignes) ? req.body.lignes : [];
+  const motif = String(req.body?.motif || '').trim().slice(0, 300);
+  if (!motif || entrees.length === 0 || entrees.length > 100) {
+    res.status(400).json({ detail: 'Motif et produits du retour requis.' });
+    return;
+  }
+  const lignes: RetourVendeur['lignes'] = [];
+  const piecesParProduit = new Map<number, number>();
+  for (const entree of entrees) {
+    const produitId = Number(entree?.produit_id);
+    const produit = store.produits.find((item) => item.id === produitId);
+    const colis = Number(entree?.quantite_colis || 0);
+    const pieces = Number(entree?.quantite_pieces || 0);
+    if (
+      !produit ||
+      !Number.isFinite(colis) ||
+      !Number.isFinite(pieces) ||
+      colis < 0 ||
+      pieces < 0 ||
+      (colis === 0 && pieces === 0)
+    ) {
+      res.status(400).json({ detail: 'Produit ou quantité de retour invalide.' });
+      return;
+    }
+    const qtePieces = colis * Math.max(1, produit.facteur_conversion) + pieces;
+    piecesParProduit.set(
+      produitId,
+      (piecesParProduit.get(produitId) || 0) + qtePieces
+    );
+    lignes.push({
+      produit_id: produitId,
+      designation: produit.designation,
+      quantite_colis: colis,
+      quantite_pieces: pieces,
+      facteur_conversion: Math.max(1, produit.facteur_conversion),
+      prix_unitaire: produit.prix_moyen_pondere || produit.prix_achat,
+      motif,
+      decision: 'VENDABLE',
+    });
+  }
+  for (const [produitId, quantiteDemandee] of piecesParProduit) {
+    const stock = store.stock_camion_vendeur.find(
+      (item) => item.vendeur_id === vendeur.id && item.produit_id === produitId
+    );
+    const produit = store.produits.find((item) => item.id === produitId)!;
+    const dejaDemande = store.retours_vendeur
+      .filter(
+        (retour) =>
+          retour.vendeur_id === vendeur.id && retour.statut === 'En attente'
+      )
+      .flatMap((retour) => retour.lignes)
+      .filter((ligne) => ligne.produit_id === produitId)
+      .reduce(
+        (total, ligne) =>
+          total + ligne.quantite_colis * ligne.facteur_conversion + ligne.quantite_pieces,
+        0
+      );
+    if (!stock || stock.quantite_pieces + 0.005 < dejaDemande + quantiteDemandee) {
+      res.status(409).json({
+        detail: `Stock camion insuffisant pour le retour de ${produit.designation}.`,
+      });
+      return;
+    }
+  }
+  const date = new Date().toISOString();
+  const retour: RetourVendeur = {
+    id: store.nextId('retours_vendeur'),
+    numero: prochainNumero(`RV-${date.slice(0, 10).replace(/-/g, '')}-`),
+    date_retour: date,
+    vendeur_id: vendeur.id,
+    depot_id: getDepotPrincipalId(),
+    depot_nom: getDepotNom(getDepotPrincipalId()),
+    retourne_par: vendeur.nom,
+    motif,
+    decision: 'VENDABLE',
+    imputation: 'ENTREPRISE',
+    statut: 'En attente',
+    valeur_totale: Number(
+      lignes
+        .reduce(
+          (total, ligne) =>
+            total +
+            (ligne.quantite_colis * ligne.facteur_conversion +
+              ligne.quantite_pieces) *
+              ligne.prix_unitaire,
+          0
+        )
+        .toFixed(2)
+    ),
+    observations: String(req.body?.observations || '').trim().slice(0, 500) || null,
+    lignes,
+  };
+  store.retours_vendeur.push(retour);
+  res.status(201).json(retour);
+});
+
+portalRouter.get('/vendeur/versements', (req: AuthedRequest, res) => {
+  const vendeurId = req.vendeur!.id;
+  res.json({
+    disponibles: Number(
+      Math.max(
+        0,
+        store.bons_vente
+          .filter(
+            (bon) =>
+              bon.vendeur_id === vendeurId && bon.statut !== 'Annulé'
+          )
+          .reduce(
+            (total, bon) => total + bon.montant_verse + (bon.droit_timbre || 0),
+            0
+          ) -
+          store.versements_vendeurs
+            .filter(
+              (versement) =>
+                versement.vendeur_id === vendeurId &&
+                versement.statut !== 'Rejeté' &&
+                versement.statut !== 'Annulé'
+            )
+            .reduce((total, versement) => total + versement.montant, 0)
+      ).toFixed(2)
+    ),
+    versements: store.versements_vendeurs
+      .filter((item) => item.vendeur_id === vendeurId)
+      .sort((a, b) => b.date_creation.localeCompare(a.date_creation)),
+  });
+});
+
+portalRouter.post('/vendeur/versements', (req: AuthedRequest, res) => {
+  const vendeur = req.vendeur!;
+  const montant = Number(req.body?.montant);
+  const mode = String(req.body?.mode || '').trim();
+  if (!Number.isFinite(montant) || montant <= 0 || montant > 1_000_000_000) {
+    res.status(400).json({ detail: 'Montant de versement invalide.' });
+    return;
+  }
+  if (!['Espèces', 'Chèque', 'Virement'].includes(mode)) {
+    res.status(400).json({ detail: 'Mode de versement invalide.' });
+    return;
+  }
+  const recettes = store.bons_vente
+    .filter((bon) => bon.vendeur_id === vendeur.id && bon.statut !== 'Annulé')
+    .reduce((total, bon) => total + bon.montant_verse + (bon.droit_timbre || 0), 0);
+  const dejaRemis = store.versements_vendeurs
+    .filter(
+      (versement) =>
+        versement.vendeur_id === vendeur.id &&
+        versement.statut !== 'Rejeté' &&
+        versement.statut !== 'Annulé'
+    )
+    .reduce((total, versement) => total + versement.montant, 0);
+  const disponible = Number(Math.max(0, recettes - dejaRemis).toFixed(2));
+  if (montant > disponible + 0.005) {
+    res.status(409).json({
+      detail: `Le montant dépasse les recettes disponibles (${disponible.toFixed(2)} DA).`,
+      disponible,
+    });
+    return;
+  }
+  const date = new Date().toISOString();
+  const versement: VersementVendeur = {
+    id: store.nextId('versements_vendeurs'),
+    numero: prochainNumero(`VV-${date.slice(0, 10).replace(/-/g, '')}-`),
+    date_vers: date.slice(0, 10),
+    vendeur_id: vendeur.id,
+    montant: Number(montant.toFixed(2)),
+    mode,
+    reference: String(req.body?.reference || '').trim().slice(0, 100) || null,
+    observations: String(req.body?.observations || '').trim().slice(0, 500) || null,
+    statut: 'En attente',
+    cree_par: vendeur.nom,
+    date_creation: date,
+    caisse_id: null,
+    caisse_nom: null,
+  };
+  store.versements_vendeurs.push(versement);
+  res.status(201).json(versement);
+});
+
+portalRouter.post('/vendeur/ventes', (req: AuthedRequest, res) => {
+  const vendeur = req.vendeur!;
+  const idempotencyKey = String(req.get('Idempotency-Key') || '').trim();
+  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(idempotencyKey)) {
+    res.status(400).json({ detail: "Clé d'idempotence requise ou invalide." });
+    return;
+  }
+  const venteExistante = store.bons_vente.find(
+    (bon) =>
+      bon.vendeur_id === vendeur.id &&
+      bon.cle_idempotence === idempotencyKey
+  );
+  if (venteExistante) {
+    res.status(200).json(venteExistante);
+    return;
+  }
+  const clientId = Number(req.body?.client_id);
+  const client = store.clients.find(
+    (item) => item.id === clientId && item.vendeur_id === vendeur.id
+  );
+  if (!client) {
+    res.status(404).json({ detail: 'Client non affecté à ce vendeur.' });
+    return;
+  }
+  const entrees = Array.isArray(req.body?.lignes) ? req.body.lignes : [];
+  if (entrees.length === 0 || entrees.length > 100) {
+    res.status(400).json({ detail: 'Ajoutez au moins un produit à la vente.' });
+    return;
+  }
+  const prepared: {
+    produit: (typeof store.produits)[number];
+    quantite: number;
+    prix: number;
+    total: number;
+    ht: number;
+    tva_taux: number;
+    tva: number;
+    controles: ReturnType<typeof determinerPrixLigne>;
+  }[] = [];
+  const controles: Parameters<typeof tracerControlesPrix>[0] = [];
+  const quantites = new Map<number, number>();
+  let totalHtBrut = 0;
+  let totalTvaBrut = 0;
+  for (const entree of entrees) {
+    const produitId = Number(entree?.produit_id);
+    const produit = store.produits.find(
+      (item) => item.id === produitId && item.actif && !item.supprime
+    );
+    const quantite = Number(entree?.quantite);
+    if (!produit || !Number.isFinite(quantite) || quantite <= 0) {
+      res.status(400).json({ detail: 'Produit ou quantité de vente invalide.' });
+      return;
+    }
+    const controle = determinerPrixLigne({
+      produitId: produit.id,
+      clientId: client.id,
+      quantite,
+      niveau: client.niveau_prix,
+      prixEnvoye: entree?.prix_unitaire,
+    });
+    controles.push({ designation: produit.designation, r: controle });
+    const ht = Number((quantite * controle.prix).toFixed(2));
+    const tvaTaux = Number(produit.tva || 0);
+    const tva = Number(((ht * tvaTaux) / 100).toFixed(2));
+    const total = Number((ht + tva).toFixed(2));
+    prepared.push({
+      produit,
+      quantite,
+      prix: controle.prix,
+      total,
+      ht,
+      tva_taux: tvaTaux,
+      tva,
+      controles: controle,
+    });
+    quantites.set(produit.id, (quantites.get(produit.id) || 0) + quantite);
+    totalHtBrut += ht;
+    totalTvaBrut += tva;
+  }
+  const refusPrix = refusDePrix(controles);
+  if (refusPrix) {
+    res.status(409).json({ detail: refusPrix, code: 'PRIX_SOUS_MARGE' });
+    return;
+  }
+  const lignesStock = [...quantites.entries()].map(([produitId, pieces]) => {
+    const sc = store.stock_camion_vendeur.find(
+      (item) => item.vendeur_id === vendeur.id && item.produit_id === produitId
+    );
+    return { sc, colis: 0, pieces };
+  });
+  const rupture = ruptureStockCamion(lignesStock);
+  if (rupture) {
+    res.status(409).json({ detail: rupture.message, code: 'STOCK_CAMION_INSUFFISANT' });
+    return;
+  }
+  if (lignesStock.some((ligne) => !ligne.sc)) {
+    res.status(409).json({
+      detail: 'Stock camion insuffisant pour un ou plusieurs produits.',
+      code: 'STOCK_CAMION_INSUFFISANT',
+    });
+    return;
+  }
+
+  const date = new Date().toISOString();
+  const today = date.slice(0, 10);
+  const numero = prochainNumero(`BV-${today.replace(/-/g, '')}-`);
+  const bonId = store.nextId('bons_vente');
+  const totalHt = Number(totalHtBrut.toFixed(2));
+  const tvaTotal = Number(totalTvaBrut.toFixed(2));
+  const totalTtc = Number((totalHt + tvaTotal).toFixed(2));
+  const hasMontantRecu =
+    req.body?.montant_recu !== undefined &&
+    req.body?.montant_recu !== null &&
+    req.body?.montant_recu !== '';
+  const montantRecuInput = hasMontantRecu ? Number(req.body.montant_recu) : undefined;
+  const verseInput =
+    req.body?.montant_verse !== undefined &&
+    req.body?.montant_verse !== null &&
+    req.body?.montant_verse !== ''
+      ? Number(req.body.montant_verse)
+      : montantRecuInput || 0;
+  if (
+    (montantRecuInput !== undefined &&
+      (!Number.isFinite(montantRecuInput) || montantRecuInput < 0)) ||
+    !Number.isFinite(verseInput) ||
+    verseInput < 0
+  ) {
+    res.status(400).json({ detail: 'Montant reçu invalide.' });
+    return;
+  }
+  const montantVerse = Number(Math.min(totalTtc, verseInput).toFixed(2));
+  const reste = Number((totalTtc - montantVerse).toFixed(2));
+  const modeReglement = String(req.body?.mode_reglement || 'Espèces');
+  if (!['Espèces', 'Chèque', 'Virement', 'Carte', 'Carte / TPE'].includes(modeReglement)) {
+    res.status(400).json({ detail: 'Mode de règlement invalide.' });
+    return;
+  }
+  const droitTimbre = calculerDroitTimbrePaiement(
+    montantVerse,
+    modeReglement,
+    today,
+    store.baremes_droit_timbre
+  );
+  const montantEncaisseAttendu = Number((montantVerse + droitTimbre).toFixed(2));
+  if (
+    hasMontantRecu &&
+    (montantRecuInput ?? 0) + 0.005 < montantEncaisseAttendu
+  ) {
+    res.status(400).json({
+      detail: `Le montant reçu doit couvrir le règlement et le droit de timbre (${montantEncaisseAttendu.toFixed(2)} DA).`,
+      droit_timbre: droitTimbre,
+      montant_a_encaisser: montantEncaisseAttendu,
+    });
+    return;
+  }
+  const montantRecu = montantRecuInput ?? montantEncaisseAttendu;
+  const renduMonnaie = hasMontantRecu
+    ? Math.max(0, Number((montantRecu - montantEncaisseAttendu).toFixed(2)))
+    : 0;
+  const creditCheck = verifierPlafondCredit(client, reste);
+  if (creditCheck.bloquant) {
+    res.status(409).json({
+      detail: creditCheck.avertissement,
+      code: 'PLAFOND_CREDIT_DEPASSE',
+      credit_info: creditCheck,
+    });
+    return;
+  }
+
+  const lignes: LigneVente[] = prepared.map((item) => {
+    const stock = store.stock_camion_vendeur.find(
+      (row) => row.vendeur_id === vendeur.id && row.produit_id === item.produit.id
+    )!;
+    const lots = decrementerStockCamion(
+      stock,
+      'quantite_pieces',
+      item.quantite
+    );
+    stock.quantite_colis = Number(
+      (stock.quantite_pieces / Math.max(1, item.produit.facteur_conversion)).toFixed(2)
+    );
+    stock.date_maj = date;
+    return {
+      id: store.nextId('lignes_vente'),
+      bon_id: bonId,
+      produit_id: item.produit.id,
+      designation: item.produit.designation,
+      quantite: item.quantite,
+      prix_unitaire: item.prix,
+      remise: 0,
+      niveau_prix: client.niveau_prix,
+      total: item.total,
+      total_ht: item.ht,
+      tva_taux: item.tva_taux,
+      total_tva: item.tva,
+      total_ttc: item.total,
+      lots,
+    };
+  });
+
+  if (client.code !== 'CLT-COMPTOIR') {
+    client.solde = Number((client.solde + reste).toFixed(2));
+  }
+  if (montantVerse > 0) {
+    const versementClient: VersementClient = {
+      id: store.nextId('versements_clients'),
+      numero: prochainNumero(`VC-${today.replace(/-/g, '')}-`),
+      date_vers: today,
+      client_id: client.id,
+      vendeur_id: vendeur.id,
+      montant: montantVerse,
+      droit_timbre: droitTimbre,
+      mode: modeReglement,
+      reference: numero,
+      observations: 'Encaissement par le vendeur',
+      caisse_id: null,
+      caisse_nom: `Recette vendeur ${vendeur.code}`,
+    };
+    store.versements_clients.push(versementClient);
+  }
+  const bon: BonVente = {
+    id: bonId,
+    numero,
+    date_bon: today,
+    client_id: client.id,
+    vendeur_id: vendeur.id,
+    total: totalTtc,
+    total_ht: totalHt,
+    tva_total: tvaTotal,
+    total_ttc: totalTtc,
+    montant_verse: montantVerse,
+    droit_timbre: droitTimbre,
+    montant_recu: montantRecu,
+    rendu_monnaie: renduMonnaie,
+    mode_reglement: modeReglement,
+    caissier_nom: vendeur.nom,
+    reste_payer: reste,
+    statut: 'Validé',
+    observations: String(req.body?.observations || '').trim().slice(0, 500) || null,
+    depot_id: null,
+    depot_nom: `Camion ${vendeur.nom}`,
+    caisse_id: null,
+    caisse_nom: `Recette vendeur ${vendeur.code}`,
+    cle_idempotence: idempotencyKey,
+    lignes,
+  };
+  store.bons_vente.push(bon);
+  tracerControlesPrix(controles, {
+    utilisateur: vendeur.nom,
+    cibleType: 'bon_vente',
+    cibleId: bon.id,
+    reference: bon.numero,
+    client: client.nom,
+  });
+  ajouterAudit({
+    action: 'VENTE_VENDEUR',
+    utilisateur: vendeur.nom,
+    cible_type: 'bon_vente',
+    cible_id: bon.id,
+    details: `${bon.numero} · ${client.nom} · ${bon.total_ttc.toFixed(2)} DA · Recette vendeur ${montantVerse + droitTimbre} DA`,
+  });
+  res.status(201).json({ ...bon, credit_warning: creditCheck.avertissement });
+});
+
 // ── Produits Catalogue ──
 portalRouter.get(
   '/produits',
@@ -1028,6 +1914,22 @@ portalRouter.post(
     const client = req.client!;
     const targetClientId = client.id;
     const vendeurId = client.vendeur_id ?? null;
+    const idempotencyKey = String(req.get('Idempotency-Key') || '').trim();
+    if (idempotencyKey && !/^[A-Za-z0-9._:-]{1,128}$/.test(idempotencyKey)) {
+      res.status(400).json({ detail: "Clé d'idempotence invalide." });
+      return;
+    }
+    if (idempotencyKey) {
+      const commandeExistante = store.commandes_clients.find(
+        (commande) =>
+          commande.client_id === targetClientId &&
+          commande.cle_idempotence === idempotencyKey
+      );
+      if (commandeExistante) {
+        res.status(200).json(commandeExistante);
+        return;
+      }
+    }
 
     const lignesControle: {
       produit_id: number;
@@ -1153,6 +2055,7 @@ portalRouter.post(
       reservation_expire_a: new Date(
         dateReservation.getTime() + store.delai_reservation_commandes_heures * 60 * 60 * 1000
       ).toISOString(),
+      cle_idempotence: idempotencyKey || null,
       lignes: lignesData,
     };
     store.commandes_clients.push(cmd);

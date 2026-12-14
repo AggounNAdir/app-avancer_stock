@@ -9,6 +9,7 @@ import { bureauRouter } from './routes/bureauApi.ts';
 import { portalRouter } from './routes/portalApi.ts';
 import { mutationsTransactionnelles } from './mutations.ts';
 import {
+  ajouterLotStock,
   StockInsuffisantError,
   decrementerStock,
   definirStockDepot,
@@ -50,10 +51,14 @@ const vente = (lignes: { quantite: number }[]) =>
     lignes: lignes.map((l) => ({ produit_id: PID, quantite: l.quantite, prix_unitaire: 100 })),
   });
 
-async function portalOrder(quantite: number) {
+async function portalOrder(quantite: number, idempotencyKey?: string) {
   const res = await fetch(base + '/api/portal/commandes', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${portalToken}` },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${portalToken}`,
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify({ lignes: [{ produit_id: PID, quantite }] }),
   });
   const json = await res.json().catch(() => null);
@@ -252,8 +257,157 @@ describe('fonctions de stock', () => {
       return true;
     });
     assert.equal(produit.stock_actuel, 3);
-    assert.deepEqual(decrementerStock(produit, 3), { avant: 3, apres: 0 });
+    assert.deepEqual(decrementerStock(produit, 3), { avant: 3, apres: 0, lots: [] });
     assert.equal(produit.stock_actuel, 0);
+  });
+
+  it('sort les lots FEFO, exclut les lots expirés et le stock non affecté', () => {
+    const ancienSuivi = produit.suivi_lots;
+    store.lots_stock = store.lots_stock.filter((lot) => lot.produit_id !== PID);
+    produit.suivi_lots = 1;
+    definirStockDepot(produit, 10);
+    const date = (jours: number) =>
+      new Date(Date.now() + jours * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    try {
+      ajouterLotStock(PID, getDepotPrincipalId(), 'EXP', date(-1), 2);
+      ajouterLotStock(PID, getDepotPrincipalId(), 'LOT-A', date(2), 3);
+      ajouterLotStock(PID, getDepotPrincipalId(), 'LOT-B', date(5), 5);
+      assert.equal(stockDisponible(PID), 8);
+
+      const retrait = decrementerStock(produit, 4);
+      assert.deepEqual(retrait.lots, [
+        { numero_lot: 'LOT-A', date_expiration: date(2), quantite: 3 },
+        { numero_lot: 'LOT-B', date_expiration: date(5), quantite: 1 },
+      ]);
+      assert.equal(stockActuel(), 6);
+      assert.equal(stockDisponible(PID), 4);
+    } finally {
+      store.lots_stock = store.lots_stock.filter((lot) => lot.produit_id !== PID);
+      produit.suivi_lots = ancienSuivi;
+      definirStockDepot(produit, 0);
+    }
+  });
+
+  it('n’affecte que du stock non affecté et réserve uniquement les lots valides', async () => {
+    const ancienSuivi = produit.suivi_lots;
+    store.lots_stock = store.lots_stock.filter((lot) => lot.produit_id !== PID);
+    store.commandes_clients = store.commandes_clients.filter(
+      (commande) => !commande.lignes.some((ligne) => ligne.produit_id === PID)
+    );
+    produit.suivi_lots = 1;
+    definirStockDepot(produit, 3);
+    const portalClient = store.clients.find((client) => client.id === portalClientId)!;
+    const soldeAvant = portalClient.solde;
+    const dateExpiration = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    try {
+      const affectation = await api('POST', `/api/bureau/produits/${PID}/lots`, {
+        numero_lot: 'LOT-AFFECTATION',
+        date_expiration: dateExpiration,
+        quantite: 2,
+      });
+      assert.equal(affectation.status, 201);
+      assert.equal(stockDisponible(PID), 2);
+
+      const trop = await api('POST', `/api/bureau/produits/${PID}/lots`, {
+        numero_lot: 'LOT-EN-TROP',
+        date_expiration: dateExpiration,
+        quantite: 2,
+      });
+      assert.equal(trop.status, 409);
+
+      const commande = await portalOrder(1);
+      assert.equal(commande.status, 201);
+      assert.equal(stockDisponible(PID), 1);
+      const validation = await api(
+        'POST',
+        `/api/bureau/commandes-portail/${commande.body.id}/valider`,
+        { forcer_plafond: true }
+      );
+      assert.equal(validation.status, 200);
+      const mouvementVente = store.mouvements_stock.find(
+        (mouvement) =>
+          mouvement.document_type === 'bon_vente' &&
+          mouvement.document_id === validation.body.bon_vente.id &&
+          mouvement.produit_id === PID
+      );
+      assert.deepEqual(mouvementVente?.lots, [
+        { numero_lot: 'LOT-AFFECTATION', date_expiration: dateExpiration, quantite: 1 },
+      ]);
+      assert.equal(stockDisponible(PID), 1);
+
+      const sansLotValide = await portalOrder(2);
+      assert.equal(sansLotValide.status, 409);
+    } finally {
+      store.commandes_clients = store.commandes_clients.filter(
+        (commande) => !commande.lignes.some((ligne) => ligne.produit_id === PID)
+      );
+      store.bons_vente = store.bons_vente.filter(
+        (bon) => !bon.lignes.some((ligne) => ligne.produit_id === PID)
+      );
+      store.mouvements_stock = store.mouvements_stock.filter(
+        (mouvement) => mouvement.produit_id !== PID
+      );
+      portalClient.solde = soldeAvant;
+      store.lots_stock = store.lots_stock.filter((lot) => lot.produit_id !== PID);
+      produit.suivi_lots = ancienSuivi;
+      definirStockDepot(produit, 0);
+    }
+  });
+
+  it('enregistre un lot à la réception d’un achat et annule le même lot', async () => {
+    const ancienSuivi = produit.suivi_lots;
+    const depotId = getDepotPrincipalId();
+    const fournisseur = store.fournisseurs[0];
+    const soldeFournisseur = fournisseur.solde;
+    store.lots_stock = store.lots_stock.filter((lot) => lot.produit_id !== PID);
+    produit.suivi_lots = 1;
+    definirStockDepot(produit, 0, depotId);
+    const dateExpiration = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    let bonId = 0;
+
+    try {
+      const achat = await api('POST', '/api/bureau/bons-achat', {
+        fournisseur_id: fournisseur.id,
+        depot_id: depotId,
+        lignes: [{
+          produit_id: PID,
+          quantite: 2,
+          prix_unitaire: 60,
+          numero_lot: 'LOT-ACHAT',
+          date_expiration: dateExpiration,
+        }],
+      });
+      assert.equal(achat.status, 201);
+      bonId = achat.body.id;
+      assert.equal(stockActuel(), 2);
+      assert.equal(
+        store.lots_stock.find((lot) => lot.produit_id === PID)?.numero_lot,
+        'LOT-ACHAT'
+      );
+
+      const annulation = await api('POST', `/api/bureau/bons-achat/${bonId}/annuler`);
+      assert.equal(annulation.status, 200);
+      assert.equal(stockActuel(), 0);
+      assert.equal(
+        store.lots_stock.find((lot) => lot.produit_id === PID)?.quantite,
+        0
+      );
+    } finally {
+      store.bons_achat = store.bons_achat.filter((bon) => bon.id !== bonId);
+      store.mouvements_stock = store.mouvements_stock.filter(
+        (mouvement) => mouvement.document_id !== bonId
+      );
+      store.lots_stock = store.lots_stock.filter((lot) => lot.produit_id !== PID);
+      fournisseur.solde = soldeFournisseur;
+      produit.suivi_lots = ancienSuivi;
+      definirStockDepot(produit, 0, depotId);
+    }
   });
 
   it('premiereRuptureStock cumule les demandes par produit', () => {
@@ -331,5 +485,171 @@ describe('fonctions de stock', () => {
 
     store.commandes_clients = store.commandes_clients.filter((c) => c.id !== commandesCreees[0].id);
     definirStockDepot(produit, 0);
+  });
+
+  it('fait avancer le suivi uniquement dans l’ordre prévu sans modifier stock ni bons', async () => {
+    const commandeId = store.nextId('commandes_clients');
+    store.commandes_clients.push({
+      id: commandeId,
+      numero: `CMD-SUIVI-${commandeId}`,
+      client_id: clientId,
+      date_commande: '2026-01-01',
+      statut: 'Validée (Ajustée)',
+      montant_total: 200,
+      lignes: [],
+    });
+    const stockAvant = stockActuel();
+    const bonsAvant = store.bons_vente.length;
+
+    try {
+      const saut = await api('POST', `/api/bureau/commandes-portail/${commandeId}/statut`, {
+        statut: 'Expédiée',
+      });
+      assert.equal(saut.status, 400);
+
+      for (const statut of ['En préparation', 'Expédiée', 'Livrée']) {
+        const resultat = await api(
+          'POST',
+          `/api/bureau/commandes-portail/${commandeId}/statut`,
+          { statut }
+        );
+        assert.equal(resultat.status, 200);
+        assert.equal(resultat.body.statut, statut);
+      }
+
+      assert.equal(stockActuel(), stockAvant);
+      assert.equal(store.bons_vente.length, bonsAvant);
+    } finally {
+      store.commandes_clients = store.commandes_clients.filter((c) => c.id !== commandeId);
+    }
+  });
+
+  it('renvoie la commande existante quand une requête est répétée avec la même clé', async () => {
+    definirStockDepot(produit, 3);
+    const avant = store.commandes_clients.length;
+    const key = `portal-order-${Date.now()}`;
+    const [premiere, reprise] = await Promise.all([
+      portalOrder(1, key),
+      portalOrder(1, key),
+    ]);
+
+    assert.deepEqual([premiere.status, reprise.status].sort(), [200, 201]);
+    assert.equal(premiere.body.id, reprise.body.id);
+    assert.equal(premiere.body.numero, reprise.body.numero);
+    const commandesCreees = store.commandes_clients.slice(avant);
+    assert.equal(commandesCreees.length, 1);
+    assert.equal(commandesCreees[0].cle_idempotence, key);
+    assert.equal(stockDisponible(PID), 2);
+
+    store.commandes_clients = store.commandes_clients.filter((c) => c.id !== commandesCreees[0].id);
+    definirStockDepot(produit, 0);
+  });
+});
+
+describe('suggestions de réapprovisionnement', () => {
+  it('utilise les ventes nettes, le délai fournisseur et le stock disponible', async () => {
+    const produitId = PID + 500;
+    const fournisseurId = Math.max(0, ...store.fournisseurs.map((f) => f.id)) + 500;
+    const fournisseur = {
+      id: fournisseurId,
+      code: `FRN-REAPP-${fournisseurId}`,
+      nom: `Fournisseur réappro ${fournisseurId}`,
+      adresse: '',
+      tel: '',
+      email: '',
+      delai_approvisionnement_jours: 10,
+      solde: 0,
+    };
+    const produitReappro = {
+      ...produit,
+      id: produitId,
+      code: `PRD-REAPP-${produitId}`,
+      designation: 'Produit à réapprovisionner',
+      fournisseur: fournisseur.nom,
+      stock_actuel: 3,
+      stock_min: 5,
+      suivi_lots: 0,
+    };
+    const dateVente = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const dateRetour = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const bonId = 900_501;
+    const retourId = 900_502;
+    store.produits.push(produitReappro);
+    store.fournisseurs.push(fournisseur);
+    definirStockDepot(produitReappro, 3);
+    store.bons_vente.push({
+      id: bonId,
+      numero: `BV-REAPP-${bonId}`,
+      date_bon: dateVente,
+      client_id: clientId,
+      total: 10_000,
+      total_ht: 10_000,
+      tva_total: 0,
+      total_ttc: 10_000,
+      montant_verse: 10_000,
+      reste_payer: 0,
+      statut: 'Validé',
+      lignes: [{
+        id: bonId,
+        bon_id: bonId,
+        produit_id: produitId,
+        designation: produitReappro.designation,
+        quantite: 100,
+        prix_unitaire: 100,
+        total: 10_000,
+        total_ht: 10_000,
+        tva_taux: 0,
+        total_tva: 0,
+        total_ttc: 10_000,
+      }],
+    });
+    store.retours_vente.push({
+      id: retourId,
+      numero: `RV-REAPP-${retourId}`,
+      date_retour: dateRetour,
+      client_id: clientId,
+      total: 1_000,
+      statut: 'Validé',
+      lignes: [{
+        id: retourId,
+        produit_id: produitId,
+        designation: produitReappro.designation,
+        quantite: 10,
+        prix_unitaire: 100,
+        total: 1_000,
+      }],
+    } as any);
+
+    try {
+      const suggestions = await api('GET', '/api/bureau/reapprovisionnement/suggestions');
+      assert.equal(suggestions.status, 200);
+      const recommendation = suggestions.body.suggestions.find(
+        (item: any) => item.produit_id === produitId
+      );
+      assert.ok(recommendation);
+      assert.equal(recommendation.delai_approvisionnement_jours, 10);
+      assert.equal(recommendation.delai_fournisseur_connu, true);
+      assert.equal(recommendation.ventes_90_jours, 90);
+      assert.equal(recommendation.stock_disponible, 3);
+      assert.equal(recommendation.stock_cible, 40);
+      assert.equal(recommendation.quantite_suggeree, 37);
+
+      const delaiInvalide = await api(
+        'PUT',
+        `/api/bureau/fournisseurs/${fournisseurId}`,
+        { delai_approvisionnement_jours: -1 }
+      );
+      assert.equal(delaiInvalide.status, 400);
+    } finally {
+      store.produits = store.produits.filter((p) => p.id !== produitId);
+      store.fournisseurs = store.fournisseurs.filter((f) => f.id !== fournisseurId);
+      store.stock_depots = store.stock_depots.filter((s) => s.produit_id !== produitId);
+      store.bons_vente = store.bons_vente.filter((b) => b.id !== bonId);
+      store.retours_vente = store.retours_vente.filter((r) => r.id !== retourId);
+    }
   });
 });

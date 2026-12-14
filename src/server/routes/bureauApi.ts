@@ -16,14 +16,19 @@ import {
   tracerRefusPrix,
 } from '../prixLigne.ts';
 import {
+  ajouterLotStock,
   decrementerStock,
+  dateLotValide,
   definirStockDepot,
   getDepotNom,
   getStocksParDepotProduit,
   incrementerStock,
+  quantiteLotsAffectee,
   refuserSiStockInsuffisant,
   reservationCommandeExpiree,
   resolveDepotId,
+  stockDe,
+  stockDisponible,
 } from '../stock.ts';
 import {
   enregistrerMouvementCaisse,
@@ -70,6 +75,12 @@ function forbidReadOnly(req: AdminReq, res: Response): boolean {
     return true;
   }
   return false;
+}
+
+function lireDelaiApprovisionnement(value: unknown): number | null {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
+  const jours = Number(value);
+  return Number.isInteger(jours) && jours >= 0 && jours <= 3650 ? jours : null;
 }
 
 // Verrou global : aucun rôle en lecture seule ne peut muter l'état via /api/bureau/*
@@ -213,7 +224,11 @@ bureauRouter.get('/produits', checkPage('produits'), (req, res) => {
     )
     .map((p) => ({
       ...p,
-      stocks_par_depot: getStocksParDepotProduit(p.id),
+      stocks_par_depot: getStocksParDepotProduit(p.id).map((depot) => ({
+        ...depot,
+        stock_disponible: stockDisponible(p.id, depot.depot_id),
+      })),
+      stock_disponible: stockDisponible(p.id),
       paliers: store.prix_paliers.filter(
         (pal) => pal.produit_id === p.id && pal.actif === 1
       ),
@@ -241,6 +256,18 @@ bureauRouter.post('/produits', checkPage('produits'), (req: AdminReq, res) => {
   const prixDetail = Number(b.prix_detail || b.prix_vente || 0);
   const prixVente = prixDetail > 0 ? prixDetail : Number((prixAchat * 1.35).toFixed(2));
   const stockInit = Number(b.stock_actuel || 0);
+  const suiviLots = b.suivi_lots === true || Number(b.suivi_lots) === 1 ? 1 : 0;
+  if (
+    suiviLots &&
+    stockInit > 0 &&
+    (!String(b.numero_lot || '').trim() ||
+      !dateLotValide(String(b.date_expiration || '')))
+  ) {
+    res.status(400).json({
+      detail: 'Renseignez le numéro de lot et la date d’expiration du stock initial.',
+    });
+    return;
+  }
 
   const prod = {
     id: store.nextId('produits'),
@@ -262,6 +289,7 @@ bureauRouter.post('/produits', checkPage('produits'), (req: AdminReq, res) => {
     tva: Number(b.tva ?? 19),
     stock_actuel: stockInit,
     stock_min: Number(b.stock_min || 0),
+    suivi_lots: suiviLots,
     stock_retours_pieces: 0,
     actif: 1,
     supprime: 0,
@@ -271,6 +299,15 @@ bureauRouter.post('/produits', checkPage('produits'), (req: AdminReq, res) => {
   store.produits.push(prod);
   if (stockInit > 0) {
     const resInit = definirStockDepot(prod, stockInit, depotId);
+    if (suiviLots) {
+      ajouterLotStock(
+        prod.id,
+        depotId,
+        String(b.numero_lot),
+        String(b.date_expiration),
+        stockInit
+      );
+    }
     enregistrerMouvementStock({
       produit_id: prod.id,
       depot_id: depotId,
@@ -536,9 +573,107 @@ bureauRouter.put('/produits/:id', checkPage('produits'), (req: AdminReq, res) =>
   if (b.tva !== undefined) prod.tva = Number(b.tva || 0);
   if (b.stock_min !== undefined) prod.stock_min = Number(b.stock_min || 0);
   if (b.actif !== undefined) prod.actif = b.actif ? 1 : 0;
+  if (b.suivi_lots !== undefined) {
+    const activer = b.suivi_lots === true || Number(b.suivi_lots) === 1 ? 1 : 0;
+    if (
+      !activer &&
+      (prod.stock_actuel > 0 ||
+        store.lots_stock.some((lot) => lot.produit_id === id && lot.quantite > 0))
+    ) {
+      res.status(409).json({
+        detail: 'Impossible de désactiver le suivi tant qu’il reste du stock en dépôt ou par lot.',
+      });
+      return;
+    }
+    prod.suivi_lots = activer;
+  }
 
   res.json(prod);
 });
+
+bureauRouter.get(
+  '/produits/:id/lots',
+  checkPage('produits'),
+  (req, res) => {
+    const prod = store.produits.find((p) => p.id === Number(req.params.id));
+    if (!prod) {
+      res.status(404).json({ detail: 'Produit introuvable.' });
+      return;
+    }
+    const stocks = getStocksParDepotProduit(prod.id).map((depot) => {
+      const lots = store.lots_stock.filter(
+        (lot) => lot.produit_id === prod.id && lot.depot_id === depot.depot_id
+      );
+      const affectee = Number(
+        lots.reduce((total, lot) => total + lot.quantite, 0).toFixed(4)
+      );
+      return {
+        ...depot,
+        quantite_affectee: affectee,
+        quantite_a_affecter: Number(Math.max(0, depot.quantite - affectee).toFixed(4)),
+      };
+    });
+    res.json({
+      suivi_lots: Boolean(prod.suivi_lots),
+      lots: store.lots_stock
+        .filter((lot) => lot.produit_id === prod.id)
+        .sort((a, b) => (a.date_expiration || '').localeCompare(b.date_expiration || '')),
+      stocks,
+    });
+  }
+);
+
+bureauRouter.post(
+  '/produits/:id/lots',
+  checkPage('produits'),
+  (req: AdminReq, res) => {
+    if (!peut(req.adminUser?.role, 'ajuster_stock')) {
+      res.status(403).json({ detail: 'Votre rôle ne permet pas d’affecter des lots.' });
+      return;
+    }
+    const prod = store.produits.find((p) => p.id === Number(req.params.id));
+    if (!prod) {
+      res.status(404).json({ detail: 'Produit introuvable.' });
+      return;
+    }
+    if (!prod.suivi_lots) {
+      res.status(400).json({ detail: 'Activez d’abord le suivi par lots pour ce produit.' });
+      return;
+    }
+    const depotId = resolveDepotId(req.body?.depot_id);
+    const numeroLot = String(req.body?.numero_lot || '').trim();
+    const dateExpiration = String(req.body?.date_expiration || '');
+    const quantite = Number(req.body?.quantite);
+    if (!numeroLot || !dateLotValide(dateExpiration) || !Number.isFinite(quantite) || quantite <= 0) {
+      res.status(400).json({ detail: 'Numéro de lot, date d’expiration ou quantité invalide.' });
+      return;
+    }
+    const nonAffectee = Number(
+      Math.max(0, stockDe(prod.id, depotId) - quantiteLotsAffectee(prod.id, depotId)).toFixed(4)
+    );
+    if (quantite > nonAffectee + 1e-6) {
+      res.status(409).json({
+        detail: `La quantité à affecter dépasse le stock sans lot (${nonAffectee}).`,
+      });
+      return;
+    }
+    const lot = ajouterLotStock(
+      prod.id,
+      depotId,
+      numeroLot,
+      dateExpiration,
+      quantite
+    );
+    ajouterAudit({
+      action: 'AFFECTATION_LOT_STOCK',
+      utilisateur: req.adminUser!.nom_complet,
+      cible_type: 'produit',
+      cible_id: prod.id,
+      details: `${prod.code} · lot ${numeroLot} · ${quantite} · expiration ${dateExpiration} · dépôt ${depotId}`,
+    });
+    res.status(201).json(lot);
+  }
+);
 
 bureauRouter.post(
   '/produits/:id/ajuster-stock',
@@ -777,6 +912,14 @@ bureauRouter.post('/fournisseurs', checkPage('fournisseurs'), (req: AdminReq, re
     res.status(400).json({ detail: 'Le nom du fournisseur est obligatoire.' });
     return;
   }
+  const delaiJours =
+    b.delai_approvisionnement_jours === undefined
+      ? 7
+      : lireDelaiApprovisionnement(b.delai_approvisionnement_jours);
+  if (delaiJours === null) {
+    res.status(400).json({ detail: 'Le délai fournisseur doit être un nombre entier entre 0 et 3650 jours.' });
+    return;
+  }
   const code =
     String(b.code || '').trim() ||
     prochainNumero('FRN-'
@@ -790,6 +933,7 @@ bureauRouter.post('/fournisseurs', checkPage('fournisseurs'), (req: AdminReq, re
     email: String(b.email || ''),
     ville: String(b.ville || ''),
     nif: String(b.nif || ''),
+    delai_approvisionnement_jours: delaiJours,
     solde: Number(b.solde || 0),
   };
   store.fournisseurs.push(f);
@@ -855,6 +999,14 @@ bureauRouter.put('/fournisseurs/:id', checkPage('fournisseurs'), (req: AdminReq,
   if (b.email !== undefined) fourn.email = String(b.email || '');
   if (b.ville !== undefined) fourn.ville = String(b.ville || '');
   if (b.nif !== undefined) fourn.nif = String(b.nif || '');
+  if (b.delai_approvisionnement_jours !== undefined) {
+    const delaiJours = lireDelaiApprovisionnement(b.delai_approvisionnement_jours);
+    if (delaiJours === null) {
+      res.status(400).json({ detail: 'Le délai fournisseur doit être un nombre entier entre 0 et 3650 jours.' });
+      return;
+    }
+    fourn.delai_approvisionnement_jours = delaiJours;
+  }
   res.json(fourn);
 });
 
@@ -1259,6 +1411,7 @@ bureauRouter.post(
         document_numero: numero,
         tiers_nom: client.nom,
         date_document: today,
+        lots: dec.lots,
         utilisateur: req.adminUser!.nom_complet,
       });
 
@@ -1398,6 +1551,33 @@ bureauRouter.post(
       res.status(400).json({ detail: 'Bon déjà annulé.' });
       return;
     }
+    if (bon.vendeur_id) {
+      const autresRecettes = store.bons_vente
+        .filter(
+          (item) =>
+            item.vendeur_id === bon.vendeur_id &&
+            item.id !== bon.id &&
+            item.statut !== 'Annulé'
+        )
+        .reduce(
+          (total, item) => total + item.montant_verse + (item.droit_timbre || 0),
+          0
+        );
+      const remisesActives = store.versements_vendeurs
+        .filter(
+          (item) =>
+            item.vendeur_id === bon.vendeur_id &&
+            item.statut !== 'Rejeté' &&
+            item.statut !== 'Annulé'
+        )
+        .reduce((total, item) => total + item.montant, 0);
+      if (remisesActives > autresRecettes + 0.005) {
+        res.status(409).json({
+          detail: 'La recette de ce bon est déjà incluse dans une remise en attente ou validée; traitez d’abord cette remise.',
+        });
+        return;
+      }
+    }
     bon.statut = 'Annulé';
     const client = store.clients.find((c) => c.id === bon.client_id);
     if (client && client.code !== 'CLT-COMPTOIR') {
@@ -1411,24 +1591,73 @@ bureauRouter.post(
     for (const l of bon.lignes) {
       const prod = store.produits.find((p) => p.id === l.produit_id);
       if (prod) {
-        const inc = incrementerStock(prod, l.quantite, targetDepotId);
-        enregistrerMouvementStock({
-          produit_id: prod.id,
-          depot_id: targetDepotId,
-          depot_nom: targetDepotNom,
-          type_mouvement: 'ANNULATION_VENTE',
-          stock_avant: inc.avant,
-          stock_apres: inc.apres,
-          cout_unitaire: prod.prix_moyen_pondere || prod.prix_achat,
-          document_type: 'bon_vente',
-          document_id: bon.id,
-          document_numero: bon.numero,
-          tiers_nom: client?.nom,
-          utilisateur: req.adminUser!.nom_complet,
-        });
+        if (bon.vendeur_id) {
+          let stockCamion = store.stock_camion_vendeur.find(
+            (item) =>
+              item.vendeur_id === bon.vendeur_id &&
+              item.produit_id === prod.id
+          );
+          if (!stockCamion) {
+            stockCamion = {
+              id: store.nextId('stock_camion_vendeur'),
+              vendeur_id: bon.vendeur_id,
+              produit_id: prod.id,
+              quantite_colis: 0,
+              quantite_pieces: 0,
+              lots: [],
+              date_maj: new Date().toISOString().replace('T', ' ').slice(0, 19),
+            };
+            store.stock_camion_vendeur.push(stockCamion);
+          }
+          stockCamion.quantite_pieces = Number(
+            (stockCamion.quantite_pieces + l.quantite).toFixed(2)
+          );
+          stockCamion.quantite_colis = Number(
+            (stockCamion.quantite_pieces / Math.max(1, prod.facteur_conversion)).toFixed(2)
+          );
+          for (const lot of l.lots || []) {
+            const existing = stockCamion.lots?.find(
+              (item) =>
+                item.numero_lot === lot.numero_lot &&
+                item.date_expiration === lot.date_expiration
+            );
+            if (existing) {
+              existing.quantite = Number((existing.quantite + lot.quantite).toFixed(4));
+            } else {
+              stockCamion.lots = [...(stockCamion.lots || []), { ...lot }];
+            }
+          }
+          stockCamion.date_maj = new Date().toISOString().replace('T', ' ').slice(0, 19);
+        } else {
+          const inc = incrementerStock(prod, l.quantite, targetDepotId, {
+            lots: l.lots,
+          });
+          enregistrerMouvementStock({
+            produit_id: prod.id,
+            depot_id: targetDepotId,
+            depot_nom: targetDepotNom,
+            type_mouvement: 'ANNULATION_VENTE',
+            stock_avant: inc.avant,
+            stock_apres: inc.apres,
+            cout_unitaire: prod.prix_moyen_pondere || prod.prix_achat,
+            document_type: 'bon_vente',
+            document_id: bon.id,
+            document_numero: bon.numero,
+            tiers_nom: client?.nom,
+            utilisateur: req.adminUser!.nom_complet,
+          });
+        }
       }
     }
-    if (bon.montant_verse > 0) {
+    if (bon.vendeur_id) {
+      store.versements_clients = store.versements_clients.filter(
+        (versement) =>
+          !(
+            versement.vendeur_id === bon.vendeur_id &&
+            versement.reference === bon.numero
+          )
+      );
+    } else if (bon.montant_verse > 0) {
       enregistrerMouvementCaisse({
         caisse_id: bon.caisse_id,
         sens: 'SORTIE',
@@ -1533,6 +1762,23 @@ bureauRouter.post(
       res.status(400).json({ detail: 'Ajoutez au moins une ligne.' });
       return;
     }
+    for (const l of lignesIn) {
+      const prod = store.produits.find((p) => p.id === Number(l.produit_id));
+      if (!prod) {
+        res.status(404).json({ detail: 'Produit introuvable.' });
+        return;
+      }
+      if (
+        prod.suivi_lots &&
+        (!String(l.numero_lot || '').trim() ||
+          !dateLotValide(String(l.date_expiration || '')))
+      ) {
+        res.status(400).json({
+          detail: `Le lot et la date d’expiration sont obligatoires pour « ${prod.designation} ».`,
+        });
+        return;
+      }
+    }
     const today = String(b.date_bon || new Date().toISOString().slice(0, 10));
     const bonId = store.nextId('bons_achat');
     const numero = prochainNumero(`BA-${today.replace(/-/g, '')}-`
@@ -1565,7 +1811,17 @@ bureauRouter.post(
       totalTTC += ttc;
 
       const avantGlobal = prod.stock_actuel;
-      const inc = incrementerStock(prod, qte, depotId);
+      const inc = incrementerStock(
+        prod,
+        qte,
+        depotId,
+        prod.suivi_lots
+          ? {
+              numero_lot: String(l.numero_lot),
+              date_expiration: String(l.date_expiration),
+            }
+          : undefined
+      );
       const newStockGlobal = prod.stock_actuel;
       const newCoutTotal = avantGlobal * (prod.prix_moyen_pondere || prod.prix_achat) + qte * pu;
       const newPmp = newStockGlobal > 0 ? Number((newCoutTotal / newStockGlobal).toFixed(2)) : pu;
@@ -1602,6 +1858,8 @@ bureauRouter.post(
         tva_taux: tvaTaux,
         total_ht: ht,
         total_ttc: ttc,
+        numero_lot: prod.suivi_lots ? String(l.numero_lot) : null,
+        date_expiration: prod.suivi_lots ? String(l.date_expiration) : null,
       });
     }
 
@@ -1625,6 +1883,114 @@ bureauRouter.post(
       total_ht: Number(totalHT.toFixed(2)),
       tva_total: Number(totalTVA.toFixed(2)),
       total_ttc: totalTTCFinal,
+    });
+  }
+);
+
+bureauRouter.get(
+  '/reapprovisionnement/suggestions',
+  checkPage('bons_achat'),
+  (_req, res) => {
+    const historiqueJours = 90;
+    const dateFin = new Date().toISOString().slice(0, 10);
+    const dateDebut = new Date(Date.now() - historiqueJours * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const ventesNettes = new Map<number, number>();
+    const ajouterQuantite = (produitId: number, quantite: number) => {
+      if (!Number.isFinite(quantite) || quantite === 0) return;
+      ventesNettes.set(produitId, (ventesNettes.get(produitId) || 0) + quantite);
+    };
+
+    for (const bon of store.bons_vente) {
+      if (
+        bon.statut !== 'Validé' ||
+        bon.date_bon < dateDebut ||
+        bon.date_bon > dateFin
+      ) {
+        continue;
+      }
+      for (const ligne of bon.lignes || []) {
+        ajouterQuantite(ligne.produit_id, Number(ligne.quantite || 0));
+      }
+    }
+    for (const retour of store.retours_vente) {
+      if (
+        retour.statut !== 'Validé' ||
+        retour.date_retour < dateDebut ||
+        retour.date_retour > dateFin
+      ) {
+        continue;
+      }
+      for (const ligne of retour.lignes || []) {
+        ajouterQuantite(ligne.produit_id, -Number(ligne.quantite || 0));
+      }
+    }
+
+    const fournisseursParNom = new Map(
+      store.fournisseurs.map((f) => [f.nom.trim().toLocaleLowerCase(), f])
+    );
+    const suggestions = store.produits
+      .filter((produit) => produit.supprime === 0 && produit.actif === 1)
+      .map((produit) => {
+        const fournisseurNom = String(produit.fournisseur || '').trim();
+        const fournisseur = fournisseursParNom.get(fournisseurNom.toLocaleLowerCase());
+        const delaiJours = Number(fournisseur?.delai_approvisionnement_jours ?? 7);
+        const ventesPeriode = Math.max(0, ventesNettes.get(produit.id) || 0);
+        const consommationJournaliere = ventesPeriode / historiqueJours;
+        const stocksParDepot = getStocksParDepotProduit(produit.id);
+        const stockDisponibleTotal = stocksParDepot.length
+          ? stocksParDepot.reduce(
+              (total, depot) => total + stockDisponible(produit.id, depot.depot_id),
+              0
+            )
+          : stockDisponible(produit.id);
+        const seuilReappro = Math.max(
+          Number(produit.stock_min || 0),
+          consommationJournaliere * delaiJours
+        );
+        if (stockDisponibleTotal > seuilReappro) return null;
+
+        const stockCible = Math.max(
+          Number(produit.stock_min || 0),
+          consommationJournaliere * (delaiJours + 30)
+        );
+        const quantiteSuggeree = Math.max(0, Math.ceil(stockCible - stockDisponibleTotal));
+        if (quantiteSuggeree <= 0) return null;
+
+        return {
+          produit_id: produit.id,
+          code: produit.code,
+          designation: produit.designation,
+          unite: produit.unite,
+          fournisseur_nom: fournisseur?.nom || fournisseurNom || null,
+          delai_fournisseur_connu:
+            fournisseur?.delai_approvisionnement_jours !== undefined,
+          delai_approvisionnement_jours: delaiJours,
+          ventes_90_jours: ventesPeriode,
+          consommation_journaliere: Number(consommationJournaliere.toFixed(2)),
+          jours_autonomie:
+            consommationJournaliere > 0
+              ? Number((stockDisponibleTotal / consommationJournaliere).toFixed(1))
+              : null,
+          stock_disponible: Number(stockDisponibleTotal.toFixed(2)),
+          stock_min: Number(produit.stock_min || 0),
+          stock_cible: Number(stockCible.toFixed(2)),
+          quantite_suggeree: quantiteSuggeree,
+        };
+      })
+      .filter((suggestion): suggestion is NonNullable<typeof suggestion> => suggestion !== null)
+      .sort(
+        (a, b) =>
+          (a.jours_autonomie ?? Number.POSITIVE_INFINITY) -
+          (b.jours_autonomie ?? Number.POSITIVE_INFINITY)
+      );
+
+    res.json({
+      historique_jours: historiqueJours,
+      date_debut: dateDebut,
+      date_fin: dateFin,
+      suggestions,
     });
   }
 );
@@ -1780,6 +2146,48 @@ bureauRouter.get('/commandes-portail', checkPage('cmd_portail'), (_req, res) => 
 });
 
 bureauRouter.post(
+  '/commandes-portail/:id/statut',
+  checkPage('cmd_portail'),
+  (req: AdminReq, res) => {
+    if (!peut(req.adminUser?.role, 'valider_commandes')) {
+      res.status(403).json({ detail: 'Permission insuffisante.' });
+      return;
+    }
+    const cmd = store.commandes_clients.find(
+      (c) => c.id === Number(req.params.id)
+    );
+    if (!cmd) {
+      res.status(404).json({ detail: 'Commande introuvable.' });
+      return;
+    }
+
+    const transitionAttendue =
+      typeof cmd.statut === 'string' && cmd.statut.startsWith('Validée')
+        ? 'En préparation'
+        : cmd.statut === 'En préparation'
+          ? 'Expédiée'
+          : cmd.statut === 'Expédiée'
+            ? 'Livrée'
+            : null;
+    if (!transitionAttendue || req.body?.statut !== transitionAttendue) {
+      res.status(400).json({ detail: 'Transition de statut invalide.' });
+      return;
+    }
+
+    const ancienStatut = cmd.statut;
+    cmd.statut = transitionAttendue;
+    ajouterAudit({
+      action: 'SUIVI_COMMANDE_PORTAIL',
+      utilisateur: req.adminUser!.nom_complet,
+      cible_type: 'commande_client',
+      cible_id: cmd.id,
+      details: `${cmd.numero}: ${ancienStatut} → ${transitionAttendue}`,
+    });
+    res.json(cmd);
+  }
+);
+
+bureauRouter.post(
   '/commandes-portail/:id/valider',
   checkPage('cmd_portail'),
   (req: AdminReq, res) => {
@@ -1864,6 +2272,7 @@ bureauRouter.post(
           document_numero: numero,
           tiers_nom: client.nom,
           date_document: today,
+          lots: dec.lots,
           utilisateur: req.adminUser!.nom_complet,
         });
       }
@@ -2223,6 +2632,7 @@ bureauRouter.post(
         document_numero: numero,
         tiers_nom: vendeur.nom,
         date_document: today,
+        lots: dec.lots,
         utilisateur: req.adminUser!.nom_complet,
       });
 
@@ -2232,6 +2642,15 @@ bureauRouter.post(
       if (sc) {
         sc.quantite_colis = Number((sc.quantite_colis + colis).toFixed(2));
         sc.quantite_pieces = Number((sc.quantite_pieces + pieces).toFixed(2));
+        for (const lot of dec.lots) {
+          const present = sc.lots?.find(
+            (item) =>
+              item.numero_lot === lot.numero_lot &&
+              item.date_expiration === lot.date_expiration
+          );
+          if (present) present.quantite = Number((present.quantite + lot.quantite).toFixed(4));
+          else sc.lots = [...(sc.lots || []), lot];
+        }
         sc.date_maj = new Date().toISOString().replace('T', ' ').slice(0, 19);
       } else {
         store.stock_camion_vendeur.push({
@@ -2240,6 +2659,7 @@ bureauRouter.post(
           produit_id: prod.id,
           quantite_colis: colis,
           quantite_pieces: pieces,
+          lots: dec.lots,
           date_maj: new Date().toISOString().replace('T', ' ').slice(0, 19),
         });
       }
@@ -2249,6 +2669,7 @@ bureauRouter.post(
         designation: prod.designation,
         quantite_colis: colis,
         quantite_pieces: pieces,
+        lots: dec.lots,
       });
     }
 

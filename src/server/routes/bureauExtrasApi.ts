@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import type { Request, Response } from 'express';
-import { hashPassword, verifyPassword } from '../security.ts';
+import { hashPassword, nouveauSelSession, verifyPassword } from '../security.ts';
 import { sceller } from '../auditChain.ts';
 import { peut, peutVoirPage, ROLES } from '../rbac.ts';
 import {
@@ -19,16 +19,20 @@ import {
   tracerRefusPrix,
 } from '../prixLigne.ts';
 import {
+  decrementerLotStock,
   decrementerStock,
   decrementerStockCamion,
+  dateLotValide,
   getDepotNom,
   incrementerStock,
+  quantiteLotStock,
   reservationCommandeExpiree,
   refuserSiStockInsuffisant,
   resolveDepotId,
   ruptureStockCamion,
   stockDisponible,
 } from '../stock.ts';
+import type { AllocationLot } from '../stock.ts';
 import {
   enregistrerMouvementCaisse,
   getCaisseNom,
@@ -38,6 +42,7 @@ import {
 import type { ControleLigne } from '../prixLigne.ts';
 import type {
   BackupSnapshot,
+  BonChargement,
   BonVente,
   DechargementCamion,
   Devis,
@@ -813,6 +818,7 @@ bureauExtrasRouter.put('/bons-vente/:id', checkPage('bons_vente'), (req: AdminRe
       document_numero: bon.numero,
       tiers_nom: newClient.nom,
       date_document: dateBon,
+      lots: dec.lots,
       utilisateur: req.adminUser!.nom_complet,
     });
 
@@ -1063,23 +1069,51 @@ bureauExtrasRouter.put('/bons-achat/:id', checkPage('bons_achat'), (req: AdminRe
     res.status(400).json({ detail: 'Ajoutez au moins une ligne.' });
     return;
   }
+  for (const l of lignesIn) {
+    const prod = store.produits.find((p) => p.id === Number(l.produit_id));
+    if (
+      prod?.suivi_lots &&
+      (!String(l.numero_lot || '').trim() ||
+        !dateLotValide(String(l.date_expiration || '')))
+    ) {
+      res.status(400).json({
+        detail: `Le lot et la date d’expiration sont obligatoires pour « ${prod.designation} ».`,
+      });
+      return;
+    }
+  }
 
   const oldDepotId = resolveDepotId(ba.depot_id);
   const oldDepotNom = ba.depot_nom || getDepotNom(oldDepotId);
   const nextDepotId = resolveDepotId(b.depot_id ?? ba.depot_id);
   const nextDepotNom = getDepotNom(nextDepotId);
 
-  // Retirer l'ancien achat du stock n'est possible que si ces marchandises sont encore là.
-  if (
-    ba.statut !== 'Annulé' &&
-    refuserSiStockInsuffisant(
-      res,
-      ba.lignes.map((l) => ({ produitId: l.produit_id, quantite: l.quantite })),
-      [],
-      oldDepotId
-    )
-  )
-    return;
+  if (ba.statut !== 'Annulé') {
+    for (const l of ba.lignes) {
+      const prod = store.produits.find((p) => p.id === l.produit_id);
+      if (!prod?.suivi_lots) continue;
+      if (
+        !l.numero_lot ||
+        !l.date_expiration ||
+        quantiteLotStock(prod.id, oldDepotId, l.numero_lot, l.date_expiration) + 1e-6 < l.quantite
+      ) {
+        res.status(409).json({
+          detail: `Le lot initial du produit « ${prod.designation} » n’est plus disponible en quantité suffisante.`,
+        });
+        return;
+      }
+    }
+    if (
+      refuserSiStockInsuffisant(
+        res,
+        ba.lignes
+          .filter((l) => !store.produits.find((p) => p.id === l.produit_id)?.suivi_lots)
+          .map((l) => ({ produitId: l.produit_id, quantite: l.quantite })),
+        [],
+        oldDepotId
+      )
+    ) return;
+  }
 
   if (ba.statut !== 'Annulé') {
     const oldF = store.fournisseurs.find((f) => f.id === ba.fournisseur_id);
@@ -1087,7 +1121,9 @@ bureauExtrasRouter.put('/bons-achat/:id', checkPage('bons_achat'), (req: AdminRe
     for (const l of ba.lignes) {
       const prod = store.produits.find((p) => p.id === l.produit_id);
       if (prod) {
-        const dec = decrementerStock(prod, l.quantite, oldDepotId);
+        const dec = prod.suivi_lots && l.numero_lot && l.date_expiration
+          ? decrementerLotStock(prod, l.quantite, oldDepotId, l.numero_lot, l.date_expiration)
+          : decrementerStock(prod, l.quantite, oldDepotId);
         enregistrerMouvementStock({
           produit_id: prod.id,
           depot_id: oldDepotId,
@@ -1099,6 +1135,9 @@ bureauExtrasRouter.put('/bons-achat/:id', checkPage('bons_achat'), (req: AdminRe
           document_type: 'bon_achat',
           document_id: ba.id,
           document_numero: ba.numero,
+          lots: prod.suivi_lots && l.numero_lot && l.date_expiration
+            ? [{ numero_lot: l.numero_lot, date_expiration: l.date_expiration, quantite: l.quantite }]
+            : [],
           utilisateur: req.adminUser!.nom_complet,
         });
       }
@@ -1123,7 +1162,17 @@ bureauExtrasRouter.put('/bons-achat/:id', checkPage('bons_achat'), (req: AdminRe
     totalHT += ht;
     totalTVA += tva;
     totalTTC += ttc;
-    const inc = incrementerStock(prod, qte, nextDepotId);
+    const inc = incrementerStock(
+      prod,
+      qte,
+      nextDepotId,
+      prod.suivi_lots
+        ? {
+            numero_lot: String(l.numero_lot),
+            date_expiration: String(l.date_expiration),
+          }
+        : undefined
+    );
     prod.prix_achat = pu;
     enregistrerMouvementStock({
       produit_id: prod.id,
@@ -1151,6 +1200,8 @@ bureauExtrasRouter.put('/bons-achat/:id', checkPage('bons_achat'), (req: AdminRe
       tva_taux: tvaTaux,
       total_ht: ht,
       total_ttc: ttc,
+      numero_lot: prod.suivi_lots ? String(l.numero_lot) : null,
+      date_expiration: prod.suivi_lots ? String(l.date_expiration) : null,
     });
   }
   const totalTTCFinal = Number(totalTTC.toFixed(2));
@@ -1190,10 +1241,26 @@ bureauExtrasRouter.post(
     }
     const depotId = resolveDepotId(ba.depot_id);
     const depotNom = ba.depot_nom || getDepotNom(depotId);
+    for (const l of ba.lignes) {
+      const prod = store.produits.find((p) => p.id === l.produit_id);
+      if (!prod?.suivi_lots) continue;
+      if (
+        !l.numero_lot ||
+        !l.date_expiration ||
+        quantiteLotStock(prod.id, depotId, l.numero_lot, l.date_expiration) + 1e-6 < l.quantite
+      ) {
+        res.status(409).json({
+          detail: `Le lot initial du produit « ${prod.designation} » n’est plus disponible en quantité suffisante.`,
+        });
+        return;
+      }
+    }
     if (
       refuserSiStockInsuffisant(
         res,
-        ba.lignes.map((l) => ({ produitId: l.produit_id, quantite: l.quantite })),
+        ba.lignes
+          .filter((l) => !store.produits.find((p) => p.id === l.produit_id)?.suivi_lots)
+          .map((l) => ({ produitId: l.produit_id, quantite: l.quantite })),
         [],
         depotId
       )
@@ -1205,7 +1272,9 @@ bureauExtrasRouter.post(
     for (const l of ba.lignes) {
       const prod = store.produits.find((p) => p.id === l.produit_id);
       if (prod) {
-        const dec = decrementerStock(prod, l.quantite, depotId);
+        const dec = prod.suivi_lots && l.numero_lot && l.date_expiration
+          ? decrementerLotStock(prod, l.quantite, depotId, l.numero_lot, l.date_expiration)
+          : decrementerStock(prod, l.quantite, depotId);
         enregistrerMouvementStock({
           produit_id: prod.id,
           depot_id: depotId,
@@ -1217,6 +1286,9 @@ bureauExtrasRouter.post(
           document_type: 'bon_achat',
           document_id: ba.id,
           document_numero: ba.numero,
+          lots: prod.suivi_lots && l.numero_lot && l.date_expiration
+            ? [{ numero_lot: l.numero_lot, date_expiration: l.date_expiration, quantite: l.quantite }]
+            : [],
           utilisateur: req.adminUser!.nom_complet,
         });
       }
@@ -1238,11 +1310,29 @@ bureauExtrasRouter.delete('/bons-achat/:id', checkPage('bons_achat'), (req: Admi
   const ba = store.bons_achat[idx];
   const depotId = resolveDepotId(ba.depot_id);
   const depotNom = ba.depot_nom || getDepotNom(depotId);
+  if (ba.statut !== 'Annulé') {
+    for (const l of ba.lignes) {
+      const prod = store.produits.find((p) => p.id === l.produit_id);
+      if (!prod?.suivi_lots) continue;
+      if (
+        !l.numero_lot ||
+        !l.date_expiration ||
+        quantiteLotStock(prod.id, depotId, l.numero_lot, l.date_expiration) + 1e-6 < l.quantite
+      ) {
+        res.status(409).json({
+          detail: `Le lot initial du produit « ${prod.designation} » n’est plus disponible en quantité suffisante.`,
+        });
+        return;
+      }
+    }
+  }
   if (
     ba.statut !== 'Annulé' &&
     refuserSiStockInsuffisant(
       res,
-      ba.lignes.map((l) => ({ produitId: l.produit_id, quantite: l.quantite })),
+      ba.lignes
+        .filter((l) => !store.produits.find((p) => p.id === l.produit_id)?.suivi_lots)
+        .map((l) => ({ produitId: l.produit_id, quantite: l.quantite })),
       [],
       depotId
     )
@@ -1254,7 +1344,9 @@ bureauExtrasRouter.delete('/bons-achat/:id', checkPage('bons_achat'), (req: Admi
     for (const l of ba.lignes) {
       const prod = store.produits.find((p) => p.id === l.produit_id);
       if (prod) {
-        const dec = decrementerStock(prod, l.quantite, depotId);
+        const dec = prod.suivi_lots && l.numero_lot && l.date_expiration
+          ? decrementerLotStock(prod, l.quantite, depotId, l.numero_lot, l.date_expiration)
+          : decrementerStock(prod, l.quantite, depotId);
         enregistrerMouvementStock({
           produit_id: prod.id,
           depot_id: depotId,
@@ -1266,6 +1358,9 @@ bureauExtrasRouter.delete('/bons-achat/:id', checkPage('bons_achat'), (req: Admi
           document_type: 'bon_achat',
           document_id: ba.id,
           document_numero: ba.numero,
+          lots: prod.suivi_lots && l.numero_lot && l.date_expiration
+            ? [{ numero_lot: l.numero_lot, date_expiration: l.date_expiration, quantite: l.quantite }]
+            : [],
           utilisateur: req.adminUser!.nom_complet,
         });
       }
@@ -1618,6 +1713,7 @@ bureauExtrasRouter.post(
         document_numero: numero,
         tiers_nom: client.nom,
         date_document: today,
+        lots: dec.lots,
         utilisateur: req.adminUser!.nom_complet,
       });
 
@@ -1806,6 +1902,7 @@ bureauExtrasRouter.post(
           document_id: c.id,
           document_numero: c.numero,
           tiers_nom: prosp?.nom,
+          lots: dec.lots,
           utilisateur: req.adminUser!.nom_complet,
         });
       }
@@ -2436,6 +2533,102 @@ bureauExtrasRouter.delete(
 );
 
 bureauExtrasRouter.post(
+  '/versements-vendeurs/:id/valider',
+  checkPage('versements'),
+  (req: AdminReq, res) => {
+    if (!peut(req.adminUser?.role, 'encaisser_versement_vendeur')) {
+      res.status(403).json({ detail: 'Permission insuffisante.' });
+      return;
+    }
+    const versement = store.versements_vendeurs.find(
+      (item) => item.id === Number(req.params.id)
+    );
+    if (!versement || versement.statut !== 'En attente') {
+      res.status(409).json({ detail: 'Remise introuvable ou déjà traitée.' });
+      return;
+    }
+    const vendeur = store.vendeurs.find((item) => item.id === versement.vendeur_id);
+    if (!vendeur) {
+      res.status(409).json({ detail: 'Vendeur associé introuvable.' });
+      return;
+    }
+    const caisseId = resolveCaisseId(req.body?.caisse_id);
+    const caisseNom = getCaisseNom(caisseId);
+    const recetteDisponible = store.bons_vente
+      .filter(
+        (bon) =>
+          bon.vendeur_id === vendeur.id &&
+          bon.statut !== 'Annulé'
+      )
+      .reduce(
+        (total, bon) => total + bon.montant_verse + (bon.droit_timbre || 0),
+        0
+      );
+    const autresRemises = store.versements_vendeurs
+      .filter(
+        (item) =>
+          item.vendeur_id === vendeur.id &&
+          item.id !== versement.id &&
+          item.statut !== 'Rejeté' &&
+          item.statut !== 'Annulé'
+      )
+      .reduce((total, item) => total + item.montant, 0);
+    if (versement.montant > recetteDisponible - autresRemises + 0.005) {
+      res.status(409).json({
+        detail: 'La remise dépasse les recettes vendeur encore disponibles.',
+      });
+      return;
+    }
+    versement.caisse_id = caisseId;
+    versement.caisse_nom = caisseNom;
+    versement.statut = 'Validé';
+    enregistrerMouvementCaisse({
+      caisse_id: caisseId,
+      sens: 'ENTREE',
+      type_operation: 'VERSEMENT_VENDEUR',
+      montant: versement.montant,
+      mode: versement.mode,
+      document_type: 'versement_vendeur',
+      document_id: versement.id,
+      document_numero: versement.numero,
+      tiers_nom: vendeur.nom,
+      motif:
+        versement.reference ||
+        versement.observations ||
+        `Remise recette vendeur ${vendeur.nom}`,
+      utilisateur: req.adminUser!.nom_complet,
+    });
+    res.json(versement);
+  }
+);
+
+bureauExtrasRouter.post(
+  '/versements-vendeurs/:id/rejeter',
+  checkPage('versements'),
+  (req: AdminReq, res) => {
+    if (!peut(req.adminUser?.role, 'encaisser_versement_vendeur')) {
+      res.status(403).json({ detail: 'Permission insuffisante.' });
+      return;
+    }
+    const versement = store.versements_vendeurs.find(
+      (item) => item.id === Number(req.params.id)
+    );
+    if (!versement || versement.statut !== 'En attente') {
+      res.status(409).json({ detail: 'Remise introuvable ou déjà traitée.' });
+      return;
+    }
+    versement.statut = 'Rejeté';
+    const motif = String(req.body?.motif || '').trim().slice(0, 300);
+    if (motif) {
+      versement.observations = [versement.observations, `Rejet: ${motif}`]
+        .filter(Boolean)
+        .join(' · ');
+    }
+    res.json(versement);
+  }
+);
+
+bureauExtrasRouter.post(
   '/versements-vendeurs/:id/annuler',
   checkPage('versements'),
   (req: AdminReq, res) => {
@@ -2860,6 +3053,7 @@ bureauExtrasRouter.post('/retours', checkPage('retours'), (req: AdminReq, res) =
         tiers_nom: fourn.nom,
         motif: b.motif || 'Retour fournisseur',
         date_document: today,
+        lots: dec.lots,
         utilisateur: req.adminUser!.nom_complet,
       });
       lignes.push({
@@ -3129,6 +3323,11 @@ bureauExtrasRouter.post('/vendeurs', checkPage('vendeurs'), (req: AdminReq, res)
     res.status(400).json({ detail: 'Nom du vendeur requis.' });
     return;
   }
+  const password = String(b.password || '');
+  if (password.length < 8) {
+    res.status(400).json({ detail: 'Un mot de passe de 8 caractères minimum est requis.' });
+    return;
+  }
   const id = store.nextId('vendeurs');
   const code =
     String(b.code || '').trim() ||
@@ -3140,8 +3339,8 @@ bureauExtrasRouter.post('/vendeurs', checkPage('vendeurs'), (req: AdminReq, res)
     nom,
     tel: String(b.tel || ''),
     actif: 1,
-    password_hash: b.password ? hashPassword(String(b.password)) : hashPassword('vendeur123'),
-    session_salt: 'salt',
+    password_hash: hashPassword(password),
+    session_salt: nouveauSelSession(),
   };
   store.vendeurs.push(v);
   res.status(201).json({ id: v.id, code: v.code, nom: v.nom, tel: v.tel, actif: v.actif });
@@ -3155,11 +3354,21 @@ bureauExtrasRouter.put('/vendeurs/:id', checkPage('vendeurs'), (req: AdminReq, r
     return;
   }
   const b = req.body || {};
+  const password = b.password === undefined ? '' : String(b.password);
+  if (password && password.length < 8) {
+    res.status(400).json({ detail: 'Le mot de passe doit contenir au moins 8 caractères.' });
+    return;
+  }
   if (b.nom !== undefined && String(b.nom).trim()) v.nom = String(b.nom).trim();
   if (b.tel !== undefined) v.tel = String(b.tel);
-  if (b.actif !== undefined) v.actif = Number(b.actif) ? 1 : 0;
-  if (b.password && String(b.password).length >= 4) {
-    v.password_hash = hashPassword(String(b.password));
+  if (b.actif !== undefined) {
+    const actif = Number(b.actif) ? 1 : 0;
+    if (v.actif !== actif) v.session_salt = nouveauSelSession();
+    v.actif = actif;
+  }
+  if (password) {
+    v.password_hash = hashPassword(password);
+    v.session_salt = nouveauSelSession();
   }
   res.json({ id: v.id, code: v.code, nom: v.nom, tel: v.tel, actif: v.actif });
 });
@@ -3236,8 +3445,36 @@ bureauExtrasRouter.post(
       res.status(400).json({ detail: 'Déjà annulé.' });
       return;
     }
+    for (const l of chg.lignes) {
+      const prod = store.produits.find((p) => p.id === l.produit_id);
+      if (!prod?.suivi_lots) continue;
+      const sc = store.stock_camion_vendeur.find(
+        (s) => s.vendeur_id === chg.vendeur_id && s.produit_id === l.produit_id
+      );
+      if (!l.lots?.length || !sc) {
+        res.status(409).json({
+          detail: `Le chargement ${chg.numero} ne contient pas les lots nécessaires à son annulation.`,
+        });
+        return;
+      }
+      for (const lot of l.lots) {
+        const qteCamion = sc.lots?.find(
+          (item) =>
+            item.numero_lot === lot.numero_lot &&
+            item.date_expiration === lot.date_expiration
+        )?.quantite || 0;
+        if (qteCamion + 1e-6 < lot.quantite) {
+          res.status(409).json({
+            detail: `Le lot ${lot.numero_lot} du chargement n’est plus disponible dans le camion.`,
+          });
+          return;
+        }
+      }
+    }
     const ruptureCamion = ruptureStockCamion(
-      chg.lignes.map((l) => ({
+      chg.lignes
+        .filter((l) => !store.produits.find((p) => p.id === l.produit_id)?.suivi_lots)
+        .map((l) => ({
         sc: store.stock_camion_vendeur.find(
           (s) => s.vendeur_id === chg.vendeur_id && s.produit_id === l.produit_id
         ),
@@ -3255,7 +3492,9 @@ bureauExtrasRouter.post(
     for (const l of chg.lignes) {
       const p = store.produits.find((pr) => pr.id === l.produit_id);
       if (p) {
-        const inc = incrementerStock(p, l.quantite_pieces, chgDepotId);
+        const inc = incrementerStock(p, l.quantite_pieces, chgDepotId, {
+          lots: l.lots || [],
+        });
         enregistrerMouvementStock({
           produit_id: p.id,
           depot_id: chgDepotId,
@@ -3267,6 +3506,7 @@ bureauExtrasRouter.post(
           document_type: 'bon_chargement',
           document_id: chg.id,
           document_numero: chg.numero,
+          lots: l.lots || [],
           utilisateur: req.adminUser!.nom_complet,
         });
       }
@@ -3275,7 +3515,7 @@ bureauExtrasRouter.post(
       );
       if (sc) {
         decrementerStockCamion(sc, 'quantite_colis', l.quantite_colis);
-        decrementerStockCamion(sc, 'quantite_pieces', l.quantite_pieces);
+        decrementerStockCamion(sc, 'quantite_pieces', l.quantite_pieces, l.lots);
       }
     }
     res.json(chg);
@@ -3297,6 +3537,178 @@ bureauExtrasRouter.delete(
     }
     store.bons_chargement.splice(idx, 1);
     res.json({ ok: true });
+  }
+);
+
+bureauExtrasRouter.post(
+  '/chargements/:id/valider',
+  checkPage('chargements'),
+  (req: AdminReq, res) => {
+    if (!peut(req.adminUser?.role, 'gerer_chargements')) {
+      res.status(403).json({ detail: 'Permission insuffisante.' });
+      return;
+    }
+    const chargement = store.bons_chargement.find(
+      (item) => item.id === Number(req.params.id)
+    );
+    if (!chargement || chargement.statut !== 'En attente') {
+      res.status(409).json({ detail: 'Demande introuvable ou déjà traitée.' });
+      return;
+    }
+    const vendeur = store.vendeurs.find(
+      (item) => item.id === chargement.vendeur_id && item.actif === 1
+    );
+    if (!vendeur) {
+      res.status(409).json({ detail: 'Le vendeur est introuvable ou désactivé.' });
+      return;
+    }
+    const depotId = resolveDepotId(req.body?.depot_id ?? chargement.depot_id);
+    const depotNom = getDepotNom(depotId);
+    const prepared: {
+      produit: (typeof store.produits)[number];
+      colis: number;
+      pieces: number;
+    }[] = [];
+    for (const ligne of chargement.lignes) {
+      const produit = store.produits.find(
+        (item) => item.id === ligne.produit_id && item.actif && !item.supprime
+      );
+      const colis = Number(ligne.quantite_colis || 0);
+      const pieces =
+        Number(ligne.quantite_pieces || 0) +
+        colis * Math.max(1, produit?.facteur_conversion || 1);
+      if (
+        !produit ||
+        !Number.isFinite(colis) ||
+        !Number.isFinite(pieces) ||
+        colis < 0 ||
+        pieces <= 0
+      ) {
+        res.status(400).json({ detail: 'La demande contient une ligne invalide.' });
+        return;
+      }
+      prepared.push({ produit, colis, pieces });
+    }
+    const quantites = new Map<number, number>();
+    for (const item of prepared) {
+      quantites.set(
+        item.produit.id,
+        (quantites.get(item.produit.id) || 0) + item.pieces
+      );
+    }
+    if (
+      refuserSiStockInsuffisant(
+        res,
+        [...quantites.entries()].map(([produitId, quantite]) => ({
+          produitId,
+          quantite,
+        })),
+        [],
+        depotId
+      )
+    ) {
+      return;
+    }
+
+    let totalColis = 0;
+    let totalPieces = 0;
+    const lignesValidees: BonChargement['lignes'] = [];
+    for (const item of prepared) {
+      const dec = decrementerStock(item.produit, item.pieces, depotId);
+      totalColis += item.colis;
+      totalPieces += item.pieces;
+      enregistrerMouvementStock({
+        produit_id: item.produit.id,
+        depot_id: depotId,
+        depot_nom: depotNom,
+        type_mouvement: 'CHARGEMENT_CAMION',
+        stock_avant: dec.avant,
+        stock_apres: dec.apres,
+        cout_unitaire: item.produit.prix_moyen_pondere || item.produit.prix_achat,
+        document_type: 'bon_chargement',
+        document_id: chargement.id,
+        document_numero: chargement.numero,
+        tiers_nom: vendeur.nom,
+        date_document: new Date().toISOString().slice(0, 10),
+        lots: dec.lots,
+        utilisateur: req.adminUser!.nom_complet,
+      });
+      const sc = store.stock_camion_vendeur.find(
+        (stockItem) =>
+          stockItem.vendeur_id === vendeur.id &&
+          stockItem.produit_id === item.produit.id
+      );
+      if (sc) {
+        sc.quantite_colis = Number((sc.quantite_colis + item.colis).toFixed(2));
+        sc.quantite_pieces = Number((sc.quantite_pieces + item.pieces).toFixed(2));
+        for (const lot of dec.lots) {
+          const present = sc.lots?.find(
+            (entry) =>
+              entry.numero_lot === lot.numero_lot &&
+              entry.date_expiration === lot.date_expiration
+          );
+          if (present) {
+            present.quantite = Number((present.quantite + lot.quantite).toFixed(4));
+          } else {
+            sc.lots = [...(sc.lots || []), lot];
+          }
+        }
+        sc.date_maj = new Date().toISOString().replace('T', ' ').slice(0, 19);
+      } else {
+        store.stock_camion_vendeur.push({
+          id: store.nextId('stock_camion_vendeur'),
+          vendeur_id: vendeur.id,
+          produit_id: item.produit.id,
+          quantite_colis: item.colis,
+          quantite_pieces: item.pieces,
+          lots: dec.lots,
+          date_maj: new Date().toISOString().replace('T', ' ').slice(0, 19),
+        });
+      }
+      lignesValidees.push({
+        produit_id: item.produit.id,
+        designation: item.produit.designation,
+        quantite_colis: item.colis,
+        quantite_pieces: item.pieces,
+        lots: dec.lots,
+      });
+    }
+    chargement.depot_id = depotId;
+    chargement.depot_nom = depotNom;
+    chargement.total_colis = Number(totalColis.toFixed(2));
+    chargement.total_pieces = Number(totalPieces.toFixed(2));
+    chargement.lignes = lignesValidees;
+    chargement.statut = 'Validé';
+    chargement.observations = req.body?.observations
+      ? String(req.body.observations).slice(0, 500)
+      : chargement.observations;
+    res.json(chargement);
+  }
+);
+
+bureauExtrasRouter.post(
+  '/chargements/:id/rejeter',
+  checkPage('chargements'),
+  (req: AdminReq, res) => {
+    if (!peut(req.adminUser?.role, 'gerer_chargements')) {
+      res.status(403).json({ detail: 'Permission insuffisante.' });
+      return;
+    }
+    const chargement = store.bons_chargement.find(
+      (item) => item.id === Number(req.params.id)
+    );
+    if (!chargement || chargement.statut !== 'En attente') {
+      res.status(409).json({ detail: 'Demande introuvable ou déjà traitée.' });
+      return;
+    }
+    chargement.statut = 'Rejeté';
+    const motif = String(req.body?.motif || '').trim().slice(0, 300);
+    if (motif) {
+      chargement.observations = [chargement.observations, `Rejet: ${motif}`]
+        .filter(Boolean)
+        .join(' · ');
+    }
+    res.json(chargement);
   }
 );
 
@@ -3387,8 +3799,32 @@ bureauExtrasRouter.post(
     dec.depot_nom = targetDepotNom;
     for (const l of dec.lignes) {
       const prod = store.produits.find((p) => p.id === l.produit_id);
+      if (!prod?.suivi_lots) continue;
+      const sc = store.stock_camion_vendeur.find(
+        (s) => s.vendeur_id === dec.vendeur_id && s.produit_id === l.produit_id
+      );
+      const disponible = (sc?.lots || []).reduce((total, lot) => total + lot.quantite, 0);
+      if (!sc || disponible + 1e-6 < l.reel_pieces) {
+        res.status(409).json({
+          detail: `Stock par lots insuffisant dans le camion pour « ${prod.designation} ».`,
+        });
+        return;
+      }
+    }
+    for (const l of dec.lignes) {
+      const prod = store.produits.find((p) => p.id === l.produit_id);
+      const sc = store.stock_camion_vendeur.find(
+        (s) => s.vendeur_id === dec.vendeur_id && s.produit_id === l.produit_id
+      );
+      const lotsRetour =
+        prod?.suivi_lots && sc
+          ? decrementerStockCamion(sc, 'quantite_pieces', l.reel_pieces, [...(sc.lots || [])])
+          : [];
+      l.lots = lotsRetour;
       if (prod && l.reel_pieces > 0) {
-        const inc = incrementerStock(prod, l.reel_pieces, targetDepotId);
+        const inc = incrementerStock(prod, l.reel_pieces, targetDepotId, {
+          lots: lotsRetour,
+        });
         enregistrerMouvementStock({
           produit_id: prod.id,
           depot_id: targetDepotId,
@@ -3401,15 +3837,14 @@ bureauExtrasRouter.post(
           document_id: dec.id,
           document_numero: dec.numero,
           tiers_nom: vendeur?.nom,
+          lots: lotsRetour,
           utilisateur: req.adminUser!.nom_complet,
         });
       }
-      const sc = store.stock_camion_vendeur.find(
-        (s) => s.vendeur_id === dec.vendeur_id && s.produit_id === l.produit_id
-      );
       if (sc) {
         sc.quantite_pieces = 0;
         sc.quantite_colis = 0;
+        sc.lots = [];
       }
     }
     dec.statut = 'Validé';
@@ -3531,8 +3966,27 @@ bureauExtrasRouter.post(
     const targetDepotNom = getDepotNom(targetDepotId);
     rv.depot_id = targetDepotId;
     rv.depot_nom = targetDepotNom;
+    for (const l of rv.lignes) {
+      const prod = store.produits.find((p) => p.id === l.produit_id);
+      if (!prod?.suivi_lots || decision === 'VENDABLE') continue;
+      const sc = store.stock_camion_vendeur.find(
+        (s) => s.vendeur_id === rv.vendeur_id && s.produit_id === l.produit_id
+      );
+      const disponible = (sc?.lots || []).reduce((total, lot) => total + lot.quantite, 0);
+      if (disponible + 1e-6 < l.quantite_pieces) {
+        res.status(409).json({
+          detail: `Stock par lots insuffisant dans le camion pour « ${prod.designation} ».`,
+        });
+        return;
+      }
+    }
     const ruptureCamion = ruptureStockCamion(
-      rv.lignes.map((l) => ({
+      rv.lignes
+        .filter((l) => {
+          const prod = store.produits.find((p) => p.id === l.produit_id);
+          return !prod?.suivi_lots || decision === 'VENDABLE';
+        })
+        .map((l) => ({
         sc: store.stock_camion_vendeur.find(
           (s) => s.vendeur_id === rv.vendeur_id && s.produit_id === l.produit_id
         ),
@@ -3547,8 +4001,27 @@ bureauExtrasRouter.post(
     const vendeur = store.vendeurs.find((v) => v.id === rv.vendeur_id);
     for (const l of rv.lignes) {
       const prod = store.produits.find((p) => p.id === l.produit_id);
+      const sc = store.stock_camion_vendeur.find(
+        (s) => s.vendeur_id === rv.vendeur_id && s.produit_id === l.produit_id
+      );
+      let lotsRetour: AllocationLot[] = [];
+      if (sc) {
+        const lotsDemandes =
+          prod?.suivi_lots && decision !== 'VENDABLE'
+            ? [...(sc.lots || [])]
+            : undefined;
+        lotsRetour = decrementerStockCamion(
+          sc,
+          'quantite_pieces',
+          l.quantite_pieces,
+          lotsDemandes
+        );
+        decrementerStockCamion(sc, 'quantite_colis', l.quantite_colis);
+      }
       if (prod && decision === 'VENDABLE') {
-        const inc = incrementerStock(prod, l.quantite_pieces, targetDepotId);
+        const inc = incrementerStock(prod, l.quantite_pieces, targetDepotId, {
+          lots: lotsRetour,
+        });
         enregistrerMouvementStock({
           produit_id: prod.id,
           depot_id: targetDepotId,
@@ -3562,19 +4035,13 @@ bureauExtrasRouter.post(
           document_numero: rv.numero,
           tiers_nom: vendeur?.nom,
           motif: `${rv.motif} (${decision})`,
+          lots: lotsRetour,
           utilisateur: req.adminUser!.nom_complet,
         });
       } else if (prod) {
         prod.stock_retours_pieces = Number(
           ((prod.stock_retours_pieces || 0) + l.quantite_pieces).toFixed(2)
         );
-      }
-      const sc = store.stock_camion_vendeur.find(
-        (s) => s.vendeur_id === rv.vendeur_id && s.produit_id === l.produit_id
-      );
-      if (sc) {
-        decrementerStockCamion(sc, 'quantite_pieces', l.quantite_pieces);
-        decrementerStockCamion(sc, 'quantite_colis', l.quantite_colis);
       }
     }
     rv.decision = decision;
@@ -4801,6 +5268,7 @@ bureauExtrasRouter.post(
         document_numero: numeroBon,
         tiers_nom: client.nom,
         date_document: today,
+        lots: dec.lots,
         utilisateur: req.adminUser!.nom_complet,
       });
 
