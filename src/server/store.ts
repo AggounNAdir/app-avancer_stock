@@ -4,6 +4,7 @@ import {
   BAREME_ALGERIEN_2026,
   type BaremeDroitTimbre,
 } from './droitTimbre.ts';
+import type { LicenseState } from './license.ts';
 
 export type NiveauPrix = 'super_gros' | 'gros' | 'detail' | 'special';
 
@@ -803,6 +804,15 @@ export class InMemoryStore {
   nextMarqueId(): number {
     return Math.max(0, ...this.marques.map((m) => m.id)) + 1;
   }
+
+  // License-related fields
+  installation_id: string | null = null;
+  license: LicenseState | null = null;
+  licensePublicKey: string = '';
+  licenseGraceDays: number = 14;
+  licenseCheckIntervalHours: number = 24;
+  appVersion: string = '1.0.0';
+
   unites_custom: string[] = [];
   retours_vente: RetourVente[] = [];
   retours_achat: RetourAchat[] = [];

@@ -28,6 +28,7 @@ export const CATEGORIES: Record<string, string> = {
   equipe: 'Vendeurs et suivi portail',
   profils: 'Profils entreprise',
   utilisateurs: 'Utilisateurs et droits',
+  rh: 'Ressources Humaines',
 };
 
 export const PAGE_CATEGORIE: Record<string, string> = {
@@ -68,6 +69,11 @@ export const PAGE_CATEGORIE: Record<string, string> = {
   profils: 'profils',
   utilisateurs: 'utilisateurs',
   journal_audit: 'utilisateurs',
+  rh_employes: 'rh',
+  rh_conges: 'rh',
+  rh_pointages: 'rh',
+  rh_paie: 'rh',
+  rh_dashboard: 'rh',
 };
 
 export const ROLE_CATEGORIES: Record<RoleKey, Set<string>> = {

@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestion des Clés d'Activation - GestStock</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --green: #10b981;
+      --red: #ef4444;
+      --orange: #f59e0b;
+      --border: #e2e8f0;
+      --sidebar: #161b2e;
+      --input: #ffffff;
+      --shadow: 0 1px 3px rgba(0,0,0,0.1);
+      --shadow-lg: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #161b2e;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #3b82f6;
+        --green: #22c55e;
+        --red: #ef4444;
+        --orange: #f97316;
+        --border: #334155;
+        --sidebar: #0b1120;
+        --input: #1e293b;
+        --shadow: 0 1px 3px rgba(0,0,0,0.3);
+        --shadow-lg: 0 4px 12px rgba(0,0,0,0.4);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
+    .header h1 { margin: 0; font-size: 28px; font-weight: 700; }
+    .header .subtitle { color: var(--muted); font-size: 14px; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 20px; }
+    .card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .card-header h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    .card-body { padding: 20px; }
+
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; border: none; cursor: pointer; transition: all 0.15s; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
+    .btn-success { background: var(--green); color: white; }
+    .btn-danger { background: var(--red); color: white; }
+    .btn-warning { background: var(--orange); color: white; }
+    .btn-muted { background: var(--border); color: var(--text); }
+    .btn-muted:hover:not(:disabled) { filter: brightness(0.95); }
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+    .input, .select { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--input); color: var(--text); font-size: 13px; }
+    .input:focus, .select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+    .input-sm { padding: 6px 10px; font-size: 12px; }
+    .select { min-width: 180px; }
+
+    .form-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .form-group .help { font-size: 11px; color: var(--muted); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-weight: 600; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; background: var(--bg); position: sticky; top: 0; }
+    tr:hover td { background: rgba(0,0,0,0.02); }
+    @media (prefers-color-scheme: dark) { tr:hover td { background: rgba(255,255,255,0.03); } }
+
+    .badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 600; }
+    .badge-success { background: rgba(16, 185, 129, 0.15); color: var(--green); }
+    .badge-warning { background: rgba(245, 158, 11, 0.15); color: var(--orange); }
+    .badge-danger { background: rgba(239, 68, 68, 0.15); color: var(--red); }
+    .badge-info { background: rgba(37, 99, 235, 0.15); color: var(--accent); }
+    .badge-muted { background: var(--border); color: var(--muted); }
+
+    .key-code { font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace; font-size: 12px; background: var(--bg); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); }
+    .key-code.long { letter-spacing: 0.5px; }
+
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+    .status-active { background: var(--green); }
+    .status-expired { background: var(--red); }
+    .status-revoked { background: var(--muted); }
+    .status-pending { background: var(--orange); }
+
+    .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
+    .empty-state svg { width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.5; }
+
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-header h3 { margin: 0; font-size: 16px; }
+    .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--muted); padding: 4px; line-height: 1; }
+    .modal-body { padding: 20px; }
+    .modal-footer { padding: 16px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+    .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; display: none; }
+    .alert.success { background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); display: block; }
+    .alert.error { background: rgba(239, 68, 68, 0.15); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); display: block; }
+    .alert.info { background: rgba(37, 99, 235, 0.15); color: var(--accent); border: 1px solid rgba(37, 99, 235, 0.3); display: block; }
+
+    .features-list { display: flex; flex-wrap: wrap; gap: 4px; }
+    .feature-tag { background: var(--bg); border: 1px solid var(--border); padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+
+    .actions-cell { display: flex; gap: 6px; flex-wrap: wrap; }
+    .actions-cell .btn { padding: 4px 8px; font-size: 11px; }
+
+    .spinner { width: 16px; height: 16px; border: 2px solid transparent; border-top-color: currentColor; border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .copy-toast { position: fixed; bottom: 24px; right: 24px; background: var(--card); border: 1px solid var(--border); padding: 12px 20px; border-radius: 8px; box-shadow: var(--shadow-lg); z-index: 1001; display: none; animation: slideIn 0.3s ease; }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 16px; }
+    .pagination .btn { padding: 8px 12px; }
+    .pagination-info { font-size: 13px; color: var(--muted); }
+
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+    .tab { padding: 12px 20px; border: none; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.15s; }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .stat-value { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+    .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-card.primary .stat-value { color: var(--accent); }
+    .stat-card.success .stat-value { color: var(--green); }
+    .stat-card.warning .stat-value { color: var(--orange); }
+    .stat-card.danger .stat-value { color: var(--red); }
+
+    .config-section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+    .config-section h3 { margin: 0 0 16px; font-size: 14px; font-weight: 600; }
+    .config-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+    .config-field { display: flex; flex-direction: column; gap: 6px; }
+    .config-field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .config-field .input { width: 100%; }
+
+    .key-detail { display: grid; gap: 12px; }
+    .key-detail-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 12px; background: var(--bg); border-radius: 8px; }
+    .key-detail-label { font-size: 12px; font-weight: 600; color: var(--muted); min-width: 140px; }
+    .key-detail-value { font-size: 13px; font-family: inherit; word-break: break-all; }
+    .key-detail-value code { font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace; background: var(--card); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); }
+
+    .installations-list { font-size: 12px; }
+    .installation-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .installation-item:last-child { border-bottom: none; }
+    .installation-info { display: flex; flex-direction: column; gap: 2px; }
+    .installation-id { font-family: monospace; font-size: 11px; color: var(--muted); }
+    .installation-host { font-size: 11px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Configuration Section -->
+    <div class="config-section" id="configSection">
+      <h3>⚙️ Configuration du Service de Licences</h3>
+      <div class="config-fields">
+        <div class="config-field">
+          <label>URL du Service de Licences</label>
+          <input type="url" class="input" id="licenseServiceUrl" placeholder="https://votre-license-service.com" />
+        </div>
+        <div class="config-field">
+          <label>Token Admin (LICENSE_ADMIN_TOKEN)</label>
+          <input type="password" class="input" id="adminToken" placeholder="••••••••••••" />
+        </div>
+        <div class="config-field" style="display: flex; align-items: flex-end;">
+          <button class="btn btn-primary" id="saveConfigBtn" onclick="saveConfig()">💾 Enregistrer</button>
+          <button class="btn btn-muted" id="testConfigBtn" onclick="testConnection()">🔌 Tester</button>
+        </div>
+      </div>
+      <div class="alert info" id="configAlert"></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid" id="statsGrid" style="display: none;">
+      <div class="stat-card primary">
+        <div class="stat-value" id="statTotal">0</div>
+        <div class="stat-label">Total Clés Émises</div>
+      </div>
+      <div class="stat-card success">
+        <div class="stat-value" id="statActive">0</div>
+        <div class="stat-label">Actives</div>
+      </div>
+      <div class="stat-card warning">
+        <div class="stat-value" id="statExpiring">0</div>
+        <div class="stat-label">Expirent < 30 jours</div>
+      </div>
+      <div class="stat-card danger">
+        <div class="stat-value" id="statRevoked">0</div>
+        <div class="stat-label">Révoquées</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs" id="tabs" style="display: none;">
+      <button class="tab active" data-tab="keys" onclick="switchTab('keys')">🔑 Clés d'Activation</button>
+      <button class="tab" data-tab="issue" onclick="switchTab('issue')">➕ Émettre une Clé</button>
+    </div>
+
+    <!-- Keys List Tab -->
+    <div class="card" id="tabKeys" style="display: block;">
+      <div class="card-header">
+        <h2>Liste des Clés d'Activation</h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <input type="text" class="input input-sm" id="searchInput" placeholder="🔍 Rechercher client, clé, ID..." style="width: 220px;" oninput="debounceSearch()" />
+          <select class="select select-sm" id="statusFilter" onchange="loadKeys()">
+            <option value="">Tous les statuts</option>
+            <option value="active">✅ Actives</option>
+            <option value="expired">❌ Expirées</option>
+            <option value="revoked">🚫 Révoquées</option>
+            <option value="pending">⏳ En attente</option>
+          </select>
+          <button class="btn btn-muted btn-sm" onclick="loadKeys()">🔄 Actualiser</button>
+        </div>
+      </div>
+      <div class="card-body" style="padding: 0;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 40px;">#</th>
+                <th>Clé</th>
+                <th>Client</th>
+                <th>Statut</th>
+                <th>Expiration</th>
+                <th>Installations</th>
+                <th>Fonctionnalités</th>
+                <th>Créée le</th>
+                <th style="width: 140px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="keysTableBody">
+              <tr><td colspan="9" class="empty-state" style="padding: 40px;">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /></svg>
+                <p>Configurez le service de licences pour charger les clés</p>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination" style="display: none;">
+          <button class="btn btn-muted btn-sm" id="prevPage" onclick="changePage(-1)" disabled>◀ Précédent</button>
+          <span class="pagination-info" id="pageInfo">Page 1 / 1</span>
+          <button class="btn btn-muted btn-sm" id="nextPage" onclick="changePage(1)" disabled>Suivant ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Issue Key Tab -->
+    <div class="card" id="tabIssue" style="display: none;">
+      <div class="card-header">
+        <h2>Émettre une Nouvelle Clé d'Activation</h2>
+      </div>
+      <div class="card-body">
+        <form id="issueForm" onsubmit="submitIssue(event)">
+          <div class="form-row">
+            <div class="form-group" style="flex: 1; min-width: 250px;">
+              <label>Nom du Client / Acheteur</label>
+              <input type="text" class="input" id="issueCustomerName" placeholder="Ex: Entreprise ABC" required maxlength="160" />
+            </div>
+            <div class="form-group" style="min-width: 180px;">
+              <label>Date d'Expiration</label>
+              <input type="date" class="input" id="issueExpiresAt" required />
+            </div>
+            <div class="form-group" style="min-width: 120px;">
+              <label>Max Installations</label>
+              <input type="number" class="input" id="issueMaxInstallations" value="1" min="1" max="1000" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group" style="flex: 1; min-width: 300px;">
+              <label>Fonctionnalités Activées</label>
+              <select class="select" id="issueFeatures" multiple size="6" style="height: auto;">
+                <option value="sales" selected>💰 Ventes (sales)</option>
+                <option value="purchases" selected>📦 Achats (purchases)</option>
+                <option value="inventory" selected>📋 Inventaire (inventory)</option>
+                <option value="accounting" selected>🧾 Comptabilité (accounting)</option>
+                <option value="pos" selected>🏪 Point de Vente (pos)</option>
+                <option value="multiDepot" selected>🏢 Multi-Dépôts (multiDepot)</option>
+                <option value="multiCurrency" selected>💱 Multi-Devise (multiCurrency)</option>
+                <option value="advancedReporting" selected>📊 Rapports Avancés (advancedReporting)</option>
+                <option value="apiAccess" selected>🔌 Accès API (apiAccess)</option>
+              </select>
+              <span class="help">Maintenez Ctrl/Cmd pour sélectionner plusieurs</span>
+            </div>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px;">
+            <button type="button" class="btn btn-muted" onclick="switchTab('keys')">Annuler</button>
+            <button type="submit" class="btn btn-success" id="issueSubmitBtn">
+              <span class="btn-text">➕ Générer la Clé</span>
+              <span class="spinner" style="display: none;"></span>
+            </button>
+          </div>
+        </form>
+        <div class="alert success" id="issueSuccess" style="display: none;"></div>
+        <div class="alert error" id="issueError" style="display: none;"></div>
+        <div id="generatedKeyDisplay" style="display: none; margin-top: 20px; padding: 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+            <svg class="badge-success" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <strong>Clé générée avec succès !</strong>
+          </div>
+          <div style="font-family: monospace; font-size: 14px; background: var(--card); padding: 12px; border-radius: 6px; border: 1px solid var(--border); margin-bottom: 12px; word-break: break-all;" id="generatedKeyValue"></div>
+          <div style="font-size: 12px; color: var(--muted); margin-bottom: 12px;" id="generatedKeyInfo"></div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-muted btn-sm" onclick="copyToClipboard(document.getElementById('generatedKeyValue').textContent)">📋 Copier</button>
+            <button class="btn btn-primary btn-sm" onclick="switchTab('keys')">Voir la liste</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Key Detail Modal -->
+    <div class="modal-overlay" id="detailModal">
+      <div class="modal">
+        <div class="modal-header">
+          <h3>Détails de la Clé</h3>
+          <button class="modal-close" onclick="closeModal('detailModal')">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="key-detail" id="detailContent"></div>
+          <div style="margin-top: 16px;">
+            <h4 style="margin: 0 0 12px; font-size: 13px;">Installations Actives</h4>
+            <div class="installations-list" id="detailInstallations">
+              <div style="color: var(--muted); font-size: 12px; text-align: center; padding: 20px;">Chargement...</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-muted" onclick="closeModal('detailModal')">Fermer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Revoke Modal -->
+    <div class="modal-overlay" id="revokeModal">
+      <div class="modal">
+        <div class="modal-header">
+          <h3>⚠️ Révoquer la Clé</h3>
+          <button class="modal-close" onclick="closeModal('revokeModal')">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p style="margin: 0 0 16px;">Êtes-vous sûr de vouloir révoquer cette clé ?</p>
+          <p style="font-size: 12px; color: var(--muted); margin: 0 0 16px;">Cette action est irréversible. Les installations actuelles seront désactivées.</p>
+          <div class="key-detail" id="revokeKeyInfo"></div>
+          <div class="form-group" style="margin-top: 16px;">
+            <label>Confirmation (tapez "REVOQUER")</label>
+            <input type="text" class="input" id="revokeConfirm" placeholder="REVOQUER" />
+          </div>
+          <div class="alert error" id="revokeError" style="display: none;"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-muted" onclick="closeModal('revokeModal')">Annuler</button>
+          <button class="btn btn-danger" id="revokeConfirmBtn" onclick="confirmRevoke()">Révoquer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Copy Toast -->
+    <div class="copy-toast" id="copyToast">✅ Copié dans le presse-papiers !</div>
+  </div>
+
+  <script>
+    // ============ CONFIGURATION ============
+    const CONFIG_KEY = 'geststock_license_admin_config';
+    let config = {
+      licenseServiceUrl: '',
+      adminToken: ''
+    };
+    let allKeys = [];
+    let currentPage = 1;
+    const pageSize = 25;
+    let revokingKeyId = null;
+
+    // ============ INIT ============
+    document.addEventListener('DOMContentLoaded', () => {
+      loadConfig();
+      setDefaultExpiryDate();
+      checkUrlParams();
+    });
+
+    function loadConfig() {
+      try {
+        const saved = localStorage.getItem(CONFIG_KEY);
+        if (saved) {
+          config = { ...config, ...JSON.parse(saved) };
+          document.getElementById('licenseServiceUrl').value = config.licenseServiceUrl || '';
+          document.getElementById('adminToken').value = config.adminToken || '';
+          if (config.licenseServiceUrl && config.adminToken) {
+            document.getElementById('configSection').style.display = 'none';
+            document.getElementById('statsGrid').style.display = 'grid';
+            document.getElementById('tabs').style.display = 'flex';
+            loadKeys();
+          }
+        }
+      } catch (e) {
+        console.error('Config load error:', e);
+      }
+    }
+
+    function saveConfig() {
+      const url = document.getElementById('licenseServiceUrl').value.trim().replace(/\/+$/, '');
+      const token = document.getElementById('adminToken').value.trim();
+      if (!url || !token) {
+        showAlert('configAlert', 'Remplissez les deux champs', 'error');
+        return;
+      }
+      config = { licenseServiceUrl: url, adminToken: token };
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+      showAlert('configAlert', 'Configuration enregistrée', 'success');
+      setTimeout(() => {
+        document.getElementById('configSection').style.display = 'none';
+        document.getElementById('statsGrid').style.display = 'grid';
+        document.getElementById('tabs').style.display = 'flex';
+        loadKeys();
+      }, 500);
+    }
+
+    function testConnection() {
+      const url = document.getElementById('licenseServiceUrl').value.trim().replace(/\/+$/, '');
+      const token = document.getElementById('adminToken').value.trim();
+      if (!url || !token) {
+        showAlert('configAlert', 'Remplissez les deux champs', 'error');
+        return;
+      }
+      const btn = document.getElementById('testConfigBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Test...';
+      fetch(`${url}/api/licenses/admin/keys`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+        .then(r => {
+          if (r.ok) {
+            showAlert('configAlert', '✅ Connexion réussie !', 'success');
+            saveConfig();
+          } else {
+            showAlert('configAlert', `❌ Erreur ${r.status}: ${r.statusText}`, 'error');
+          }
+        })
+        .catch(e => showAlert('configAlert', `❌ Erreur: ${e.message}`, 'error'))
+        .finally(() => {
+          btn.disabled = false;
+          btn.textContent = '🔌 Tester';
+        });
+    }
+
+    function checkUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      const url = params.get('url');
+      const token = params.get('token');
+      if (url && token) {
+        document.getElementById('licenseServiceUrl').value = url;
+        document.getElementById('adminToken').value = token;
+        saveConfig();
+        // Clean URL
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+
+    function setDefaultExpiryDate() {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 365);
+      document.getElementById('issueExpiresAt').value = tomorrow.toISOString().split('T')[0];
+      document.getElementById('issueExpiresAt').min = new Date().toISOString().split('T')[0];
+    }
+
+    // ============ API CALLS ============
+    async function apiCall(endpoint, options = {}) {
+      if (!config.licenseServiceUrl || !config.adminToken) {
+        throw new Error('Configuration manquante');
+      }
+      const res = await fetch(`${config.licenseServiceUrl}${endpoint}`, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${config.adminToken}`,
+          ...(options.headers || {})
+        }
+      });
+      const text = await res.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch {}
+      if (!res.ok) {
+        throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    // ============ KEYS LIST ============
+    async function loadKeys() {
+      const tbody = document.getElementById('keysTableBody');
+      tbody.innerHTML = '<tr><td colspan="9" class="empty-state" style="padding: 40px;"><div class="spinner" style="margin: 0 auto 12px;"></div><p>Chargement...</p></td></tr>';
+      document.getElementById('pagination').style.display = 'none';
+
+      try {
+        allKeys = await apiCall('/api/licenses/admin/keys');
+        renderKeys();
+        updateStats();
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty-state" style="padding: 40px;"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg><p style="color: var(--red);">Erreur: ${e.message}</p><button class="btn btn-primary btn-sm" style="margin-top: 12px;" onclick="loadKeys()">Réessayer</button></td></tr>`;
+        document.getElementById('statsGrid').style.display = 'none';
+        document.getElementById('tabs').style.display = 'none';
+        document.getElementById('configSection').style.display = 'block';
+      }
+    }
+
+    function renderKeys() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const statusFilter = document.getElementById('statusFilter').value;
+
+      let filtered = allKeys.filter(key => {
+        const matchesSearch = !search ||
+          (key.customer_name || '').toLowerCase().includes(search) ||
+          (key.license_id || '').toLowerCase().includes(search);
+        const matchesStatus = !statusFilter || getKeyStatus(key) === statusFilter;
+        return matchesSearch && matchesStatus;
+      });
+
+      // Sort: active first, then by created_at desc
+      filtered.sort((a, b) => {
+        const sa = getKeyStatus(a);
+        const sb = getKeyStatus(b);
+        if (sa === 'active' && sb !== 'active') return -1;
+        if (sb === 'active' && sa !== 'active') return 1;
+        return new Date(b.created_at) - new Date(a.created_at);
+      });
+
+      // Pagination
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      currentPage = Math.min(currentPage, totalPages);
+      const start = (currentPage - 1) * pageSize;
+      const pageKeys = filtered.slice(start, start + pageSize);
+
+      const tbody = document.getElementById('keysTableBody');
+      if (pageKeys.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="empty-state" style="padding: 40px;"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><p>Aucune clé trouvée</p></td></tr>';
+      } else {
+        tbody.innerHTML = pageKeys.map((key, idx) => {
+          const status = getKeyStatus(key);
+          const displayKey = formatKeyDisplay(key.key_hash);
+          const installations = `${key.current_installations || 0} / ${key.max_installations}`;
+          const features = (key.features || []).slice(0, 3).join(', ') + (key.features?.length > 3 ? '...' : '');
+          return `
+            <tr>
+              <td>${start + idx + 1}</td>
+              <td><code class="key-code long">${escapeHtml(displayKey)}</code></td>
+              <td style="font-weight: 500;">${escapeHtml(key.customer_name)}</td>
+              <td>${renderStatusBadge(status)}</td>
+              <td>${formatDate(key.expires_at)} ${isExpiringSoon(key.expires_at) ? '<span class="badge badge-warning" style="margin-left: 6px;">Bientôt</span>' : ''}</td>
+              <td>${installations}</td>
+              <td><div class="features-list">${(key.features || []).map(f => `<span class="feature-tag">${escapeHtml(f)}</span>`).join('')}</div></td>
+              <td>${formatDateTime(key.created_at)}</td>
+              <td>
+                <div class="actions-cell">
+                  <button class="btn btn-muted btn-sm" onclick="showKeyDetail('${key.license_id}')" title="Détails">👁</button>
+                  <button class="btn btn-muted btn-sm" onclick="copyKey('${key.license_id}')" title="Copier ID">📋</button>
+                  ${status === 'active' ? `<button class="btn btn-danger btn-sm" onclick="openRevokeModal('${key.license_id}', '${escapeHtml(key.customer_name)}')" title="Révoquer">🚫</button>` : ''}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Pagination controls
+      const pagination = document.getElementById('pagination');
+      if (totalPages > 1) {
+        pagination.style.display = 'flex';
+        document.getElementById('pageInfo').textContent = `Page ${currentPage} / ${totalPages} (${filtered.length} clés)`;
+        document.getElementById('prevPage').disabled = currentPage <= 1;
+        document.getElementById('nextPage').disabled = currentPage >= totalPages;
+      } else {
+        pagination.style.display = 'none';
+      }
+    }
+
+    function getKeyStatus(key) {
+      if (key.revoked_at) return 'revoked';
+      const now = Date.now() / 1000;
+      if (key.expires_at <= now) return 'expired';
+      return 'active';
+    }
+
+    function renderStatusBadge(status) {
+      const badges = {
+        active: '<span class="badge badge-success"><span class="status-dot status-active"></span>Active</span>',
+        expired: '<span class="badge badge-danger"><span class="status-dot status-expired"></span>Expirée</span>',
+        revoked: '<span class="badge badge-muted"><span class="status-dot status-revoked"></span>Révoquée</span>',
+        pending: '<span class="badge badge-warning"><span class="status-dot status-pending"></span>En attente</span>'
+      };
+      return badges[status] || status;
+    }
+
+    function isExpiringSoon(expiresAt) {
+      const now = Date.now() / 1000;
+      const daysLeft = (expiresAt - now) / 86400;
+      return daysLeft > 0 && daysLeft <= 30;
+    }
+
+    function formatDate(timestamp) {
+      if (timestamp === null || timestamp === undefined || timestamp === '') return '—';
+      // Convertir en number (gère string "1734567890" et number)
+      let num = typeof timestamp === 'string' ? parseInt(timestamp, 10) : Number(timestamp);
+      if (isNaN(num)) return '—';
+      // Détecter secondes vs millisecondes
+      // Si > 1e12 = déjà en millisecondes, sinon secondes
+      const ms = num > 1e12 ? num : num * 1000;
+      const date = new Date(ms);
+      if (isNaN(date.getTime())) return '—';
+      return date.toLocaleDateString('fr-FR');
+    }
+
+    function formatDateTime(timestamp) {
+      if (timestamp === null || timestamp === undefined || timestamp === '') return '—';
+      let num = typeof timestamp === 'string' ? parseInt(timestamp, 10) : Number(timestamp);
+      if (isNaN(num)) return '—';
+      const ms = num > 1e12 ? num : num * 1000;
+      const date = new Date(ms);
+      if (isNaN(date.getTime())) return '—';
+      return date.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatKeyDisplay(hash) {
+      if (!hash) return '—';
+      // hash peut être string ou undefined
+      const h = String(hash);
+      return h.substring(0, 16) + '...';
+    }
+
+    function updateStats() {
+      const now = Date.now() / 1000;
+      document.getElementById('statTotal').textContent = allKeys.length;
+      document.getElementById('statActive').textContent = allKeys.filter(k => !k.revoked_at && k.expires_at > now).length;
+      document.getElementById('statExpiring').textContent = allKeys.filter(k => !k.revoked_at && k.expires_at > now && k.expires_at - now <= 30 * 86400).length;
+      document.getElementById('statRevoked').textContent = allKeys.filter(k => k.revoked_at).length;
+    }
+
+    function changePage(delta) {
+      currentPage += delta;
+      renderKeys();
+    }
+
+    let searchTimeout = null;
+    function debounceSearch() {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => {
+        currentPage = 1;
+        renderKeys();
+      }, 300);
+    }
+
+    // ============ KEY DETAIL ============
+    async function showKeyDetail(licenseId) {
+      const modal = document.getElementById('detailModal');
+      const content = document.getElementById('detailContent');
+      const installations = document.getElementById('detailInstallations');
+      modal.classList.add('open');
+      content.innerHTML = '<div style="text-align:center;padding:20px;"><div class="spinner"></div></div>';
+      installations.innerHTML = '<div style="text-align:center;padding:20px;color:var(--muted);">Chargement...</div>';
+
+      try {
+        const key = allKeys.find(k => k.license_id === licenseId);
+        if (!key) throw new Error('Clé non trouvée');
+
+        const status = getKeyStatus(key);
+        content.innerHTML = `
+          <div class="key-detail-row">
+            <span class="key-detail-label">ID Licence</span>
+            <span class="key-detail-value"><code>${escapeHtml(key.license_id)}</code></span>
+          </div>
+          <div class="key-detail-row">
+            <span class="key-detail-label">Client</span>
+            <span class="key-detail-value">${escapeHtml(key.customer_name)}</span>
+          </div>
+          <div class="key-detail-row">
+            <span class="key-detail-label">Statut</span>
+            <span class="key-detail-value">${renderStatusBadge(status)}</span>
+          </div>
+          <div class="key-detail-row">
+            <span class="key-detail-label">Expiration</span>
+            <span class="key-detail-value">${formatDate(key.expires_at)} ${isExpiringSoon(key.expires_at) ? '<span class="badge badge-warning">Dans 30 jours</span>' : ''}</span>
+          </div>
+          <div class="key-detail-row">
+            <span class="key-detail-label">Max Installations</span>
+            <span class="key-detail-value">${key.max_installations}</span>
+          </div>
+          <div class="key-detail-row">
+            <span class="key-detail-label">Installations Actuelles</span>
+            <span class="key-detail-value">${key.current_installations || 0}</span>
+          </div>
+          <div class="key-detail-row">
+            <span class="key-detail-label">Fonctionnalités</span>
+            <span class="key-detail-value"><div class="features-list">${(key.features || []).map(f => `<span class="feature-tag">${escapeHtml(f)}</span>`).join('')}</div></span>
+          </div>
+          <div class="key-detail-row">
+            <span class="key-detail-label">Créée le</span>
+            <span class="key-detail-value">${formatDateTime(key.created_at)}</span>
+          </div>
+          ${key.revoked_at ? `<div class="key-detail-row"><span class="key-detail-label">Révoquée le</span><span class="key-detail-value">${formatDateTime(key.revoked_at)}</span></div>` : ''}
+        `;
+
+        // Load installations
+        try {
+          const instData = await apiCall(`/api/licenses/${licenseId}/status`);
+          if (instData.currentInstallations > 0) {
+            // We don't have detailed installation list from this endpoint
+            // The license_service_installations table has the details but no admin endpoint yet
+            installations.innerHTML = `
+              <div class="installation-item">
+                <span>${instData.currentInstallations} installation(s) active(s)</span>
+                <span class="badge badge-info">Détails non disponibles via l'API</span>
+              </div>
+            `;
+          } else {
+            installations.innerHTML = '<div style="color: var(--muted); font-size: 12px; text-align: center; padding: 20px;">Aucune installation active</div>';
+          }
+        } catch (e) {
+          installations.innerHTML = '<div style="color: var(--muted); font-size: 12px; text-align: center; padding: 20px;">Impossible de charger les installations</div>';
+        }
+      } catch (e) {
+        content.innerHTML = `<div style="color: var(--red); text-align: center; padding: 20px;">Erreur: ${e.message}</div>`;
+      }
+    }
+
+    // ============ REVOKE ============
+    function openRevokeModal(licenseId, customerName) {
+      revokingKeyId = licenseId;
+      const key = allKeys.find(k => k.license_id === licenseId);
+      const modal = document.getElementById('revokeModal');
+      document.getElementById('revokeKeyInfo').innerHTML = `
+        <div class="key-detail-row"><span class="key-detail-label">Client</span><span class="key-detail-value">${escapeHtml(customerName)}</span></div>
+        <div class="key-detail-row"><span class="key-detail-label">ID</span><span class="key-detail-value"><code>${escapeHtml(licenseId)}</code></span></div>
+      `;
+      document.getElementById('revokeConfirm').value = '';
+      document.getElementById('revokeError').style.display = 'none';
+      modal.classList.add('open');
+    }
+
+    async function confirmRevoke() {
+      const confirmText = document.getElementById('revokeConfirm').value.trim();
+      if (confirmText !== 'REVOQUER') {
+        document.getElementById('revokeError').textContent = 'Tapez exactement "REVOQUER" pour confirmer';
+        document.getElementById('revokeError').style.display = 'block';
+        return;
+      }
+
+      const btn = document.getElementById('revokeConfirmBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Révocation...';
+
+      try {
+        // Note: The license service API doesn't have a revoke endpoint yet
+        // We'll need to call the deactivate endpoint or add a revoke endpoint
+        // For now, show a message
+        throw new Error('Endpoint de révocation non disponible dans l\'API actuelle. Utilisez la base de données directement ou ajoutez l\'endpoint POST /api/licenses/admin/revoke');
+      } catch (e) {
+        document.getElementById('revokeError').textContent = e.message;
+        document.getElementById('revokeError').style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Révoquer';
+      }
+    }
+
+    // ============ ISSUE KEY ============
+    function switchTab(tab) {
+      document.getElementById('tabKeys').style.display = tab === 'keys' ? 'block' : 'none';
+      document.getElementById('tabIssue').style.display = tab === 'issue' ? 'block' : 'none';
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      if (tab === 'keys') loadKeys();
+      // Reset forms
+      document.getElementById('issueForm').reset();
+      setDefaultExpiryDate();
+      document.getElementById('generatedKeyDisplay').style.display = 'none';
+      hideAlert('issueSuccess');
+      hideAlert('issueError');
+    }
+
+    async function submitIssue(e) {
+      e.preventDefault();
+      const btn = document.getElementById('issueSubmitBtn');
+      const customerName = document.getElementById('issueCustomerName').value.trim();
+      const expiresAt = document.getElementById('issueExpiresAt').value;
+      const maxInstallations = parseInt(document.getElementById('issueMaxInstallations').value);
+      const features = Array.from(document.getElementById('issueFeatures').selectedOptions).map(o => o.value);
+
+      if (!customerName || !expiresAt || !features.length) {
+        showAlert('issueError', 'Remplissez tous les champs obligatoires', 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.querySelector('.btn-text').style.display = 'none';
+      btn.querySelector('.spinner').style.display = 'inline-block';
+
+      try {
+        const result = await apiCall('/api/licenses/admin/issue', {
+          method: 'POST',
+          body: JSON.stringify({ customerName, expiresAt, maxInstallations, features })
+        });
+
+        // Display generated key (only shown once!)
+        document.getElementById('generatedKeyValue').textContent = result.key;
+        document.getElementById('generatedKeyInfo').textContent = `Client: ${result.customerName} | Expire: ${formatDate(result.expiresAt)} | ID: ${result.licenseId}`;
+        document.getElementById('generatedKeyDisplay').style.display = 'block';
+        showAlert('issueSuccess', 'Clé générée avec succès ! ⚠️ Copiez-la maintenant, elle ne sera plus affichée.', 'success');
+        hideAlert('issueError');
+        btn.querySelector('.btn-text').textContent = '➕ Générer une autre';
+      } catch (err) {
+        showAlert('issueError', `Erreur: ${err.message}`, 'error');
+        hideAlert('issueSuccess');
+      } finally {
+        btn.disabled = false;
+        btn.querySelector('.btn-text').style.display = 'inline';
+        btn.querySelector('.spinner').style.display = 'none';
+      }
+    }
+
+    // ============ UTILITIES ============
+    function copyKey(licenseId) {
+      const key = allKeys.find(k => k.license_id === licenseId);
+      if (key) {
+        copyToClipboard(key.license_id);
+        showToast(`ID copié: ${licenseId.substring(0, 8)}...`);
+      }
+    }
+
+    function copyToClipboard(text) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('✅ Copié dans le presse-papiers !');
+      }).catch(() => {
+        // Fallback
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('✅ Copié !');
+      });
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('copyToast');
+      toast.textContent = message;
+      toast.style.display = 'block';
+      setTimeout(() => toast.style.display = 'none', 3000);
+    }
+
+    function showAlert(id, message, type) {
+      const el = document.getElementById(id);
+      el.textContent = message;
+      el.className = `alert ${type}`;
+      el.style.display = 'block';
+    }
+
+    function hideAlert(id) {
+      document.getElementById(id).style.display = 'none';
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+      if (id === 'revokeModal') revokingKeyId = null;
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // Close modals on overlay click
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      overlay.addEventListener('click', e => {
+        if (e.target === overlay) overlay.classList.remove('open');
+      });
+    });
+
+    // Escape key to close modals
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+      }
+    });
+  </script>
+</body>
+</html>

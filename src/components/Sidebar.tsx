@@ -3,7 +3,8 @@ import React from 'react';
 import {
   LayoutDashboard, Package, Users, FileText, ShoppingCart,
   Store, Clock, ClipboardCheck, Building2, Wallet,
-  Target, MapPin, Settings, Bell, ShieldCheck
+  Target, MapPin, Settings, Bell, ShieldCheck,
+  UserCheck, Calendar, FileSpreadsheet, Briefcase
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -26,6 +27,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, unr
     { id: 'finances', label: 'Caisse, Dépenses & Chèques', icon: Wallet },
     { id: 'objectifs', label: 'Objectifs & Commissions', icon: Target },
     { id: 'carte', label: 'Carte GPS Tournées', icon: MapPin },
+    { id: 'rh_employes', label: 'Employés', icon: UserCheck },
+    { id: 'rh_conges', label: 'Congés & Absences', icon: Calendar },
+    { id: 'rh_pointages', label: 'Pointages & Heures', icon: Clock },
+    { id: 'rh_paie', label: 'Paie & Export', icon: FileSpreadsheet },
+    { id: 'rh_dashboard', label: 'Tableau de Bord RH', icon: Briefcase },
     { id: 'parametres', label: 'Paramètres & Licence', icon: Settings },
   ];
 

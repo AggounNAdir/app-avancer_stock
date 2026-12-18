@@ -179,3 +179,387 @@ export function fmtDA(val: number | undefined | null): string {
     maximumFractionDigits: 2,
   })} DA`;
 }
+
+// License status types for client
+export interface LicenseStatus {
+  hasLicense: boolean;
+  status: string;
+  expiresAt: number | null;
+  daysRemaining: number | null;
+  isReadOnly: boolean;
+  gracePeriodEndsAt: number | null;
+  features: string[];
+}
+
+export type LicenseStatusValue = 'active' | 'expired' | 'revoked' | 'suspended' | 'pending';
+
+export interface LicenseFeatures {
+  sales: boolean;
+  purchases: boolean;
+  inventory: boolean;
+  accounting: boolean;
+  pos: boolean;
+  multiDepot: boolean;
+  multiCurrency: boolean;
+  advancedReporting: boolean;
+  apiAccess: boolean;
+  [key: string]: boolean;
+}
+
+export interface LicensePayload {
+  iss: 'license-service';
+  sub: string;
+  inst: string;
+  iat: number;
+  exp: number;
+  features: string[];
+  maxInstallations: number;
+  status: LicenseStatusValue;
+}
+
+export interface LicenseState {
+  licenseId: string;
+  installationId: string;
+  payload: LicensePayload;
+  signedToken: string;
+  lastVerifiedAt: number;
+  lastSyncAt: number | null;
+  gracePeriodEndsAt: number | null;
+  isValid: boolean;
+  isReadOnly: boolean;
+  status: LicenseStatusValue;
+}
+
+export interface ActivationRequest {
+  key: string;
+  installationId: string;
+  appVersion: string;
+  hostname?: string;
+}
+
+export interface ActivationResponse {
+  success: boolean;
+  licenseToken?: string;
+  license?: LicensePayload;
+  detail?: string;
+  error?: string;
+  message?: string;
+  code?: string;
+  retryAfter?: number;
+}
+
+export interface LicenseActivationResult {
+  success: boolean;
+  license?: LicenseStatus;
+  detail?: string;
+  error?: string;
+  message?: string;
+  code?: string;
+}
+
+export interface LicenseStatusResponse {
+  licenseId: string;
+  status: LicenseStatusValue;
+  expiresAt: number;
+  features: string[];
+  maxInstallations: number;
+  currentInstallations: number;
+  gracePeriodDays: number;
+}
+
+export interface DeactivationRequest {
+  installationId: string;
+  licenseId: string;
+}
+
+export interface DeactivationResponse {
+  success: boolean;
+  error?: string;
+  code?: string;
+}
+
+export interface SyncResponse {
+  success: boolean;
+  license?: LicenseStatus;
+  detail?: string;
+  error?: string;
+  message?: string;
+}
+
+// ============================================================================
+// API RH
+// ============================================================================
+
+export const rhApi = {
+  // Employés
+  list: (params: { search?: string; statut?: string; departement?: string; page?: number; limit?: number } = {}, token: string) =>
+    apiFetch<EmployesListResponse>('/api/bureau/rh/employes', {
+      token,
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+
+  get: (id: number, token: string) =>
+    apiFetch<Employe>(`/api/bureau/rh/employes/${id}`, { token }),
+
+  create: (data: Partial<Employe>, token: string) =>
+    apiFetch<Employe>('/api/bureau/rh/employes', {
+      token,
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  update: (id: number, data: Partial<Employe>, token: string) =>
+    apiFetch<Employe>(`/api/bureau/rh/employes/${id}`, {
+      token,
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  delete: (id: number, token: string) =>
+    apiFetch<{ success: boolean }>(`/api/bureau/rh/employes/${id}`, {
+      token,
+      method: 'DELETE',
+    }),
+
+  // Types de congés
+  getTypesConge: (token: string) =>
+    apiFetch<TypeConge[]>('/api/bureau/rh/types-conges', { token }),
+
+  // Congés
+  listConges: (params: { employe_id?: number; statut?: string; date_debut?: string; date_fin?: string } = {}, token: string) =>
+    apiFetch<Conge[]>('/api/bureau/rh/conges', {
+      token,
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+
+  createConge: (data: { employe_id: number; type_conge_id: number; date_debut: string; date_fin: string; nombre_jours: number; motif?: string; justificatif_url?: string; remplacant_id?: number }, token: string) =>
+    apiFetch<Conge>('/api/bureau/rh/conges', {
+      token,
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  validerConge: (id: number, action: 'valider' | 'refuser', token: string, motif_refus?: string) =>
+    apiFetch<{ success: boolean }>(`/api/bureau/rh/conges/${id}/valider`, {
+      token,
+      method: 'PUT',
+      body: JSON.stringify({ action, motif_refus }),
+    }),
+
+  // Pointages
+  listPointages: (params: { employe_id?: number; date_debut?: string; date_fin?: string } = {}, token: string) =>
+    apiFetch<Pointage[]>('/api/bureau/rh/pointages', {
+      token,
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+
+  upsertPointage: (data: { employe_id: number; date_pointage: string; heure_entree_matin?: string; heure_sortie_matin?: string; heure_entree_aprem?: string; heure_sortie_aprem?: string; heure_entree_nuit?: string; heure_sortie_nuit?: string; justificatif?: string }, token: string) =>
+    apiFetch<Pointage>('/api/bureau/rh/pointages', {
+      token,
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Export paie
+  exportPaie: (periode: string, format: 'json' | 'csv' = 'json', token: string) =>
+    apiFetch<RHExportPaieResponse>(`/api/bureau/rh/export-paie/${periode}?format=${format}`, { token }),
+
+  // Dashboard RH
+  getDashboard: (token: string) =>
+    apiFetch<RHDashboardResponse>('/api/bureau/rh/dashboard', { token }),
+};
+
+// ============================================================================
+// TYPES RH
+// ============================================================================
+
+export interface Employe {
+  id: number;
+  matricule: string;
+  utilisateur_id: number | null;
+  civilite: string;
+  nom: string;
+  prenom: string;
+  nom_jeune_fille: string | null;
+  date_naissance: string | null;
+  lieu_naissance: string | null;
+  nationalite: string;
+  sexe: 'M' | 'F';
+  situation_familiale: string;
+  nombre_enfants: number;
+  adresse: string | null;
+  code_postal: string | null;
+  ville: string | null;
+  pays: string;
+  telephone: string | null;
+  telephone_urgence: string | null;
+  email_personnel: string | null;
+  email_professionnel: string | null;
+  numero_securite_sociale: string | null;
+  num_cnas: string | null;
+  num_casnos: string | null;
+  rib: string | null;
+  banque: string | null;
+  photo_url: string | null;
+  date_embauche: string;
+  date_fin_essai: string | null;
+  date_fin_contrat: string | null;
+  type_contrat: 'CDI' | 'CDD' | 'Stage' | 'Intérim' | 'Apprentissage' | 'Freelance';
+  statut: 'Actif' | 'En congé' | 'Suspendu' | 'Démissionné' | 'Licencié' | 'Retraité';
+  poste: string;
+  departement: string | null;
+  service: string | null;
+  manager_id: number | null;
+  coefficient: number;
+  categorie_professionnelle: string | null;
+  convention_collective: string | null;
+  salaire_base: number;
+  prime_anciennete: number;
+  prime_responsabilite: number;
+  prime_autre: number;
+  avantages_nature: string | null;
+  mode_paiement: string;
+  jour_paiement: number;
+  contrat_url: string | null;
+  cv_url: string | null;
+  piece_identite_url: string | null;
+  justificatif_domicile_url: string | null;
+  diplome_url: string | null;
+  certificat_medical_url: string | null;
+  cree_par: number | null;
+  cree_le: string;
+  modifie_par: number | null;
+  modifie_le: string | null;
+  supprime_le: string | null;
+  notes: string | null;
+  manager_nom?: string;
+  manager_prenom?: string;
+  utilisateur_username?: string;
+  utilisateur_role?: string;
+  soldes_conges?: SoldeConge[];
+  pointages?: Pointage[];
+  conges?: Conge[];
+}
+
+export interface TypeConge {
+  id: number;
+  code: string;
+  libelle: string;
+  description: string | null;
+  duree_max_jours: number | null;
+  necessite_justificatif: boolean;
+  deductible_annuel: boolean;
+  couleur: string;
+  actif: boolean;
+  ordre: number;
+}
+
+export interface SoldeConge {
+  id: number;
+  employe_id: number;
+  annee: number;
+  type_conge_id: number;
+  acquis: number;
+  pris: number;
+  reporte: number;
+  solde: number;
+  mis_a_jour_le: string;
+  code?: string;
+  libelle?: string;
+  couleur?: string;
+}
+
+export interface Conge {
+  id: number;
+  employe_id: number;
+  type_conge_id: number;
+  date_debut: string;
+  date_fin: string;
+  nombre_jours: number;
+  motif: string | null;
+  justificatif_url: string | null;
+  statut: 'En attente' | 'Validé' | 'Refusé' | 'Annulé';
+  valide_par: number | null;
+  valide_le: string | null;
+  motif_refus: string | null;
+  remplacant_id: number | null;
+  cree_par: number | null;
+  cree_le: string;
+  modifie_par: number | null;
+  modifie_le: string | null;
+  code?: string;
+  libelle?: string;
+  couleur?: string;
+}
+
+export interface Pointage {
+  id: number;
+  employe_id: number;
+  date_pointage: string;
+  heure_entree_matin: string | null;
+  heure_sortie_matin: string | null;
+  heure_entree_aprem: string | null;
+  heure_sortie_aprem: string | null;
+  heure_entree_nuit: string | null;
+  heure_sortie_nuit: string | null;
+  duree_travail_heures: number;
+  heures_supplementaires: number;
+  heures_nuit: number;
+  statut: string;
+  justificatif: string | null;
+  valide_par: number | null;
+  valide_le: string | null;
+  cree_par: number | null;
+  cree_le: string;
+  modifie_par: number | null;
+  modifie_le: string | null;
+}
+
+export interface EmployesListResponse {
+  data: Employe[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface RHExportPaieResponse {
+  periode: string;
+  lignes: Array<{
+    employe_id: number;
+    matricule: string;
+    nom: string;
+    prenom: string;
+    poste: string;
+    departement: string | null;
+    salaire_base: number;
+    prime_anciennete: number;
+    prime_responsabilite: number;
+    prime_autre: number;
+    coefficient: number;
+    mode_paiement: string;
+    rib: string | null;
+    banque: string | null;
+    total_gains: number;
+    total_retenues: number;
+    total_cotisations: number;
+    net_a_payer: number;
+  }>;
+}
+
+export interface RHDashboardResponse {
+  total_employes: number;
+  employes_actifs: number;
+  employes_en_conge: number;
+  conges_en_attente: number;
+  conges_valides_mois: number;
+  pointages_aujourdhui: number;
+  retards_mois: number;
+  absences_mois: number;
+  employes_par_departement: Array<{ departement: string | null; count: number }>;
+  employes_par_statut: Array<{ statut: string; count: number }>;
+  conges_par_type: Array<{ code: string; libelle: string; count: number }>;
+  top_retards: Array<{ employe_id: number; matricule: string; nom: string; prenom: string; count: number }>;
+}
