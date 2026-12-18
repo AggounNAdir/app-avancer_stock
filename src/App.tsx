@@ -34,17 +34,27 @@ import {
   Warehouse,
   X,
   Lock,
+  AlertCircle,
+  CheckCircle,
+  UserCheck,
+  UserCog,
+  Calendar,
+  Clock,
+  FileSpreadsheet,
+  Briefcase as BriefcaseIcon,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { applyTheme, apiFetch, THEMES, THEME_OPTIONS } from './api.ts';
 import type { ThemeKey } from './api.ts';
 import { LanguageSelector, useLanguage } from './i18n.tsx';
 import { detectPortalEntryMode, LoginView } from './components/LoginView.tsx';
+import { FirstActivationView } from './components/FirstActivationView.tsx';
 import type {
   PendingPasswordChange,
   PortalEntryMode,
   SessionState,
 } from './components/LoginView.tsx';
+import type { LicenseStatus } from './api.ts';
 const BureauPageContent = lazy(() =>
   import('./components/BureauPages.tsx').then((m) => ({ default: m.BureauPageContent }))
 );
@@ -147,6 +157,16 @@ const NAV_GROUPS: {
       { icon: History, label: "Journal d'audit", key: 'journal_audit', roles: ['admin'] },
     ],
   },
+  {
+    section: 'Ressources Humaines',
+    items: [
+      { icon: Users, label: 'Employés', key: 'rh_employes', roles: ['admin', 'gestionnaire', 'comptable', 'lecture_seule'] },
+      { icon: Calendar, label: 'Congés & Absences', key: 'rh_conges', roles: ['admin', 'gestionnaire', 'comptable', 'lecture_seule'] },
+      { icon: Clock, label: 'Pointages & Heures', key: 'rh_pointages', roles: ['admin', 'gestionnaire', 'comptable', 'lecture_seule'] },
+      { icon: FileSpreadsheet, label: 'Paie & Export', key: 'rh_paie', roles: ['admin', 'gestionnaire', 'comptable'] },
+      { icon: BriefcaseIcon, label: 'Tableau de Bord RH', key: 'rh_dashboard', roles: ['admin', 'gestionnaire', 'comptable', 'lecture_seule'] },
+    ],
+  },
 ];
 
 const BUREAU_PAGE_KEY = 'gs_active_page_bureau';
@@ -193,6 +213,9 @@ export default function App() {
     const saved = localStorage.getItem('gs_theme');
     return saved === 'clair' || saved === 'bleu_nuit' ? saved : 'clair';
   });
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null);
+  const [licenseLoading, setLicenseLoading] = useState(false);
+  const [showFirstActivation, setShowFirstActivation] = useState(false);
 
   useEffect(() => {
     clearLegacyStoredSessions();
@@ -388,6 +411,27 @@ export default function App() {
     };
   }, [session?.kind]);
 
+  const checkLicenseStatus = async () => {
+    if (licenseLoading) return;
+    setLicenseLoading(true);
+    try {
+      const res = await apiFetch<{ license: LicenseStatus }>('/api/license/status');
+      setLicenseStatus(res.license);
+      setShowFirstActivation(!res.license.hasLicense);
+    } catch {
+      // Ignore errors
+    } finally {
+      setLicenseLoading(false);
+    }
+  };
+
+  // License status is admin-only; check it after authentication.
+  useEffect(() => {
+    if (session?.kind === 'admin') {
+      void checkLicenseStatus();
+    }
+  }, [session]);
+
   if (sessionLoading) {
     return (
       <div className="login-screen">
@@ -397,6 +441,18 @@ export default function App() {
           </p>
         </div>
       </div>
+    );
+  }
+
+  // Show first activation screen if no license and in bureau mode
+  if (showFirstActivation && session?.kind === 'admin' && portalMode === 'bureau') {
+    return (
+      <FirstActivationView
+        onActivated={() => {
+          setShowFirstActivation(false);
+          void checkLicenseStatus();
+        }}
+      />
     );
   }
 
@@ -568,6 +624,45 @@ export default function App() {
           <div style={{ color: 'var(--muted)', marginBottom: 8 }}>
             {t('Rôle :')} {t(session.role)}
           </div>
+
+          {/* License Status for Admin */}
+          {session.kind === 'admin' && licenseStatus && (
+            <div
+              className="license-status-sidebar"
+              style={{
+                marginBottom: 12,
+                padding: 10,
+                borderRadius: 8,
+                background: licenseStatus.isReadOnly
+                  ? 'rgba(245, 158, 11, 0.15)'
+                  : 'rgba(16, 185, 129, 0.15)',
+                border: licenseStatus.isReadOnly
+                  ? '1px solid rgba(245, 158, 11, 0.3)'
+                  : '1px solid rgba(16, 185, 129, 0.3)',
+                color: licenseStatus.isReadOnly ? 'var(--amber)' : 'var(--emerald)',
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                {licenseStatus.isReadOnly ? (
+                  <AlertCircle size={14} />
+                ) : (
+                  <CheckCircle size={14} />
+                )}
+                <span>
+                  {licenseStatus.isReadOnly ? t('Licence : Lecture seule') : t('Licence : Active')}
+                </span>
+              </div>
+              {licenseStatus.daysRemaining !== null && licenseStatus.daysRemaining > 0 && (
+                <div>{t('Expire dans')} {licenseStatus.daysRemaining} {t('jours')}</div>
+              )}
+              {licenseStatus.daysRemaining !== null && licenseStatus.daysRemaining <= 0 && licenseStatus.isReadOnly && (
+                <div style={{ color: 'var(--red-alert)' }}>{t('Licence expirée')}</div>
+              )}
+            </div>
+          )}
+
           <div style={{ marginBottom: 8 }}>
             <PWAInstallButton compact />
           </div>

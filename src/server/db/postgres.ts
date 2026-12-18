@@ -51,6 +51,7 @@ import type {
   MouvementCaisse,
   TransfertCaisse,
 } from '../store.ts';
+import type { LicenseState } from '../license.ts';
 
 let pool: Pool | null = null;
 /** Connexion dédiée qui détient le verrou « instance unique d'écriture ». */
@@ -78,6 +79,7 @@ const TABLES_AUTORISEES = new Set<string>([
   'lots_stock',
   'mouvements_caisse', 'transferts_caisse', 'utilisateurs', 'journal_audit',
   'profils_entreprise',
+  'license_state', 'license_activation_attempts',
 ]);
 
 /**
@@ -201,6 +203,39 @@ CREATE TABLE IF NOT EXISTS app_config (
   key TEXT PRIMARY KEY,
   value JSONB NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS license_state (
+  id INTEGER PRIMARY KEY DEFAULT 1,
+  license_id TEXT NOT NULL,
+  installation_id TEXT NOT NULL,
+  license_token TEXT NOT NULL,
+  license_payload JSONB NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  last_verified_at BIGINT NOT NULL,
+  last_sync_at BIGINT,
+  grace_period_ends_at BIGINT,
+  is_valid BOOLEAN NOT NULL DEFAULT false,
+  is_read_only BOOLEAN NOT NULL DEFAULT true,
+  created_at TEXT NOT NULL DEFAULT (now()::text),
+  updated_at TEXT NOT NULL DEFAULT (now()::text)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_license_state_singleton ON license_state (id);
+CREATE INDEX IF NOT EXISTS idx_license_state_status ON license_state (status);
+CREATE INDEX IF NOT EXISTS idx_license_state_installation ON license_state (installation_id);
+
+CREATE TABLE IF NOT EXISTS license_activation_attempts (
+  id SERIAL PRIMARY KEY,
+  installation_id TEXT NOT NULL,
+  license_key_hash TEXT NOT NULL,
+  ip_address TEXT,
+  success BOOLEAN NOT NULL,
+  error_code TEXT,
+  created_at TEXT NOT NULL DEFAULT (now()::text)
+);
+
+CREATE INDEX IF NOT EXISTS idx_license_activation_attempts_installation ON license_activation_attempts (installation_id);
+CREATE INDEX IF NOT EXISTS idx_license_activation_attempts_created ON license_activation_attempts (created_at);
 
 CREATE TABLE IF NOT EXISTS compteurs (
   prefixe TEXT PRIMARY KEY,
@@ -1600,6 +1635,28 @@ function buildTableData(): Record<
         ])
       ),
     },
+    license_state: {
+      columns: [
+        'id', 'license_id', 'installation_id', 'license_token', 'license_payload',
+        'status', 'last_verified_at', 'last_sync_at', 'grace_period_ends_at',
+        'is_valid', 'is_read_only', 'created_at', 'updated_at'
+      ],
+      rows: store.license ? [[
+        1,
+        store.license.licenseId,
+        store.license.installationId,
+        store.license.signedToken,
+        JSON.stringify(store.license.payload),
+        store.license.status,
+        store.license.lastVerifiedAt,
+        store.license.lastSyncAt ?? null,
+        store.license.gracePeriodEndsAt ?? null,
+        store.license.isValid,
+        store.license.isReadOnly,
+        new Date().toISOString(),
+        new Date().toISOString()
+      ]] : [],
+    },
   };
 }
 
@@ -1609,6 +1666,7 @@ function getConfigEntries(): Record<string, unknown> {
     delai_reservation_commandes_heures: store.delai_reservation_commandes_heures,
     unites_custom: store.unites_custom,
     sequences: store.getSeqSnapshot(),
+    installation_id: store.installation_id,
   };
 }
 
@@ -1944,6 +2002,43 @@ async function hydrateFromPostgres(): Promise<void> {
     if (row.key === 'sequences' && row.value) {
       store.restoreSeqSnapshot(row.value);
     }
+    if (row.key === 'installation_id' && row.value) {
+      store.installation_id = row.value as string;
+    }
+  }
+
+  // Load license state from database
+  try {
+    const licenseResult = await q<{
+      license_id: string;
+      installation_id: string;
+      license_token: string;
+      license_payload: any;
+      status: string;
+      last_verified_at: number;
+      last_sync_at: number | null;
+      grace_period_ends_at: number | null;
+      is_valid: boolean;
+      is_read_only: boolean;
+    }>('SELECT * FROM license_state WHERE id = 1');
+    if (licenseResult.length > 0) {
+      const l = licenseResult[0];
+      const licenseState: LicenseState = {
+        licenseId: l.license_id,
+        installationId: l.installation_id,
+        payload: l.license_payload,
+        signedToken: l.license_token,
+        lastVerifiedAt: Number(l.last_verified_at),
+        lastSyncAt: l.last_sync_at ? Number(l.last_sync_at) : null,
+        gracePeriodEndsAt: l.grace_period_ends_at ? Number(l.grace_period_ends_at) : null,
+        isValid: l.is_valid,
+        isReadOnly: l.is_read_only,
+        status: l.status as LicenseState['status']
+      };
+      store.license = licenseState;
+    }
+  } catch {
+    // Table may not exist yet (migration pending)
   }
 
   // Marques : table dédiée (migration automatique depuis l'ancienne clé app_config.marques_custom)

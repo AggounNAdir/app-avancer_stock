@@ -48,6 +48,7 @@ import { bureauExtrasRouter } from './bureauExtrasApi.ts';
 
 import { periodesRouter, verrouilleurPeriodes } from '../periodes.ts';
 import { auditIntegriteRouter } from '../auditApi.ts';
+import { getPool, isPostgresActive } from '../db/postgres.ts';
 
 export const bureauRouter = express.Router();
 
@@ -3095,6 +3096,559 @@ bureauRouter.get('/statistiques', checkPage('statistiques'), (_req, res) => {
     valeur_stock: Number(valeurStock.toFixed(2)),
     top_produits: topProduits,
   });
+});
+
+// ============================================================================
+// MODULE RH - Employés
+// ============================================================================
+
+bureauRouter.get('/rh/employes', checkPage('rh_employes'), async (req, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { search, statut, departement, page = 1, limit = 50 } = req.query;
+    const offset = (Number(page) - 1) * Number(limit);
+
+    let where = 'WHERE e.supprime_le IS NULL';
+    const params: any[] = [];
+    let paramIdx = 1;
+
+    if (search) {
+      where += ` AND (e.matricule ILIKE $${paramIdx} OR e.nom ILIKE $${paramIdx} OR e.prenom ILIKE $${paramIdx} OR e.email_professionnel ILIKE $${paramIdx})`;
+      params.push(`%${search}%`);
+      paramIdx++;
+    }
+    if (statut) {
+      where += ` AND e.statut = $${paramIdx}`;
+      params.push(statut);
+      paramIdx++;
+    }
+    if (departement) {
+      where += ` AND e.departement = $${paramIdx}`;
+      params.push(departement);
+      paramIdx++;
+    }
+
+    const countResult = await pool.query(`SELECT COUNT(*) FROM employes e ${where}`, params);
+    const total = parseInt(countResult.rows[0].count);
+
+    params.push(Number(limit), offset);
+    const result = await pool.query(
+      `SELECT e.*,
+              m.nom AS manager_nom, m.prenom AS manager_prenom,
+              u.username AS utilisateur_username
+       FROM employes e
+       LEFT JOIN employes m ON m.id = e.manager_id
+       LEFT JOIN utilisateurs u ON u.id = e.utilisateur_id
+       ${where}
+       ORDER BY e.nom, e.prenom
+       LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`,
+      params
+    );
+
+    res.json({ data: result.rows, total, page: Number(page), limit: Number(limit) });
+  } catch (err) {
+    console.error('[RH] Erreur liste employés:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+bureauRouter.get('/rh/employes/:id', checkPage('rh_employes'), async (req, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const result = await pool.query(
+      `SELECT e.*,
+              m.nom AS manager_nom, m.prenom AS manager_prenom,
+              u.username AS utilisateur_username,
+              u.role AS utilisateur_role
+       FROM employes e
+       LEFT JOIN employes m ON m.id = e.manager_id
+       LEFT JOIN utilisateurs u ON u.id = e.utilisateur_id
+       WHERE e.id = $1 AND e.supprime_le IS NULL`,
+      [req.params.id]
+    );
+
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Employé non trouvé' });
+
+    const soldes = await pool.query(
+      `SELECT sc.*, tc.code, tc.libelle, tc.couleur
+       FROM soldes_conges sc
+       JOIN types_conges tc ON tc.id = sc.type_conge_id
+       WHERE sc.employe_id = $1 AND sc.annee = EXTRACT(YEAR FROM CURRENT_DATE)::int`,
+      [req.params.id]
+    );
+
+    const pointages = await pool.query(
+      `SELECT * FROM pointages
+       WHERE employe_id = $1
+       ORDER BY date_pointage DESC LIMIT 30`,
+      [req.params.id]
+    );
+
+    const conges = await pool.query(
+      `SELECT c.*, tc.code, tc.libelle, tc.couleur
+       FROM conges c
+       JOIN types_conges tc ON tc.id = c.type_conge_id
+       WHERE c.employe_id = $1 AND c.statut IN ('En attente', 'Validé')
+       ORDER BY c.date_debut DESC`,
+      [req.params.id]
+    );
+
+    res.json({
+      ...result.rows[0],
+      soldes_conges: soldes.rows,
+      pointages: pointages.rows,
+      conges: conges.rows
+    });
+  } catch (err) {
+    console.error('[RH] Erreur détail employé:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+bureauRouter.post('/rh/employes', checkPage('rh_employes'), async (req: AdminReq, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const {
+      matricule, utilisateur_id, civilite, nom, prenom, nom_jeune_fille,
+      date_naissance, lieu_naissance, nationalite, sexe, situation_familiale,
+      nombre_enfants, adresse, code_postal, ville, pays, telephone,
+      telephone_urgence, email_personnel, email_professionnel,
+      numero_securite_sociale, num_cnas, num_casnos, rib, banque,
+      date_embauche, date_fin_essai, date_fin_contrat, type_contrat, statut,
+      poste, departement, service, manager_id, coefficient,
+      categorie_professionnelle, convention_collective,
+      salaire_base, prime_anciennete, prime_responsabilite, prime_autre,
+      avantages_nature, mode_paiement, jour_paiement
+    } = req.body;
+
+    if (!matricule || !nom || !prenom || !date_embauche || !poste || !type_contrat) {
+      return res.status(400).json({ error: 'Champs obligatoires manquants' });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO employes (
+        matricule, utilisateur_id, civilite, nom, prenom, nom_jeune_fille,
+        date_naissance, lieu_naissance, nationalite, sexe, situation_familiale,
+        nombre_enfants, adresse, code_postal, ville, pays, telephone,
+        telephone_urgence, email_personnel, email_professionnel,
+        numero_securite_sociale, num_cnas, num_casnos, rib, banque,
+        date_embauche, date_fin_essai, date_fin_contrat, type_contrat, statut,
+        poste, departement, service, manager_id, coefficient,
+        categorie_professionnelle, convention_collective,
+        salaire_base, prime_anciennete, prime_responsabilite, prime_autre,
+        avantages_nature, mode_paiement, jour_paiement,
+        cree_par
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42)
+      RETURNING *`,
+      [matricule, utilisateur_id, civilite || 'M.', nom, prenom, nom_jeune_fille,
+        date_naissance, lieu_naissance, nationalite || 'Algérienne', sexe, situation_familiale || 'Célibataire',
+        nombre_enfants || 0, adresse, code_postal, ville, pays || 'Algérie', telephone,
+        telephone_urgence, email_personnel, email_professionnel,
+        numero_securite_sociale, num_cnas, num_casnos, rib, banque,
+        date_embauche, date_fin_essai, date_fin_contrat, type_contrat, statut || 'Actif',
+        poste, departement, service, manager_id, coefficient || 100,
+        categorie_professionnelle, convention_collective,
+        salaire_base || 0, prime_anciennete || 0, prime_responsabilite || 0, prime_autre || 0,
+        avantages_nature, mode_paiement || 'Virement', jour_paiement || 28,
+        req.adminUser?.id]
+    );
+
+    await pool.query(
+      `INSERT INTO soldes_conges (employe_id, annee, type_conge_id, acquis, reporte)
+       SELECT $1, EXTRACT(YEAR FROM CURRENT_DATE)::int, id,
+              CASE WHEN code = 'ANN' THEN 30 ELSE 0 END, 0
+       FROM types_conges WHERE actif = true`,
+      [result.rows[0].id]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (err: any) {
+    if (err.code === '23505') return res.status(409).json({ error: 'Matricule déjà utilisé' });
+    console.error('[RH] Erreur création employé:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+bureauRouter.put('/rh/employes/:id', checkPage('rh_employes'), async (req: AdminReq, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const allowedFields = [
+      'civilite', 'nom', 'prenom', 'nom_jeune_fille', 'date_naissance', 'lieu_naissance',
+      'nationalite', 'sexe', 'situation_familiale', 'nombre_enfants', 'adresse', 'code_postal',
+      'ville', 'pays', 'telephone', 'telephone_urgence', 'email_personnel', 'email_professionnel',
+      'numero_securite_sociale', 'num_cnas', 'num_casnos', 'rib', 'banque',
+      'date_fin_essai', 'date_fin_contrat', 'type_contrat', 'statut', 'poste', 'departement',
+      'service', 'manager_id', 'coefficient', 'categorie_professionnelle', 'convention_collective',
+      'salaire_base', 'prime_anciennete', 'prime_responsabilite', 'prime_autre',
+      'avantages_nature', 'mode_paiement', 'jour_paiement', 'notes'
+    ];
+
+    const updates: string[] = [];
+    const values: any[] = [];
+    let paramIdx = 1;
+
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updates.push(`${field} = $${paramIdx}`);
+        values.push(req.body[field]);
+        paramIdx++;
+      }
+    }
+
+    if (updates.length === 0) return res.status(400).json({ error: 'Aucun champ à modifier' });
+
+    updates.push(`modifie_par = $${paramIdx}`);
+    values.push(req.adminUser?.id);
+    paramIdx++;
+    updates.push(`modifie_le = now()`);
+
+    values.push(req.params.id);
+
+    const result = await pool.query(
+      `UPDATE employes SET ${updates.join(', ')} WHERE id = $${paramIdx} AND supprime_le IS NULL RETURNING *`,
+      values
+    );
+
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Employé non trouvé' });
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('[RH] Erreur modification employé:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+bureauRouter.delete('/rh/employes/:id', checkPage('rh_employes'), async (req: AdminReq, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const result = await pool.query(
+      `UPDATE employes SET supprime_le = now(), modifie_par = $1, modifie_le = now()
+       WHERE id = $2 AND supprime_le IS NULL RETURNING id`,
+      [req.adminUser?.id, req.params.id]
+    );
+
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Employé non trouvé' });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[RH] Erreur suppression employé:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Types de congés
+bureauRouter.get('/rh/types-conges', checkPage('rh_conges'), async (_req, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+    const result = await pool.query('SELECT * FROM types_conges WHERE actif = true ORDER BY ordre');
+    res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Congés - Liste
+bureauRouter.get('/rh/conges', checkPage('rh_conges'), async (req, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { employe_id, statut, date_debut, date_fin, page = 1, limit = 50 } = req.query;
+    const offset = (Number(page) - 1) * Number(limit);
+
+    let where = 'WHERE 1=1';
+    const params: any[] = [];
+    let paramIdx = 1;
+
+    if (employe_id) { where += ` AND c.employe_id = $${paramIdx}`; params.push(employe_id); paramIdx++; }
+    if (statut) { where += ` AND c.statut = $${paramIdx}`; params.push(statut); paramIdx++; }
+    if (date_debut) { where += ` AND c.date_fin >= $${paramIdx}`; params.push(date_debut); paramIdx++; }
+    if (date_fin) { where += ` AND c.date_debut <= $${paramIdx}`; params.push(date_fin); paramIdx++; }
+
+    const countResult = await pool.query(`SELECT COUNT(*) FROM conges c ${where}`, params);
+    const total = parseInt(countResult.rows[0].count);
+
+    params.push(Number(limit), offset);
+    const result = await pool.query(
+      `SELECT c.*, e.matricule, e.nom, e.prenom, e.poste, e.departement,
+              tc.code AS type_code, tc.libelle AS type_libelle, tc.couleur,
+              v.nom AS valide_nom, v.prenom AS valide_prenom
+       FROM conges c
+       JOIN employes e ON e.id = c.employe_id
+       JOIN types_conges tc ON tc.id = c.type_conge_id
+       LEFT JOIN utilisateurs v ON v.id = c.valide_par
+       ${where}
+       ORDER BY c.cree_le DESC
+       LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`,
+      params
+    );
+
+    res.json({ data: result.rows, total, page: Number(page), limit: Number(limit) });
+  } catch (err) {
+    console.error('[RH] Erreur liste congés:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Créer demande congé
+bureauRouter.post('/rh/conges', checkPage('rh_conges'), async (req: AdminReq, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { employe_id, type_conge_id, date_debut, date_fin, nombre_jours, motif, justificatif_url, remplacant_id } = req.body;
+
+    if (!employe_id || !type_conge_id || !date_debut || !date_fin || !nombre_jours) {
+      return res.status(400).json({ error: 'Champs obligatoires manquants' });
+    }
+
+    const typeConge = await pool.query('SELECT deductible_annuel FROM types_conges WHERE id = $1', [type_conge_id]);
+    if (typeConge.rows[0]?.deductible_annuel) {
+      const solde = await pool.query(
+        `SELECT solde FROM soldes_conges
+         WHERE employe_id = $1 AND type_conge_id = $2 AND annee = EXTRACT(YEAR FROM $3)::int`,
+        [employe_id, type_conge_id, date_debut]
+      );
+      if (solde.rows[0] && Number(solde.rows[0].solde) < Number(nombre_jours)) {
+        return res.status(400).json({ error: 'Solde de congés insuffisant' });
+      }
+    }
+
+    const result = await pool.query(
+      `INSERT INTO conges (employe_id, type_conge_id, date_debut, date_fin, nombre_jours, motif, justificatif_url, remplacant_id, cree_par)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [employe_id, type_conge_id, date_debut, date_fin, nombre_jours, motif, justificatif_url, remplacant_id, req.adminUser?.id]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error('[RH] Erreur création congé:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Valider/Refuser congé
+bureauRouter.put('/rh/conges/:id/valider', checkPage('rh_conges'), async (req: AdminReq, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { action, motif_refus } = req.body;
+    const congeId = req.params.id;
+
+    if (!['valider', 'refuser'].includes(action)) {
+      return res.status(400).json({ error: 'Action invalide' });
+    }
+
+    const conge = await pool.query('SELECT * FROM conges WHERE id = $1', [congeId]);
+    if (conge.rows.length === 0) return res.status(404).json({ error: 'Congé non trouvé' });
+    if (conge.rows[0].statut !== 'En attente') return res.status(400).json({ error: 'Congé déjà traité' });
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      if (action === 'valider') {
+        await client.query(
+          `UPDATE conges SET statut = 'Validé', valide_par = $1, valide_le = now() WHERE id = $2`,
+          [req.adminUser?.id, congeId]
+        );
+
+        const tc = await client.query('SELECT deductible_annuel FROM types_conges WHERE id = (SELECT type_conge_id FROM conges WHERE id = $1)', [congeId]);
+        if (tc.rows[0]?.deductible_annuel) {
+          await client.query(
+            `UPDATE soldes_conges SET pris = pris + $1, mis_a_jour_le = now()
+             WHERE employe_id = $2 AND type_conge_id = (SELECT type_conge_id FROM conges WHERE id = $3)
+             AND annee = EXTRACT(YEAR FROM (SELECT date_debut FROM conges WHERE id = $3))::int`,
+            [conge.rows[0].nombre_jours, conge.rows[0].employe_id, congeId]
+          );
+        }
+      } else {
+        await client.query(
+          `UPDATE conges SET statut = 'Refusé', valide_par = $1, valide_le = now(), motif_refus = $2 WHERE id = $3`,
+          [req.adminUser?.id, motif_refus, congeId]
+        );
+      }
+
+      await client.query('COMMIT');
+      res.json({ success: true });
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    console.error('[RH] Erreur validation congé:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Pointages
+bureauRouter.get('/rh/pointages', checkPage('rh_pointages'), async (req, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { employe_id, date_debut, date_fin, page = 1, limit = 100 } = req.query;
+    const offset = (Number(page) - 1) * Number(limit);
+
+    let where = 'WHERE 1=1';
+    const params: any[] = [];
+    let paramIdx = 1;
+
+    if (employe_id) { where += ` AND p.employe_id = $${paramIdx}`; params.push(employe_id); paramIdx++; }
+    if (date_debut) { where += ` AND p.date_pointage >= $${paramIdx}`; params.push(date_debut); paramIdx++; }
+    if (date_fin) { where += ` AND p.date_pointage <= $${paramIdx}`; params.push(date_fin); paramIdx++; }
+
+    const countResult = await pool.query(`SELECT COUNT(*) FROM pointages p ${where}`, params);
+    const total = parseInt(countResult.rows[0].count);
+
+    params.push(Number(limit), offset);
+    const result = await pool.query(
+      `SELECT p.*, e.matricule, e.nom, e.prenom, e.poste
+       FROM pointages p
+       JOIN employes e ON e.id = p.employe_id
+       ${where}
+       ORDER BY p.date_pointage DESC, e.nom
+       LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`,
+      params
+    );
+
+    res.json({ data: result.rows, total, page: Number(page), limit: Number(limit) });
+  } catch (err) {
+    console.error('[RH] Erreur liste pointages:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Créer/Modifier pointage
+bureauRouter.post('/rh/pointages', checkPage('rh_pointages'), async (req: AdminReq, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { employe_id, date_pointage, heure_entree_matin, heure_sortie_matin,
+            heure_entree_aprem, heure_sortie_aprem, heure_entree_nuit, heure_sortie_nuit,
+            justificatif } = req.body;
+
+    if (!employe_id || !date_pointage) {
+      return res.status(400).json({ error: 'Employé et date obligatoires' });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO pointages (employe_id, date_pointage, heure_entree_matin, heure_sortie_matin,
+        heure_entree_aprem, heure_sortie_aprem, heure_entree_nuit, heure_sortie_nuit, justificatif, cree_par)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       ON CONFLICT (employe_id, date_pointage) DO UPDATE SET
+        heure_entree_matin = EXCLUDED.heure_entree_matin,
+        heure_sortie_matin = EXCLUDED.heure_sortie_matin,
+        heure_entree_aprem = EXCLUDED.heure_entree_aprem,
+        heure_sortie_aprem = EXCLUDED.heure_sortie_aprem,
+        heure_entree_nuit = EXCLUDED.heure_entree_nuit,
+        heure_sortie_nuit = EXCLUDED.heure_sortie_nuit,
+        justificatif = EXCLUDED.justificatif,
+        modifie_par = EXCLUDED.modifie_par,
+        modifie_le = now()
+       RETURNING *`,
+      [employe_id, date_pointage, heure_entree_matin, heure_sortie_matin,
+       heure_entree_aprem, heure_sortie_aprem, heure_entree_nuit, heure_sortie_nuit,
+       justificatif, req.adminUser?.id]
+    );
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('[RH] Erreur pointage:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Export paie
+bureauRouter.get('/rh/export-paie/:periode', checkPage('rh_paie'), async (req, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { periode } = req.params;
+    const { format = 'json' } = req.query;
+
+    const result = await pool.query(
+      `SELECT * FROM v_paie_mensuelle WHERE periode = $1 ORDER BY nom, prenom`,
+      [periode]
+    );
+
+    if (format === 'csv') {
+      const headers = [
+        'Matricule', 'Nom', 'Prénom', 'Poste', 'Département',
+        'Salaire Base', 'Prime Ancienneté', 'Prime Responsabilité', 'Prime Autre',
+        'Total Gains', 'Total Retenues', 'Total Cotisations', 'Net à Payer',
+        'Mode Paiement', 'RIB', 'Banque'
+      ];
+      const rows = result.rows.map(r => [
+        r.matricule, r.nom, r.prenom, r.poste, r.departement,
+        r.salaire_base, r.prime_anciennete, r.prime_responsabilite, r.prime_autre,
+        r.total_gains, r.total_retenues, r.total_cotisations, r.net_a_payer,
+        r.mode_paiement, r.rib, r.banque
+      ]);
+      const csv = [headers.join(';'), ...rows.map(r => r.join(';'))].join('\n');
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="paie_${periode}.csv"`);
+      return res.send(csv);
+    }
+
+    res.json(result.rows);
+  } catch (err) {
+    console.error('[RH] Erreur export paie:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Dashboard RH - Stats
+bureauRouter.get('/rh/dashboard', checkPage('rh_dashboard'), async (req, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const [
+      totalEmployes,
+      employesActifs,
+      congesEnAttente,
+      congesCeMois,
+      pointagesAujourdhui,
+      employesParDept,
+      alertesPaie
+    ] = await Promise.all([
+      pool.query(`SELECT COUNT(*) FROM employes WHERE supprime_le IS NULL`),
+      pool.query(`SELECT COUNT(*) FROM employes WHERE statut = 'Actif' AND supprime_le IS NULL`),
+      pool.query(`SELECT COUNT(*) FROM conges WHERE statut = 'En attente'`),
+      pool.query(`SELECT COUNT(*) FROM conges WHERE date_debut <= CURRENT_DATE + INTERVAL '30 days' AND date_fin >= CURRENT_DATE AND statut = 'Validé'`),
+      pool.query(`SELECT COUNT(*) FROM pointages WHERE date_pointage = CURRENT_DATE`),
+      pool.query(`SELECT departement, COUNT(*) as count FROM employes WHERE supprime_le IS NULL AND departement IS NOT NULL GROUP BY departement ORDER BY count DESC`),
+      pool.query(`SELECT COUNT(*) FROM employes WHERE salaire_base = 0 AND statut = 'Actif' AND supprime_le IS NULL`)
+    ]);
+
+    res.json({
+      totalEmployes: parseInt(totalEmployes.rows[0].count),
+      employesActifs: parseInt(employesActifs.rows[0].count),
+      congesEnAttente: parseInt(congesEnAttente.rows[0].count),
+      congesCeMois: parseInt(congesCeMois.rows[0].count),
+      pointagesAujourdhui: parseInt(pointagesAujourdhui.rows[0].count),
+      employesParDept: employesParDept.rows,
+      alertesPaie: parseInt(alertesPaie.rows[0].count)
+    });
+  } catch (err) {
+    console.error('[RH] Erreur dashboard:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
 });
 
 bureauRouter.use(depotsCaissesRouter);

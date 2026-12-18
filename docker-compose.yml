@@ -34,7 +34,7 @@ services:
       API_ENV: "production"
       API_SECRET_KEY: "${API_SECRET_KEY:?API_SECRET_KEY manquant, definissez-le dans le fichier .env (32 caracteres minimum)}"
       API_TOKEN_EXPIRE_MINUTES: "${API_TOKEN_EXPIRE_MINUTES:-480}"
-      API_CORS_ORIGINS: "${API_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
+      API_CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:3003,http://127.0.0.1:3003"
       PRIX_MARGE_MIN_PCT: "${PRIX_MARGE_MIN_PCT:-0}"
       PRIX_CONTROLE_COMMANDES: "${PRIX_CONTROLE_COMMANDES:-enforce}"
       PG_REQUIRED: "true"
@@ -49,6 +49,14 @@ services:
       PGPASSWORD: "${PGPASSWORD:?PGPASSWORD manquant, definissez-le dans le fichier .env}"
       PGDATABASE: "${PGDATABASE:-gestion_stock}"
       INITIAL_ADMIN_PASSWORD: "${INITIAL_ADMIN_PASSWORD:?INITIAL_ADMIN_PASSWORD manquant, definissez-le dans le fichier .env}"
+      # License service configuration
+      LICENSE_SERVICE_URL: ""
+      LICENSE_PUBLIC_KEY: "${LICENSE_PUBLIC_KEY:-}"
+      LICENSE_PUBLIC_KEY_B64: "${LICENSE_PUBLIC_KEY_B64:-}"
+      LICENSE_PRIVATE_KEY_B64: "${LICENSE_PRIVATE_KEY_B64:-}"
+      LICENSE_ADMIN_TOKEN: "${LICENSE_ADMIN_TOKEN:-}"
+      LICENSE_GRACE_DAYS: "${LICENSE_GRACE_DAYS:-14}"
+      LICENSE_CHECK_INTERVAL_HOURS: "${LICENSE_CHECK_INTERVAL_HOURS:-24}"
 
   # Sauvegarde quotidienne chiffrée + rotation + copie hors serveur + test de restauration hebdomadaire.
   backup:

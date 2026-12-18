@@ -1,7 +1,8 @@
 import { translateStatic } from '../i18n.tsx';
 import React, { useState, useEffect } from 'react';
-import { Settings, Shield, Download, Save, RefreshCw, Database } from 'lucide-react';
+import { Settings, Shield, Download, Save, RefreshCw, Database, KeyRound } from 'lucide-react';
 import { StoreData } from '../types';
+import { LicenseActivationView } from './LicenseActivationView.tsx';
 
 interface ParametresViewProps {
   data: StoreData;
@@ -12,7 +13,6 @@ export const ParametresView: React.FC<ParametresViewProps> = ({ data, onRefresh 
   const [backups, setBackups] = useState<any[]>([]);
   const [backupConfig, setBackupConfig] = useState(data.backup_config);
   const [profilDevis, setProfilDevis] = useState(data.profils_entreprise.devis);
-  const [licenseKey, setLicenseKey] = useState(data.license.cle);
   const [baremesTimbre, setBaremesTimbre] = useState<any[]>([]);
   const [baremeError, setBaremeError] = useState('');
   const [baremeForm, setBaremeForm] = useState({
@@ -121,26 +121,6 @@ export const ParametresView: React.FC<ParametresViewProps> = ({ data, onRefresh 
     }
   };
 
-  const activateLicense = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await fetch('/api/bureau/config/license', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          cle: licenseKey,
-          client_nom: 'SARL CLIENT OFFICIEL ACTIF',
-          date_expiration: '2028-12-31'
-        })
-      });
-      if (res.ok) {
-        alert('Licence activée avec succès !');
-        onRefresh();
-      }
-    } catch (err: any) {
-      alert(err.message);
-    }
-  };
 
   return (
     <div className="space-y-6 animate-in fade-in max-w-5xl mx-auto">
@@ -152,27 +132,8 @@ export const ParametresView: React.FC<ParametresViewProps> = ({ data, onRefresh 
       {/* Licence Card */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
         <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
-          <Shield className="w-5 h-5 text-indigo-600" /> {" "}{translateStatic("Gestion de Licence Logiciel (Client)")}</h3>
-        <form onSubmit={activateLicense} className="flex gap-4">
-          <input
-            type="text"
-            value={licenseKey}
-            onChange={e => setLicenseKey(e.target.value)}
-            placeholder={translateStatic("Clé d'activation (ex: GSKEY-...)")}
-            className="flex-1 p-2.5 border border-slate-200 rounded-xl font-mono text-sm"
-            required
-          />
-          <button
-            type="submit"
-            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow-md"
-          >
-            {translateStatic("Activer la Licence")}</button>
-        </form>
-        <div className="text-xs text-slate-500">
-          {translateStatic("Statut:")}{" "}<strong className={data.license.est_valide ? 'text-emerald-600' : 'text-red-600'}>
-            {data.license.est_valide ? `Valide (${data.license.jours_restants} jours restants)` : 'Expirée ou Invalide'}
-          </strong>
-        </div>
+          <KeyRound className="w-5 h-5 text-indigo-600" /> {" "}{translateStatic("Gestion de Licence Commerciale")}</h3>
+        <LicenseActivationView onActivated={onRefresh} />
       </div>
 
       {/* Company Profile Edit */}

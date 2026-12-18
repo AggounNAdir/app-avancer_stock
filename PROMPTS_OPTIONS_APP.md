@@ -132,7 +132,9 @@ Ajoute des notifications en temps réel côté bureau lorsque de nouvelles comma
 
 ### 5.1 Gestion de Licence & Clé d'Activation (Pour Déploiement Client)
 ```text
-Ajoute un système de gestion de licence locale pour protéger la distribution commerciale du logiciel chez mes clients :
-- Backend (`src/server/license.ts`, `postgres.ts`) : vérifie une clé de licence signée HMAC-SHA256 (stockée dans `app_config` ou variable d'environnement `APP_LICENSE_KEY`) contenant : nom du client licencié, date d'expiration, nombre max d'utilisateurs et signature.
-- Ajoute un mode période d'essai (ex: 14 jours) puis restriction en lecture seule ou écran d'activation si expirée, tout en permettant à un administrateur de saisir une nouvelle clé d'activation depuis *Profils Entreprise* (et un script CLI `scripts/generate-license.ts` hors conteneur pour me permettre de générer des clés pour mes clients).
+Ajoute un système centralisé de gestion de licences pour protéger la distribution commerciale du logiciel chez mes clients :
+- Le service central PostgreSQL émet et suit les clés d'activation ; les licences activées sont signées avec une clé privée Ed25519, vérifiée par les installations clientes avec la clé publique.
+- Le CLI `scripts/generate-license.ts` contacte le service central, crée une clé d'activation liée au client, à la date d'expiration et au nombre maximal d'installations, puis affiche la clé une seule fois.
+- La clé privée et le jeton d'émission restent uniquement côté développeur/service central ; les installations clientes reçoivent uniquement l'URL du service et la clé publique.
+- Ajoute une période de grâce puis le mode lecture seule, et l'écran d'activation dans l'application cliente.
 ```

@@ -1,5 +1,6 @@
 {
     "terminal.integrated.commandsToSkipShell": [
         "terminal.integrated.readOnly"
-    ]
+    ],
+    "python.terminal.useEnvFile": true
 }

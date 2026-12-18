@@ -13,7 +13,10 @@
     "backup": "node --import tsx scripts/backup.ts",
     "backup:verify": "node --import tsx scripts/backup.ts --verify",
     "restore": "node --import tsx scripts/restore.ts",
-    "audit:verify": "node --import tsx scripts/verifier-audit.ts"
+    "audit:verify": "node --import tsx scripts/verifier-audit.ts",
+    "license:keys": "node --import tsx scripts/generate-license-signing-keys.ts",
+    "license:issue": "node --import tsx scripts/generate-license.ts",
+    "license:admin": "node license-admin-server.js"
   },
   "dependencies": {
     "@types/leaflet": "^1.9.22",

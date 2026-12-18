@@ -24,6 +24,8 @@ import { chargerPeriodes } from './src/server/periodes.ts';
 import { attendreRechargement, mutationsTransactionnelles, nbEcrituresEnAttente } from './src/server/mutations.ts';
 import { portalRouter } from './src/server/routes/portalApi.ts';
 import { bureauRouter } from './src/server/routes/bureauApi.ts';
+import { licenseRouter, licenseGuard, loadLicenseFromDatabase, startLicensePeriodicCheck } from './src/server/routes/licenseApi.ts';
+import { licenseServiceRouter } from './src/server/routes/licenseServiceApi.ts';
 import { StockInsuffisantError } from './src/server/stock.ts';
 import {
   NumerotationDepasseeError,
@@ -37,6 +39,7 @@ async function startServer() {
   await initPostgresStore();
   await activerPersistanceSecurite();
   await chargerPeriodes();
+  await loadLicenseFromDatabase();
 
   const app = express();
   app.disable('x-powered-by');
@@ -180,6 +183,14 @@ async function startServer() {
   // Numérotation sans trou : les numéros alloués par une requête en échec sont rendus.
   app.use('/api', suiviNumerosMiddleware);
 
+  // License routes (no license check required for activation)
+  app.use('/api/licenses', licenseServiceRouter);
+  app.use('/api/license', licenseRouter);
+
+  // License guard for protected routes
+  app.use('/api/bureau', licenseGuard);
+  app.use('/api/portal', licenseGuard);
+
   // Bureau desktop-migrated API
   app.use('/api/bureau', bureauRouter);
 
@@ -304,6 +315,9 @@ async function startServer() {
       `[Gestion de Stock] Serveur démarré sur http://0.0.0.0:${PORT}`
     );
   });
+
+  // Start periodic license check
+  startLicensePeriodicCheck();
 
   // Arrêt propre : on termine les requêtes, on vide les files d'écriture, on rend le verrou PostgreSQL.
   let arret = false;

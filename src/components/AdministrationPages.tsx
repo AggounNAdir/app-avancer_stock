@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   FileText,
   Globe,
+  KeyRound,
   Link2,
   Printer,
   Receipt,
@@ -15,9 +16,12 @@ import {
   ShieldCheck,
   Tag,
   Trash2,
+  AlertCircle,
+  CheckCircle,
+  Loader2,
 } from 'lucide-react';
 import { apiFetch, THEMES, THEME_OPTIONS } from '../api.ts';
-import type { ThemeKey } from '../api.ts';
+import type { ThemeKey, LicenseStatus, LicenseActivationResult, SyncResponse } from '../api.ts';
 
 function downloadCsv(content: string, filename: string) {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
@@ -549,6 +553,28 @@ export function ProfilDocsAndSystemSection({
     clear_transactions: true,
   });
 
+  // License activation state
+  const [licenseModal, setLicenseModal] = useState(false);
+  const [licenseKey, setLicenseKey] = useState('');
+  const [licenseLoading, setLicenseLoading] = useState(false);
+  const [licenseError, setLicenseError] = useState<string | null>(null);
+  const [licenseSuccess, setLicenseSuccess] = useState<string | null>(null);
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null);
+
+  // Key Management State
+  const [showKeyManagementModal, setShowKeyManagementModal] = useState(false);
+  const [clients, setClients] = useState<any[]>([]);
+  const [selectedClient, setSelectedClient] = useState<string | null>(null);
+  const [selectedClientName, setSelectedClientName] = useState<string>('');
+  const [isLoadingClients, setIsLoadingClients] = useState(false);
+  const [errorClients, setErrorClients] = useState<string | null>(null);
+  const [expiryDate, setExpiryDate] = useState('');
+  const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
+  const DEFAULT_FEATURES = ['sales', 'purchases', 'inventory', 'accounting', 'pos', 'multiDepot', 'multiCurrency', 'advancedReporting', 'apiAccess'];
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generatedKey, setGeneratedKey] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
   // État Sauvegarde & Restauration
   const [backups, setBackups] = useState<BackupFileItem[]>([]);
   const [pgActive, setPgActive] = useState<boolean | null>(null);
@@ -593,6 +619,21 @@ export function ProfilDocsAndSystemSection({
     apiFetch<{ delai_heures: number }>('/api/bureau/reservation-commandes', { token })
       .then((res) => setReservationDelay(res.delai_heures))
       .catch((err) => onError(err instanceof Error ? err.message : 'Erreur de chargement du délai de réservation'));
+
+    // Load clients for key management
+    setIsLoadingClients(true);
+    apiFetch<any[]>('/api/bureau/utilisateurs', { token })
+      .then((res) => {
+        setClients(Array.isArray(res) ? res : []);
+        setIsLoadingClients(false);
+      })
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.toLowerCase().includes('administrateur') || msg.toLowerCase().includes('refusé')) {
+          setErrorClients(translateStatic("Accès refusé - droits administrateur requis"));
+        }
+        setIsLoadingClients(false);
+      });
     loadBackups();
   }, [token]);
 
@@ -688,6 +729,144 @@ export function ProfilDocsAndSystemSection({
     } finally {
       setWipeBusy(false);
     }
+  };
+
+  // License activation handlers
+  const handleLicenseActivate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLicenseError(null);
+    setLicenseSuccess(null);
+    setLicenseLoading(true);
+    try {
+      const res = await apiFetch<LicenseActivationResult>('/api/license/activate', {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ key: licenseKey.trim().toUpperCase() }),
+      });
+      if (res.success) {
+        setLicenseSuccess(res.message || 'Licence activée avec succès.');
+        setLicenseKey('');
+        if (res.license) {
+          setLicenseStatus(res.license);
+        }
+      } else {
+        setLicenseError(res.detail || res.error || 'Échec de l\'activation.');
+      }
+    } catch (err: any) {
+      setLicenseError(err.message || 'Erreur de connexion au service de licence.');
+    } finally {
+      setLicenseLoading(false);
+    }
+  };
+
+  const handleLicenseDeactivate = async () => {
+    if (!licenseStatus) return;
+    if (!window.confirm(translateStatic('Êtes-vous sûr de vouloir désactiver cette installation ?'))) return;
+    setLicenseLoading(true);
+    try {
+      const res = await apiFetch<{ success: boolean; detail?: string }>('/api/license/deactivate', {
+        method: 'POST',
+        token,
+      });
+      if (res.success) {
+        setLicenseSuccess(translateStatic('Installation désactivée.'));
+        setLicenseStatus(null);
+      } else {
+        setLicenseError(res.detail || translateStatic('Échec de la désactivation.'));
+      }
+    } catch (err: any) {
+      setLicenseError(err.message || translateStatic('Erreur lors de la désactivation.'));
+    } finally {
+      setLicenseLoading(false);
+    }
+  };
+
+  // Handle Generate Key
+  const handleGenerateKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorClients(null);
+    setIsGenerating(true);
+    setMessage(null);
+
+    // Collect selected features
+    const featuresList = Array.from(
+      (document.getElementById('key-features-select') as HTMLSelectElement).selectedOptions
+    ).map((opt) => opt.value);
+
+    // Get customer name from selected client
+    const selectedClientData = clients.find(c => c.id === selectedClient);
+    const customerName = selectedClientData?.nom_complet || selectedClientData?.username || selectedClientName || 'Client';
+
+    try {
+      const res = await apiFetch<{ key: string; licenseId: string }>('/api/licenses/admin/issue', {
+        method: 'POST',
+        token,
+        body: JSON.stringify({
+          customerName,
+          expiresAt: expiryDate,
+          maxInstallations: 1,
+          features: featuresList.length > 0 ? featuresList : DEFAULT_FEATURES,
+        }),
+      });
+
+      if (res.key && res.licenseId) {
+        setGeneratedKey(res.key);
+        setMessage(translateStatic("Clé générée et attribuée au client"));
+      } else {
+        setErrorClients(translateStatic("Échec de la génération de clé"));
+      }
+    } catch (err: any) {
+      setErrorClients(err.message || translateStatic("Erreur de connexion au service de licence"));
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleLicenseSync = async () => {
+    if (!licenseStatus) return;
+    setLicenseLoading(true);
+    try {
+      const res = await apiFetch<SyncResponse>('/api/license/sync', {
+        method: 'POST',
+        token,
+      });
+      if (res.success) {
+        setLicenseStatus(res.license ?? null);
+        setLicenseSuccess(res.message ?? '');
+      } else {
+        setLicenseError(res.detail || res.error || translateStatic('Échec de la synchronisation.'));
+      }
+    } catch (err: any) {
+      setLicenseError(err.message || translateStatic('Erreur lors de la synchronisation.'));
+    } finally {
+      setLicenseLoading(false);
+    }
+  };
+
+  const openLicenseModal = async () => {
+    // Fetch current status when opening modal
+    try {
+      const res = await apiFetch<{ license: LicenseStatus }>('/api/license/status');
+      setLicenseStatus(res.license);
+    } catch {
+      // Ignore
+    }
+    setLicenseModal(true);
+    setLicenseKey('');
+    setLicenseError(null);
+    setLicenseSuccess(null);
+  };
+
+  const openKeyManagementModal = async () => {
+    // Set default expiry to tomorrow
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 365);
+    setExpiryDate(tomorrow.toISOString().split('T')[0]);
+
+    // Set default features
+    setSelectedFeatures(DEFAULT_FEATURES);
+
+    setShowKeyManagementModal(true);
   };
 
   const handleCreateServerBackup = async () => {
@@ -1081,6 +1260,16 @@ export function ProfilDocsAndSystemSection({
       <div className="card" style={{ borderColor: 'var(--red)' }}>
         <h3 className="icon-inline" style={{ marginTop: 0, color: 'var(--red)' }}>
           <AlertTriangle size={17} strokeWidth={1.9} /> {" "}{translateStatic("Maintenance Système")}</h3>
+          <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-accent"
+              style={{ marginBottom: 4 }}
+              onClick={openKeyManagementModal}
+            >
+              <KeyRound size={14} strokeWidth={1.5} /> {" "}{translateStatic("Gérer les Clés d'Activation")}
+            </button>
+          </div>
         <p style={{ color: 'var(--muted)', fontSize: 12 }}>
           {translateStatic("Remettez à zéro uniquement les opérations, ou supprimez l'ensemble des données de test (produits, clients, fournisseurs, commandes et bons de vente) tout en conservant votre profil entreprise et vos comptes utilisateurs.")}</p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -1156,6 +1345,269 @@ export function ProfilDocsAndSystemSection({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* License Activation Modal */}
+       {/* Add License Management Trigger Button in Admin Dashboard */}
+      {showKeyManagementModal && (
+        <div className="modal-backdrop">
+          <div className="modal-panel" style={{ maxWidth: 480 }}>
+            <h3 style={{ marginTop: 0 }}>
+              <KeyRound size={18} strokeWidth={1.8} style={{ color: 'var(--accent)' }} /> {" "}
+              {translateStatic("Activation de la Licence")}
+            </h3>
+            <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+              {translateStatic("Entrez votre clé d'activation pour débloquer toutes les fonctionnalités de l'application.")}
+            </p>
+            {licenseError && (
+              <div className="alert-box alert-error" style={{ marginBottom: 12 }}>
+                {licenseError}
+              </div>
+            )}
+            {licenseSuccess && (
+              <div className="alert-box alert-success" style={{ marginBottom: 12 }}>
+                {licenseSuccess}
+              </div>
+            )}
+            <form onSubmit={handleLicenseActivate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="form-field">
+                <label>{translateStatic("Clé d'Activation")}</label>
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="GSKEY-XXXX-XXXX-XXXX"
+                  value={licenseKey}
+                  onChange={(e) => setLicenseKey(e.target.value.toUpperCase())}
+                  style={{ textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'monospace' }}
+                  autoComplete="off"
+                  required
+                  disabled={licenseLoading}
+                />
+              </div>
+              {licenseStatus && (
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 8,
+                    background: licenseStatus.isReadOnly
+                      ? 'rgba(245, 158, 11, 0.15)'
+                      : 'rgba(16, 185, 129, 0.15)',
+                    border: licenseStatus.isReadOnly
+                      ? '1px solid rgba(245, 158, 11, 0.3)'
+                      : '1px solid rgba(16, 185, 129, 0.3)',
+                    color: licenseStatus.isReadOnly ? 'var(--amber)' : 'var(--emerald)',
+                    fontSize: 12,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                    {licenseStatus.isReadOnly ? (
+                      <AlertCircle size={14} />
+                    ) : (
+                      <CheckCircle size={14} />
+                    )}
+                    <span style={{ fontWeight: 600 }}>
+                      {licenseStatus.isReadOnly
+                        ? translateStatic('Licence : Lecture seule')
+                        : translateStatic('Licence : Active')}
+                    </span>
+                  </div>
+                  {licenseStatus.daysRemaining !== null && licenseStatus.daysRemaining > 0 && (
+                    <div>{translateStatic('Expire dans')} {licenseStatus.daysRemaining} {translateStatic('jours')}</div>
+                  )}
+                  {licenseStatus.gracePeriodEndsAt && (
+                    <div style={{ fontSize: 11, color: 'var(--amber)' }}>
+                      {translateStatic('Fin de période de grâce :')} {new Date(licenseStatus.gracePeriodEndsAt * 1000).toLocaleDateString('fr-FR')}
+                    </div>
+                  )}
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="submit"
+                  className="btn"
+                  disabled={licenseLoading || !licenseKey.trim()}
+                  style={{ flex: 1 }}
+                >
+                  {licenseLoading ? (
+                    <>
+                      <Loader2 size={16} className="spin" />
+                      <span>{translateStatic('Activation...')}</span>
+                    </>
+                  ) : (
+                    translateStatic('Activer')
+                  )}
+                </button>
+                {licenseStatus && licenseStatus.hasLicense && !licenseStatus.isReadOnly && (
+                  <button
+                    type="button"
+                    className="btn btn-red"
+                    onClick={handleLicenseDeactivate}
+                    disabled={licenseLoading}
+                    style={{ flex: 1 }}
+                  >
+                    <Trash2 size={16} strokeWidth={1.8} />
+                    <span>{translateStatic('Désactiver')}</span>
+                  </button>
+                )}
+                {licenseStatus && licenseStatus.hasLicense && (
+                  <button
+                    type="button"
+                    className="btn btn-muted"
+                    onClick={handleLicenseSync}
+                    disabled={licenseLoading}
+                    style={{ flex: 1 }}
+                  >
+                    <Loader2 size={16} />
+                    <span>{translateStatic('Synchroniser')}</span>
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+         KEY MANAGEMENT PAGE - Génération et gestion des clés d'activation
+         ══════════════════════════════════════════════════════════════ */}
+      {showKeyManagementModal && (
+        <div className="modal-backdrop">
+          <div className="modal-panel" style={{ maxWidth: 600 }}>
+            <h3 style={{ marginTop: 0, color: 'var(--accent)' }}>
+              <KeyRound size={20} strokeWidth={1.8} /> {" "}{translateStatic("Gestion des Clés d'Activation")}
+            </h3>
+            <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+              {translateStatic("Générez de nouvelles clés d'activation et assignez-les à vos clients (acheteurs).")}
+            </p>
+
+            <div style={{ marginBottom: 20 }}>
+              <div className="form-field">
+                <label>{translateStatic("Client / Acheteur")}</label>
+                <select
+                  className="select"
+                  id="key-client-select"
+                  onChange={(e) => setSelectedClient(e.target.value)}
+                  disabled={isLoadingClients}
+                >
+                  <option value="">{translateStatic("Sélectionner un client")}</option>
+                  {clients.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nom_complet || c.username || `Client #${c.id}`}
+                    </option>
+                  ))}
+                </select>
+                {errorClients && (
+                  <div className="alert-box alert-error" style={{ marginTop: 4, fontSize: 12 }}>
+                    {errorClients}
+                  </div>
+                )}
+              </div>
+
+              <div className="form-field" style={{ marginTop: 12 }}>
+                <label>{translateStatic("Date d'Expiration")}</label>
+                <input
+                  type="date"
+                  className="input"
+                  style={{ width: '100%' }}
+                  min={new Date().toISOString().slice(0, 10)}
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-field" style={{ marginTop: 12, gridColumn: '1 / -1' }}>
+                <label>{translateStatic("Fonctionnalités")}</label>
+                <select
+                  className="select"
+                  multiple
+                  style={{ width: '100%', minHeight: 120 }}
+                  id="key-features-select"
+                  disabled={isLoadingClients}
+                  onChange={(e) => {
+                    const options = Array.from(e.target.selectedOptions);
+                    setSelectedFeatures(options.map(opt => opt.value));
+                  }}
+                >
+                  {DEFAULT_FEATURES.map((feat) => (
+                    <option
+                      key={feat}
+                      value={feat}
+                    >
+                      {translateStatic(feat)}
+                    </option>
+                  ))}
+                </select>
+                <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
+                  {translateStatic("Sélectionnez les fonctionnalités activées pour cette clé")}
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, marginTop: 20, justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="btn btn-muted"
+                  onClick={() => setShowKeyManagementModal(false)}
+                >
+                  {translateStatic("Annuler")}
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-green"
+                  onClick={handleGenerateKey}
+                  disabled={isGenerating || !selectedClient || expiryDate.trim() === ''}
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 size={16} className="spin" />
+                      <span>{translateStatic('Génération...')}</span>
+                    </>
+                  ) : (
+                    translateStatic('Générer la Clé')
+                  )}
+                </button>
+              </div>
+
+                {generatedKey && (
+                  <div className="alert-box alert-success" style={{ marginTop: 20, padding: 16 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                      <CheckCircle size={20} />{" "}
+                      <span>
+                        <strong>{translateStatic("Clé générée avec succès !")}</strong>
+                      </span>
+                    </div>
+                    <div style={{ fontFamily: 'monospace', background: 'var(--bg)', padding: 12, borderRadius: 6, marginBottom: 12 }}>
+                      <strong>{generatedKey}</strong>
+                    </div>
+                    <p style={{ fontSize: 12, color: 'var(--muted)' }}>
+                      {translateStatic("Cette clé a été attribuée à")} {selectedClientName}{translateStatic(" et expire le")} {new Date(expiryDate).toLocaleDateString('fr-FR')}
+                    </p>
+                    <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
+                      <button
+                        type="button"
+                        className="btn btn-muted"
+                        style={{ padding: '6px 12px', fontSize: 12 }}
+                        onClick={() => navigator.clipboard.writeText(generatedKey)}
+                      >
+                        {translateStatic("Copier la clé")}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-accent"
+                        style={{ padding: '6px 12px', fontSize: 12 }}
+                        onClick={() => {
+                          setShowKeyManagementModal(false);
+                          setMessage(translateStatic("Clé copiée dans le presse-papiers"));
+                        }}
+                      >
+                        {translateStatic("Fermer")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+            </div>
           </div>
         </div>
       )}
