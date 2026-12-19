@@ -3197,11 +3197,43 @@ bureauRouter.get('/rh/employes/:id', checkPage('rh_employes'), async (req, res) 
       [req.params.id]
     );
 
+    const avances = await pool.query(
+      `SELECT a.*,
+              COUNT(ec.id) FILTER (WHERE ec.statut IN ('A payer', 'En retard', 'Partielle')) AS echeances_restantes,
+              COALESCE(SUM(ec.montant_total) FILTER (WHERE ec.statut IN ('A payer', 'En retard', 'Partielle')), 0) AS total_a_rembourser,
+              COALESCE(SUM(ec.montant_paye) FILTER (WHERE ec.statut = 'Payee'), 0) AS total_rembourse
+       FROM avances_employes a
+       LEFT JOIN echeances_avance ec ON ec.avance_id = a.id
+       WHERE a.employe_id = $1 AND a.supprime_le IS NULL
+       GROUP BY a.id
+       ORDER BY a.date_demande DESC`,
+      [req.params.id]
+    );
+
+    const echeances = await pool.query(
+      `SELECT ec.*, a.numero AS avance_numero, a.type AS avance_type
+       FROM echeances_avance ec
+       JOIN avances_employes a ON a.id = ec.avance_id
+       WHERE ec.employe_id = $1
+       ORDER BY ec.date_echeance`,
+      [req.params.id]
+    );
+
+    const variables_paie = await pool.query(
+      `SELECT * FROM variables_paie
+       WHERE employe_id = $1
+       ORDER BY periode DESC, code`,
+      [req.params.id]
+    );
+
     res.json({
       ...result.rows[0],
       soldes_conges: soldes.rows,
       pointages: pointages.rows,
-      conges: conges.rows
+      conges: conges.rows,
+      avances: avances.rows,
+      echeances: echeances.rows,
+      variables_paie: variables_paie.rows
     });
   } catch (err) {
     console.error('[RH] Erreur détail employé:', err);
@@ -3244,7 +3276,7 @@ bureauRouter.post('/rh/employes', checkPage('rh_employes'), async (req: AdminReq
         salaire_base, prime_anciennete, prime_responsabilite, prime_autre,
         avantages_nature, mode_paiement, jour_paiement,
         cree_par
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42)
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44,$45)
       RETURNING *`,
       [matricule, utilisateur_id, civilite || 'M.', nom, prenom, nom_jeune_fille,
         date_naissance, lieu_naissance, nationalite || 'Algérienne', sexe, situation_familiale || 'Célibataire',
@@ -3381,7 +3413,7 @@ bureauRouter.get('/rh/conges', checkPage('rh_conges'), async (req, res) => {
     const result = await pool.query(
       `SELECT c.*, e.matricule, e.nom, e.prenom, e.poste, e.departement,
               tc.code AS type_code, tc.libelle AS type_libelle, tc.couleur,
-              v.nom AS valide_nom, v.prenom AS valide_prenom
+              v.nom_complet AS valide_nom_complet
        FROM conges c
        JOIN employes e ON e.id = c.employe_id
        JOIN types_conges tc ON tc.id = c.type_conge_id
@@ -3423,10 +3455,13 @@ bureauRouter.post('/rh/conges', checkPage('rh_conges'), async (req: AdminReq, re
       }
     }
 
+    // Convert empty/0 remplacant_id to NULL for FK constraint
+    const remplacantId = remplacant_id && Number(remplacant_id) > 0 ? Number(remplacant_id) : null;
+
     const result = await pool.query(
       `INSERT INTO conges (employe_id, type_conge_id, date_debut, date_fin, nombre_jours, motif, justificatif_url, remplacant_id, cree_par)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [employe_id, type_conge_id, date_debut, date_fin, nombre_jours, motif, justificatif_url, remplacant_id, req.adminUser?.id]
+      [employe_id, type_conge_id, date_debut, date_fin, nombre_jours, motif, justificatif_url, remplacantId, req.adminUser?.id]
     );
 
     res.status(201).json(result.rows[0]);
@@ -3647,6 +3682,344 @@ bureauRouter.get('/rh/dashboard', checkPage('rh_dashboard'), async (req, res) =>
     });
   } catch (err) {
     console.error('[RH] Erreur dashboard:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// ============================================================================
+// MODULE RH - Avances / Prêts employés
+// ============================================================================
+
+// Liste avances
+bureauRouter.get('/rh/avances', checkPage('rh_avances'), async (req, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { employe_id, statut, page = 1, limit = 50 } = req.query;
+    const offset = (Number(page) - 1) * Number(limit);
+
+    let where = 'WHERE a.supprime_le IS NULL';
+    const params: any[] = [];
+    let paramIdx = 1;
+
+    if (employe_id) { where += ` AND a.employe_id = $${paramIdx}`; params.push(employe_id); paramIdx++; }
+    if (statut) { where += ` AND a.statut = $${paramIdx}`; params.push(statut); paramIdx++; }
+
+    const countResult = await pool.query(`SELECT COUNT(*) FROM avances_employes a ${where}`, params);
+    const total = parseInt(countResult.rows[0].count);
+
+    params.push(Number(limit), offset);
+    const result = await pool.query(
+      `SELECT a.*, e.matricule, e.nom, e.prenom, e.poste, e.departement, e.salaire_base,
+              COUNT(ec.id) FILTER (WHERE ec.statut = 'A payer') AS echeances_restantes,
+              COALESCE(SUM(ec.montant_total) FILTER (WHERE ec.statut = 'A payer'), 0) AS total_a_rembourser
+       FROM avances_employes a
+       JOIN employes e ON e.id = a.employe_id
+       LEFT JOIN echeances_avance ec ON ec.avance_id = a.id
+       ${where}
+       GROUP BY a.id, e.matricule, e.nom, e.prenom, e.poste, e.departement, e.salaire_base
+       ORDER BY a.date_demande DESC
+       LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`,
+      params
+    );
+
+    res.json({ data: result.rows, total, page: Number(page), limit: Number(limit) });
+  } catch (err) {
+    console.error('[RH] Erreur liste avances:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Détail avance avec échéances
+bureauRouter.get('/rh/avances/:id', checkPage('rh_avances'), async (req, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const avance = await pool.query(
+      `SELECT a.*, e.matricule, e.nom, e.prenom, e.poste, e.departement, e.salaire_base, e.rib, e.banque,
+              u1.nom_complet AS demande_par_nom, u2.nom_complet AS approuve_par_nom, u3.nom_complet AS verse_par_nom
+       FROM avances_employes a
+       JOIN employes e ON e.id = a.employe_id
+       LEFT JOIN utilisateurs u1 ON u1.id = a.demande_par
+       LEFT JOIN utilisateurs u2 ON u2.id = a.approuve_par
+       LEFT JOIN utilisateurs u3 ON u3.id = a.verse_par
+       WHERE a.id = $1 AND a.supprime_le IS NULL`,
+      [req.params.id]
+    );
+
+    if (avance.rows.length === 0) return res.status(404).json({ error: 'Avance non trouvée' });
+
+    const echeances = await pool.query(
+      `SELECT * FROM echeances_avance WHERE avance_id = $1 ORDER BY numero_echeance`,
+      [req.params.id]
+    );
+
+    res.json({ ...avance.rows[0], echeances: echeances.rows });
+  } catch (err) {
+    console.error('[RH] Erreur détail avance:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Créer demande avance
+bureauRouter.post('/rh/avances', checkPage('rh_avances'), async (req: AdminReq, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const {
+      employe_id, type, montant_demande, montant_accorde, mode_remboursement,
+      nombre_echeances, date_premiere_echeance, taux_interet, motif, notes
+    } = req.body;
+
+    if (!employe_id || !montant_demande || Number(montant_demande) <= 0) {
+      return res.status(400).json({ error: 'Employé et montant requis' });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO avances_employes (
+        employe_id, type, montant_demande, montant_accorde, mode_remboursement,
+        nombre_echeances, date_premiere_echeance, taux_interet, motif, notes,
+        demande_par, cree_par
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+      RETURNING *`,
+      [employe_id, type || 'Avance', montant_demande, montant_accorde || montant_demande,
+        mode_remboursement || 'Mensuel', nombre_echeances || 1, date_premiere_echeance,
+        taux_interet || 0, motif, notes, req.adminUser?.id, req.adminUser?.id]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error('[RH] Erreur création avance:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Approuver/Refuser avance
+bureauRouter.put('/rh/avances/:id/approuver', checkPage('rh_avances'), async (req: AdminReq, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { action, montant_accorde, nombre_echeances, date_premiere_echeance, motif_refus } = req.body;
+    const avanceId = req.params.id;
+
+    if (!['approuver', 'refuser'].includes(action)) {
+      return res.status(400).json({ error: 'Action invalide' });
+    }
+
+    const avance = await pool.query('SELECT * FROM avances_employes WHERE id = $1 AND supprime_le IS NULL', [avanceId]);
+    if (avance.rows.length === 0) return res.status(404).json({ error: 'Avance non trouvée' });
+    if (avance.rows[0].statut !== 'En attente') return res.status(400).json({ error: 'Avance déjà traitée' });
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      if (action === 'approuver') {
+        const montantFinal = montant_accorde || avance.rows[0].montant_demande;
+        const nbEcheances = nombre_echeances || avance.rows[0].nombre_echeances || 1;
+        const datePremiere = date_premiere_echeance || avance.rows[0].date_premiere_echeance || new Date().toISOString().slice(0, 10);
+
+        await client.query(
+          `UPDATE avances_employes SET
+            statut = 'Approuvee', montant_accorde = $1, nombre_echeances = $2,
+            date_premiere_echeance = $3, approuve_par = $4, date_approbation = CURRENT_DATE
+           WHERE id = $5`,
+          [montantFinal, nbEcheances, datePremiere, req.adminUser?.id, avanceId]
+        );
+
+        // Générer les échéances
+        await client.query('SELECT generer_echeances_avance($1, $2, $3, $4, $5, $6)',
+          [avanceId, nbEcheances, montantFinal, datePremiere,
+           avance.rows[0].mode_remboursement || 'Mensuel', avance.rows[0].taux_interet || 0]);
+      } else {
+        await client.query(
+          `UPDATE avances_employes SET statut = 'Refusee', approuve_par = $1, date_approbation = CURRENT_DATE, motif_refus = $2 WHERE id = $3`,
+          [req.adminUser?.id, motif_refus, avanceId]
+        );
+      }
+
+      await client.query('COMMIT');
+      res.json({ success: true });
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    console.error('[RH] Erreur approbation avance:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Verser avance (paiement effectif)
+bureauRouter.put('/rh/avances/:id/verser', checkPage('rh_avances'), async (req: AdminReq, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { montant_verse, date_versement, mode_paiement, reference } = req.body;
+    const avanceId = req.params.id;
+
+    const avance = await pool.query('SELECT * FROM avances_employes WHERE id = $1 AND supprime_le IS NULL', [avanceId]);
+    if (avance.rows.length === 0) return res.status(404).json({ error: 'Avance non trouvée' });
+    if (avance.rows[0].statut !== 'Approuvee') return res.status(400).json({ error: 'Avance non approuvée' });
+
+    const montantVerse = montant_verse || avance.rows[0].montant_accorde || avance.rows[0].montant_demande;
+
+    await pool.query(
+      `UPDATE avances_employes SET
+        statut = 'Versee', montant_verse = $1, date_versement = $2, verse_par = $3
+       WHERE id = $4`,
+      [montantVerse, date_versement || new Date().toISOString().slice(0, 10), req.adminUser?.id, avanceId]
+    );
+
+    // Créer mouvement de caisse si besoin
+    if (mode_paiement) {
+      const employe = await pool.query('SELECT nom, prenom FROM employes WHERE id = (SELECT employe_id FROM avances_employes WHERE id = $1)', [avanceId]);
+      const employeNom = employe.rows[0] ? `${employe.rows[0].prenom} ${employe.rows[0].nom}` : 'Employé';
+
+      const caisseId = (await pool.query('SELECT id FROM caisses WHERE actif = 1 AND est_defaut = 1 LIMIT 1')).rows[0]?.id;
+      if (caisseId) {
+        const { enregistrerMouvementCaisse } = await import('../caisse.ts');
+        enregistrerMouvementCaisse({
+          caisse_id: caisseId,
+          sens: 'SORTIE',
+          type_operation: 'AVANCE_EMPLOYE',
+          montant: montantVerse,
+          mode: mode_paiement,
+          document_type: 'avance_employe',
+          document_id: Number(avanceId),
+          document_numero: avance.rows[0].numero,
+          tiers_nom: employeNom,
+          motif: `Avance versée: ${reference || avance.rows[0].motif || 'Avance sur salaire'}`,
+          utilisateur: req.adminUser?.nom_complet || 'Bureau',
+        });
+      }
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[RH] Erreur versement avance:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Enregistrer remboursement d'échéance
+bureauRouter.post('/rh/avances/echeances/:id/payer', checkPage('rh_avances'), async (req: AdminReq, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { montant_paye, date_paiement, mode_paiement, reference, periode_paie } = req.body;
+    const echeanceId = req.params.id;
+
+    const echeance = await pool.query('SELECT * FROM echeances_avance WHERE id = $1', [echeanceId]);
+    if (echeance.rows.length === 0) return res.status(404).json({ error: 'Échéance non trouvée' });
+
+    const montantPayer = montant_paye || echeance.rows[0].montant_total;
+    const nouveauStatut = montantPayer >= Number(echeance.rows[0].montant_total) ? 'Payee' : 'Partielle';
+
+    await pool.query(
+      `UPDATE echeances_avance SET
+        statut = $1, date_paiement = $2, montant_paye = $3, mode_paiement = $4,
+        reference_paiement = $5, periode_paie = $6, modifie_le = now()
+       WHERE id = $7`,
+      [nouveauStatut, date_paiement || new Date().toISOString().slice(0, 10), montantPayer,
+       mode_paiement, reference, periode_paie, echeanceId]
+    );
+
+    // Mettre à jour montant remboursé sur l'avance
+    await pool.query(
+      `UPDATE avances_employes SET
+        montant_rembourse = (SELECT COALESCE(SUM(montant_paye), 0) FROM echeances_avance WHERE avance_id = avances_employes.id),
+        date_dernier_remboursement = $1
+       WHERE id = (SELECT avance_id FROM echeances_avance WHERE id = $2)`,
+      [date_paiement || new Date().toISOString().slice(0, 10), echeanceId]
+    );
+
+    // Si toute l'avance est remboursée, changer statut
+    const avance = await pool.query(
+      `SELECT a.id FROM avances_employes a
+       LEFT JOIN echeances_avance ec ON ec.avance_id = a.id
+       WHERE a.id = (SELECT avance_id FROM echeances_avance WHERE id = $1)
+       GROUP BY a.id
+       HAVING COUNT(ec.id) FILTER (WHERE ec.statut != 'Payee') = 0`,
+      [echeanceId]
+    );
+    if (avance.rows.length > 0) {
+      await pool.query(`UPDATE avances_employes SET statut = 'Rembourse' WHERE id = $1`, [avance.rows[0].id]);
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[RH] Erreur paiement échéance:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Échéances à payer pour une période (pour intégration paie)
+bureauRouter.get('/rh/avances/echeances-a-payer/:periode', checkPage('rh_paie'), async (req, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const { periode } = req.params;
+    const { employe_id } = req.query;
+
+    let where = `WHERE ec.statut IN ('A payer', 'En retard', 'Partielle') AND ec.date_echeance <= (DATE_TRUNC('month', $1::date) + INTERVAL '1 month - 1 day')::date`;
+    const params: any[] = [periode + '-01'];
+    let paramIdx = 2;
+
+    if (employe_id) { where += ` AND ec.employe_id = $${paramIdx}`; params.push(employe_id); paramIdx++; }
+
+    const result = await pool.query(
+      `SELECT ec.*, a.numero AS avance_numero, a.type AS avance_type,
+              e.matricule, e.nom, e.prenom, e.poste
+       FROM echeances_avance ec
+       JOIN avances_employes a ON a.id = ec.avance_id
+       JOIN employes e ON e.id = ec.employe_id
+       ${where}
+       ORDER BY e.nom, e.prenom, ec.numero_echeance`,
+      params
+    );
+
+    res.json(result.rows);
+  } catch (err) {
+    console.error('[RH] Erreur échéances à payer:', err);
+    res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// Dashboard avances - stats
+bureauRouter.get('/rh/avances/dashboard/stats', checkPage('rh_dashboard'), async (req, res) => {
+  try {
+    const pool = getPool();
+    if (!pool) return res.status(503).json({ error: 'PostgreSQL requis' });
+
+    const [totalAvances, enAttente, approuvees, versees, aRembourser, enRetard] = await Promise.all([
+      pool.query(`SELECT COUNT(*), COALESCE(SOLDE_RESTANT, 0) FROM avances_employes WHERE supprime_le IS NULL`),
+      pool.query(`SELECT COUNT(*), COALESCE(SUM(montant_demande), 0) FROM avances_employes WHERE statut = 'En attente'`),
+      pool.query(`SELECT COUNT(*), COALESCE(SUM(montant_accorde), 0) FROM avances_employes WHERE statut = 'Approuvee'`),
+      pool.query(`SELECT COUNT(*), COALESCE(SUM(montant_verse), 0) FROM avances_employes WHERE statut = 'Versee'`),
+      pool.query(`SELECT COUNT(*), COALESCE(SUM(solde_restant), 0) FROM avances_employes WHERE statut IN ('Versee', 'Rembourse') AND solde_restant > 0`),
+      pool.query(`SELECT COUNT(*), COALESCE(SUM(montant_total - montant_paye), 0) FROM echeances_avance WHERE statut IN ('A payer', 'En retard') AND date_echeance < CURRENT_DATE`)
+    ]);
+
+    res.json({
+      totalAvances: { count: parseInt(totalAvances.rows[0].count), montant: totalAvances.rows[0].sum || 0 },
+      enAttente: { count: parseInt(enAttente.rows[0].count), montant: enAttente.rows[0].sum || 0 },
+      approuvees: { count: parseInt(approuvees.rows[0].count), montant: approuvees.rows[0].sum || 0 },
+      versees: { count: parseInt(versees.rows[0].count), montant: versees.rows[0].sum || 0 },
+      aRembourser: { count: parseInt(aRembourser.rows[0].count), montant: aRembourser.rows[0].sum || 0 },
+      enRetard: { count: parseInt(enRetard.rows[0].count), montant: enRetard.rows[0].sum || 0 }
+    });
+  } catch (err) {
+    console.error('[RH] Erreur stats avances:', err);
     res.status(500).json({ error: 'Erreur serveur' });
   }
 });

@@ -40,6 +40,12 @@ import {
 import { DevisPage } from './DevisPage.tsx';
 import { EcheancierRelancesPanel } from './EcheancierRelancesPage.tsx';
 import { PosCaissePage, Ticket80mmModal } from './PosCaissePage.tsx';
+import { RHEmployesPage } from './RHEmployesPage.tsx';
+import { RHCongesPage } from './RHCongesPage.tsx';
+import { RHPointagesPage } from './RHPointagesPage.tsx';
+import { RHPaiePage } from './RHPaiePage.tsx';
+import { RHAvancesPage } from './RHAvancesPage.tsx';
+import { RHDashboardPage } from './RHDashboardPage.tsx';
 const StatistiquesPage = lazy(() =>
   import('./StatistiquesEtAnalyse.tsx').then((m) => ({ default: m.StatistiquesPage }))
 );
@@ -1413,6 +1419,26 @@ export function BureauPageContent({
         <Suspense fallback={null}>
           <ComptabilitePage token={token} />
         </Suspense>
+      )}
+
+      {/* ── MODULE RH ── */}
+      {pageKey === 'rh_dashboard' && (
+        <RHDashboardPage token={token} />
+      )}
+      {pageKey === 'rh_employes' && (
+        <RHEmployesPage token={token} />
+      )}
+      {pageKey === 'rh_conges' && (
+        <RHCongesPage token={token} />
+      )}
+      {pageKey === 'rh_pointages' && (
+        <RHPointagesPage token={token} />
+      )}
+      {pageKey === 'rh_paie' && (
+        <RHPaiePage token={token} />
+      )}
+      {pageKey === 'rh_avances' && (
+        <RHAvancesPage token={token} />
       )}
 
       {/* ── PRODUITS ── */}

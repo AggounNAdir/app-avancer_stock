@@ -164,6 +164,7 @@ const NAV_GROUPS: {
       { icon: Calendar, label: 'Congés & Absences', key: 'rh_conges', roles: ['admin', 'gestionnaire', 'comptable', 'lecture_seule'] },
       { icon: Clock, label: 'Pointages & Heures', key: 'rh_pointages', roles: ['admin', 'gestionnaire', 'comptable', 'lecture_seule'] },
       { icon: FileSpreadsheet, label: 'Paie & Export', key: 'rh_paie', roles: ['admin', 'gestionnaire', 'comptable'] },
+      { icon: CreditCard, label: 'Avances & Prêts', key: 'rh_avances', roles: ['admin', 'gestionnaire', 'comptable', 'lecture_seule'] },
       { icon: BriefcaseIcon, label: 'Tableau de Bord RH', key: 'rh_dashboard', roles: ['admin', 'gestionnaire', 'comptable', 'lecture_seule'] },
     ],
   },

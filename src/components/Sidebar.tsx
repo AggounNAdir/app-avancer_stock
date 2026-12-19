@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Package, Users, FileText, ShoppingCart,
   Store, Clock, ClipboardCheck, Building2, Wallet,
   Target, MapPin, Settings, Bell, ShieldCheck,
-  UserCheck, Calendar, FileSpreadsheet, Briefcase
+  UserCheck, Calendar, FileSpreadsheet, Briefcase, CreditCard
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -31,6 +31,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab, unr
     { id: 'rh_conges', label: 'Congés & Absences', icon: Calendar },
     { id: 'rh_pointages', label: 'Pointages & Heures', icon: Clock },
     { id: 'rh_paie', label: 'Paie & Export', icon: FileSpreadsheet },
+    { id: 'rh_avances', label: 'Avances & Prêts', icon: CreditCard },
     { id: 'rh_dashboard', label: 'Tableau de Bord RH', icon: Briefcase },
     { id: 'parametres', label: 'Paramètres & Licence', icon: Settings },
   ];

@@ -73,6 +73,7 @@ export const PAGE_CATEGORIE: Record<string, string> = {
   rh_conges: 'rh',
   rh_pointages: 'rh',
   rh_paie: 'rh',
+  rh_avances: 'rh',
   rh_dashboard: 'rh',
 };
 
